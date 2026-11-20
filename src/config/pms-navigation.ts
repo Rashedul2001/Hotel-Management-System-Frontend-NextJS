@@ -1324,6 +1324,18 @@ export const PMS_NAVIGATION: NavGroup[] = [
             href: "/pms/audit-logs/events",
             permission: "auditlogs.view",
           },
+          {
+            id: "aud-Backend-Logs",
+            title: "Backend Logs",
+            href: "/pms/audit-logs/system-logs",
+            permission: "auditlogs.view",
+          },
+          {
+            id: "aud-Frontend-Logs",
+            title: "Client Errors",
+            href: "/pms/audit-logs/client-errors",
+            permission: "auditlogs.view",
+          },
         ],
       },
     ],

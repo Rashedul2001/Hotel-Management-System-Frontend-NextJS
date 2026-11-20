@@ -7,6 +7,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { AuthProvider } from "@/providers/AuthContext";
 import { AuthModalProvider } from "@/providers/auth-modal-context";
 import { Toaster } from "sonner";
+import { ClientErrorReporter } from "@/components/shared/client-error-reporter";
 
 export const metadata: Metadata = {
   title: "Velora Hotels & Suites",
@@ -34,6 +35,7 @@ export default function RootLayout({
         >
           <NuqsAdapter>
             <AuthProvider>
+              <ClientErrorReporter />
               <AuthModalProvider>
                 {children}
 
