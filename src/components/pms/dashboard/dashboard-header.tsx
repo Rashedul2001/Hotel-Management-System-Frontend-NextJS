@@ -6,30 +6,24 @@ import {
   Calendar,
   Clock,
   Radio,
-  RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface DashboardHeaderProps {
   displayName: string;
   propertyTagline?: string;
   isLive: boolean;
-  isRefreshing: boolean;
   dateFilter: "today" | "week" | "month";
   onDateFilterChange: (filter: "today" | "week" | "month") => void;
-  onRefresh: () => void;
 }
 
 export function DashboardHeader({
   displayName,
   propertyTagline = "Luxury Hospitality & PMS Command Center",
   isLive,
-  isRefreshing,
   dateFilter,
   onDateFilterChange,
-  onRefresh,
 }: DashboardHeaderProps) {
   // Live clock for Bangladesh Standard Time (UTC+6)
   const [currentTime, setCurrentTime] = useState<string>("");
@@ -171,21 +165,6 @@ export function DashboardHeader({
               This Month
             </button>
           </div>
-
-          {/* Refresh Action */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            className="rounded-xl border-border/80 bg-background/80 hover:bg-accent/60 gap-2 text-xs font-medium shadow-xs"
-          >
-            <RefreshCw
-              className={cn("size-3.5", isRefreshing && "animate-spin text-primary")}
-            />
-            {isRefreshing ? "Refreshing..." : "Refresh"}
-          </Button>
         </div>
       </div>
     </div>

@@ -23,9 +23,36 @@ import type { HotelOverviewKpis } from "@/types/dashboard";
 interface DashboardKpiGridProps {
   kpis: HotelOverviewKpis;
   canViewFinancials: boolean;
+  dateFilter?: "today" | "week" | "month";
 }
 
-export function DashboardKpiGrid({ kpis, canViewFinancials }: DashboardKpiGridProps) {
+export function DashboardKpiGrid({
+  kpis,
+  canViewFinancials,
+  dateFilter = "today",
+}: DashboardKpiGridProps) {
+  const prefix =
+    kpis.periodTitlePrefix ||
+    (dateFilter === "week"
+      ? "This Week's"
+      : dateFilter === "month"
+      ? "This Month's"
+      : "Today's");
+
+  const comparisonLabel =
+    kpis.comparisonPeriodLabel ||
+    (dateFilter === "week"
+      ? "vs last week"
+      : dateFilter === "month"
+      ? "vs last month"
+      : "vs yesterday");
+
+  const periodDesc =
+    dateFilter === "week"
+      ? "this week"
+      : dateFilter === "month"
+      ? "this month"
+      : "today";
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -66,16 +93,16 @@ export function DashboardKpiGrid({ kpis, canViewFinancials }: DashboardKpiGridPr
           trend={{
             value: formatPercentage(kpis.occupancyChangePercentage, true),
             positive: kpis.occupancyChangePercentage >= 0,
-            label: `vs yesterday (${kpis.occupancyRateYesterday.toFixed(1)}%)`,
+            label: `${comparisonLabel} (${kpis.occupancyRateYesterday.toFixed(1)}%)`,
           }}
           badge="In-House"
         />
 
-        {/* 3. Today's Arrivals */}
+        {/* 3. Arrivals */}
         <DashboardKpiCard
-          title="Today's Arrivals"
+          title={`${prefix} Arrivals`}
           value={kpis.todaysArrivalsTotal}
-          subtitle="Check-in velocity for today"
+          subtitle={`Check-in velocity for ${periodDesc}`}
           icon={LogIn}
           iconColorClass="text-indigo-600 dark:text-indigo-400 bg-indigo-500/10"
           href="/pms/front-desk/arrivals"
@@ -86,11 +113,11 @@ export function DashboardKpiGrid({ kpis, canViewFinancials }: DashboardKpiGridPr
           badge="Front Desk"
         />
 
-        {/* 4. Today's Departures */}
+        {/* 4. Departures */}
         <DashboardKpiCard
-          title="Today's Departures"
+          title={`${prefix} Departures`}
           value={kpis.todaysDeparturesTotal}
-          subtitle="Check-out & folio settlements"
+          subtitle={`Check-out & folio settlements for ${periodDesc}`}
           icon={LogOut}
           iconColorClass="text-amber-600 dark:text-amber-400 bg-amber-500/10"
           href="/pms/front-desk/departures"
@@ -116,9 +143,9 @@ export function DashboardKpiGrid({ kpis, canViewFinancials }: DashboardKpiGridPr
           ]}
         />
 
-        {/* 6. Today's Realized Revenue */}
+        {/* 6. Revenue */}
         <DashboardKpiCard
-          title="Today's Revenue"
+          title={`${prefix} Revenue`}
           value={formatBDT(kpis.todaysRealizedRevenue)}
           subtitle={
             canViewFinancials
@@ -133,7 +160,7 @@ export function DashboardKpiGrid({ kpis, canViewFinancials }: DashboardKpiGridPr
               ? {
                   value: formatPercentage(kpis.revenueChangePercentage, true),
                   positive: kpis.revenueChangePercentage >= 0,
-                  label: "vs last week",
+                  label: comparisonLabel,
                 }
               : undefined
           }

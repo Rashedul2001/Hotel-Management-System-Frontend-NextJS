@@ -21,13 +21,22 @@ import type { ArrivalItem, DepartureItem } from "@/types/dashboard";
 interface ArrivalsDeparturesPanelProps {
   arrivals: ArrivalItem[];
   departures: DepartureItem[];
+  dateFilter?: "today" | "week" | "month";
 }
 
 export function ArrivalsDeparturesPanel({
   arrivals,
   departures,
+  dateFilter = "today",
 }: ArrivalsDeparturesPanelProps) {
   const [activeTab, setActiveTab] = useState<"arrivals" | "departures">("arrivals");
+
+  const periodLabel =
+    dateFilter === "week"
+      ? "this week"
+      : dateFilter === "month"
+      ? "this month"
+      : "today";
 
   return (
     <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-xs space-y-6">
@@ -43,7 +52,7 @@ export function ArrivalsDeparturesPanel({
             </h3>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Real-time check-in and check-out queue for today
+            Real-time check-in and check-out queue for {periodLabel}
           </p>
         </div>
 

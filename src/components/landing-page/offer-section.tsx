@@ -17,7 +17,7 @@ export function OffersSection() {
         setLoading(true);
         const data = await getActiveOffers();
         if (isMounted && Array.isArray(data) && data.length > 0) {
-          setOffersList(data.slice(0, 4));
+          setOffersList(data.slice(0, 3));
         }
       } catch (err) {
         console.warn("[OffersSection] Failed to load offers:", err);
@@ -56,8 +56,8 @@ export function OffersSection() {
         </div>
 
         {loading ? (
-          <div className="mt-12 grid gap-6 lg:grid-cols-2">
-            {[1, 2].map((i) => (
+          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
               <div
                 key={i}
                 className="h-[390px] rounded-[2rem] bg-muted animate-pulse border border-border"
@@ -69,7 +69,7 @@ export function OffersSection() {
             <p>New promotional offers and luxury packages are arriving soon.</p>
           </div>
         ) : (
-          <div className="mt-12 grid gap-6 lg:grid-cols-2">
+          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {offersList.map((offer, index) => {
               // Direct offer destination: Room details for specific room, or filtered rooms list for category
               const offerLink = offer.roomId

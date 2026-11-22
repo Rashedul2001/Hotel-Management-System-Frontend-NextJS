@@ -28,12 +28,13 @@ export function formatPercentage(value: number | null | undefined, includeSign =
 /**
  * Fetch full PMS dashboard overview from backend, with graceful resilient fallback
  */
-export async function getDashboardOverview(): Promise<{
+export async function getDashboardOverview(period: "today" | "week" | "month" = "today"): Promise<{
   data: DashboardOverviewResponse;
   isLive: boolean;
 }> {
   try {
-    const response = await apiFetch("/api/dashboard/overview", {
+    const endpoint = `/api/dashboard/overview?period=${encodeURIComponent(period)}`;
+    const response = await apiFetch(endpoint, {
       method: "GET",
       cache: "no-store",
     });

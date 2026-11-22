@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/providers/AuthContext";
 import { usePermissions } from "@/lib/permissions/permission-context";
 import { getDashboardOverview } from "@/lib/dashboard-api";
+import { createDashboardHubConnection } from "@/lib/dashboard-signalr";
 import type { DashboardOverviewResponse } from "@/types/dashboard";
 
 export function DashboardContent() {
@@ -24,35 +25,75 @@ export function DashboardContent() {
 
   const [data, setData] = useState<DashboardOverviewResponse | null>(null);
   const [isLive, setIsLive] = useState<boolean>(true);
+  const [isWsConnected, setIsWsConnected] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [dateFilter, setDateFilter] = useState<"today" | "week" | "month">("today");
 
-  const loadDashboardData = useCallback(async (isManualRefresh = false) => {
-    if (isManualRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-    setError(null);
+  const loadDashboardData = useCallback(
+    async (isManualRefresh = false, currentFilter: "today" | "week" | "month" = dateFilter) => {
+      if (isManualRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+      setError(null);
 
-    try {
-      const result = await getDashboardOverview();
-      setData(result.data);
-      setIsLive(result.isLive);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load dashboard data.";
-      setError(msg);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
+      try {
+        const result = await getDashboardOverview(currentFilter);
+        setData(result.data);
+        setIsLive(result.isLive);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Failed to load dashboard data.";
+        setError(msg);
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [dateFilter]
+  );
 
   useEffect(() => {
-    loadDashboardData();
-  }, [loadDashboardData]);
+    loadDashboardData(false, dateFilter);
+  }, [loadDashboardData, dateFilter]);
+
+  // Setup real-time SignalR WebSocket connection with fallback auto-refresh
+  useEffect(() => {
+    const hubConnection = createDashboardHubConnection(
+      () => {
+        // Live server event pushed (new booking, check-in, checkout, room status change)
+        loadDashboardData(true, dateFilter);
+      },
+      (connected) => {
+        setIsWsConnected(connected);
+      }
+    );
+
+    if (hubConnection) {
+      hubConnection
+        .start()
+        .then(() => {
+          setIsWsConnected(true);
+        })
+        .catch(() => {
+          setIsWsConnected(false);
+        });
+    }
+
+    // 60-second background heartbeat polling fallback
+    const interval = setInterval(() => {
+      loadDashboardData(true, dateFilter);
+    }, 60000);
+
+    return () => {
+      clearInterval(interval);
+      if (hubConnection) {
+        hubConnection.stop();
+      }
+    };
+  }, [dateFilter, loadDashboardData]);
 
   // Derive authenticated user display name
   const displayName =
@@ -107,20 +148,19 @@ export function DashboardContent() {
       <DashboardHeader
         displayName={displayName}
         propertyTagline={data.propertyTagline}
-        isLive={isLive}
-        isRefreshing={isRefreshing}
+        isLive={isLive || isWsConnected}
         dateFilter={dateFilter}
         onDateFilterChange={(filter) => {
           setDateFilter(filter);
-          loadDashboardData(true);
+          loadDashboardData(true, filter);
         }}
-        onRefresh={() => loadDashboardData(true)}
       />
 
       {/* 2. Hotel Overview / Primary KPI Cards (8 KPI Cards) */}
       <DashboardKpiGrid
         kpis={data.kpis}
         canViewFinancials={canViewFinancials}
+        dateFilter={dateFilter}
       />
 
       {/* 3. Attention Required / Pending Actions */}
@@ -138,6 +178,7 @@ export function DashboardContent() {
       <ArrivalsDeparturesPanel
         arrivals={data.todaysArrivals}
         departures={data.todaysDepartures}
+        dateFilter={dateFilter}
       />
 
       {/* 6. Upcoming Reservations Pipeline */}

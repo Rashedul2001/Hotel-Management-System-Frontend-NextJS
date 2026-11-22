@@ -54,6 +54,10 @@ export interface HotelOverviewKpis {
   // 8. RevPAR
   revPar: number | null;
 
+  periodTitlePrefix?: string;
+  comparisonPeriodLabel?: string;
+  periodSubtitle?: string;
+
   canViewFinancials: boolean;
 }
 
@@ -255,6 +259,10 @@ export interface DashboardOverviewResponse {
   generatedAtUtc: string;
   localHotelTime: string;
   currentDateFormatted: string;
+  period?: "today" | "week" | "month" | string;
+  periodTitlePrefix?: string;
+  comparisonPeriodLabel?: string;
+  periodSubtitle?: string;
   userContext: UserContext;
   kpis: HotelOverviewKpis;
   roomStatuses: RoomStatusDistribution[];

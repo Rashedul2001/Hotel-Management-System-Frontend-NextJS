@@ -24,26 +24,37 @@ export function FeaturedRooms() {
 
   useEffect(() => {
     let isMounted = true;
+
+    // Helper to randomly shuffle an array and take exactly 3 items
+    function shuffleAndPickThree(items: Room[]): Room[] {
+      const copy = [...items];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, 3);
+    }
+
     async function loadFeaturedRooms() {
       try {
         setLoading(true);
-        // Try fetching rooms with isFeatured=true
-        const res = await apiFetch("/api/rooms?isFeatured=true&pageSize=6");
+        // Fetch all rooms marked as featured from PMS (pool of up to 50 rooms)
+        const res = await apiFetch("/api/rooms?isFeatured=true&pageSize=50");
         if (res.ok) {
           const data = await res.json();
-          const items = Array.isArray(data) ? data : data?.rooms || [];
+          const items: Room[] = Array.isArray(data) ? data : data?.rooms || [];
           if (items.length > 0 && isMounted) {
-            setFeaturedRooms(items);
+            setFeaturedRooms(shuffleAndPickThree(items));
             return;
           }
         }
 
-        // If none marked as featured yet, fetch latest available rooms
-        const fallbackRes = await apiFetch("/api/rooms?pageSize=3");
+        // If no rooms are marked as featured yet, fallback to available rooms and pick 3 randomly
+        const fallbackRes = await apiFetch("/api/rooms?pageSize=30");
         if (fallbackRes.ok && isMounted) {
           const fallbackData = await fallbackRes.json();
-          const fallbackItems = Array.isArray(fallbackData) ? fallbackData : fallbackData?.rooms || [];
-          setFeaturedRooms(fallbackItems);
+          const fallbackItems: Room[] = Array.isArray(fallbackData) ? fallbackData : fallbackData?.rooms || [];
+          setFeaturedRooms(shuffleAndPickThree(fallbackItems));
         }
       } catch (err) {
         console.warn("[FeaturedRooms] Failed to load from backend:", err);
