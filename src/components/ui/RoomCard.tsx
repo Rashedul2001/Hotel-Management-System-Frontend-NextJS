@@ -1,7 +1,14 @@
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Room } from "@/types/room";
 import { formatCurrency } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
+import { useFavorites } from "@/providers/favorites-context";
+import { errorToast } from "@/components/ui/toast";
+import { apiFetch } from "@/lib/api";
+import { parseDateString } from "@/lib/date-utils";
+import { AvailabilityModal } from "@/components/hotel/availability-modal";
 import { FcTodoList } from "react-icons/fc";
 import { FiArrowRight, FiGrid, FiHeart, FiUsers } from "react-icons/fi";
 
@@ -14,6 +21,17 @@ type RoomCardProps = {
 };
 
 const RoomCard = ({ room, view, checkInDate, checkOutDate, guests }: RoomCardProps) => {
+    const router = useRouter();
+    const { isFavorite, toggleFavorite } = useFavorites();
+    const isLoved = isFavorite(room.id);
+
+    const [isAvailabilityOpen, setIsAvailabilityOpen] = useState(false);
+    const [altRooms, setAltRooms] = useState<Room[]>([]);
+    const [isChecking, setIsChecking] = useState(false);
+
+    const parsedInDate = checkInDate ? parseDateString(checkInDate) : undefined;
+    const parsedOutDate = checkOutDate ? parseDateString(checkOutDate) : undefined;
+
     const isBookable =
         room.status !== "Maintenance" &&
         room.status !== "Blocked";
@@ -26,6 +44,43 @@ const RoomCard = ({ room, view, checkInDate, checkOutDate, guests }: RoomCardPro
 
     const checkoutUrl = `/checkout?room=${room.id}${checkInDate ? `&checkIn=${encodeURIComponent(checkInDate)}` : ""}${checkOutDate ? `&checkOut=${encodeURIComponent(checkOutDate)}` : ""}${guests ? `&guests=${encodeURIComponent(String(guests))}` : ""}`;
     const mainImageUrl = room.images?.at(0)?.imageUrl || "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=85";
+
+    const handleBookNow = async (e: React.MouseEvent) => {
+        e.preventDefault();
+
+        if (!checkInDate || !checkOutDate) {
+            errorToast(
+                "Stay Dates Required",
+                "Please select your check-in and check-out dates before proceeding to checkout."
+            );
+            router.push(`/rooms/${room.id}`);
+            return;
+        }
+
+        setIsChecking(true);
+        try {
+            const inDate = parseDateString(checkInDate);
+            const outDate = parseDateString(checkOutDate);
+            const inIso = inDate ? inDate.toISOString().split("T")[0] : "";
+            const outIso = outDate ? outDate.toISOString().split("T")[0] : "";
+
+            const res = await apiFetch(`/api/rooms/${room.id}/availability?checkInDate=${inIso}&checkOutDate=${outIso}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.isAvailable === false) {
+                    setAltRooms(data.alternativeRooms || []);
+                    setIsAvailabilityOpen(true);
+                    return;
+                }
+            }
+        } catch (err) {
+            console.warn("[RoomCard] Availability check warning:", err);
+        } finally {
+            setIsChecking(false);
+        }
+
+        router.push(checkoutUrl);
+    };
 
     return (
 
@@ -77,10 +132,20 @@ const RoomCard = ({ room, view, checkInDate, checkOutDate, guests }: RoomCardPro
 
                 <button
                     type="button"
-                    aria-label={`Save ${room.name}`}
-                    className="top-4 right-4 absolute flex justify-center items-center bg-black/20 hover:bg-background backdrop-blur-md rounded-full w-9 h-9 text-white hover:text-primary transition"
+                    onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        toggleFavorite(room.id, room.name);
+                    }}
+                    aria-label={isLoved ? `Remove ${room.name} from favorites` : `Save ${room.name} to favorites`}
+                    title={isLoved ? "Remove from favorite rooms" : "Save to favorite rooms"}
+                    className={`top-4 right-4 absolute flex justify-center items-center backdrop-blur-md rounded-full w-9 h-9 transition ${
+                        isLoved
+                            ? "bg-rose-500 text-white shadow-md hover:bg-rose-600 scale-105"
+                            : "bg-black/30 hover:bg-background text-white hover:text-rose-500"
+                    }`}
                 >
-                    <FiHeart className="w-4 h-4" />
+                    <FiHeart className={`w-4 h-4 transition-transform ${isLoved ? "fill-current scale-110" : ""}`} />
                 </button>
             </div>
 
@@ -186,13 +251,15 @@ const RoomCard = ({ room, view, checkInDate, checkOutDate, guests }: RoomCardPro
                     </Link>
 
                     {isBookable ? (
-                        <Link
-                            href={checkoutUrl}
-                            className="flex flex-1 justify-center items-center gap-2 bg-primary hover:bg-primary/90 px-4 py-3 rounded-xl font-semibold text-primary-foreground text-sm transition"
+                        <button
+                            type="button"
+                            onClick={handleBookNow}
+                            disabled={isChecking}
+                            className="flex flex-1 justify-center items-center gap-2 bg-primary hover:bg-primary/90 px-4 py-3 rounded-xl font-semibold text-primary-foreground text-sm transition disabled:opacity-50"
                         >
-                            Book Now
+                            {isChecking ? "Checking..." : "Book Now"}
                             <FiArrowRight className="w-4 h-4" />
-                        </Link>
+                        </button>
                     ) : (
                         <button
                             type="button"
@@ -205,6 +272,18 @@ const RoomCard = ({ room, view, checkInDate, checkOutDate, guests }: RoomCardPro
 
                 </div>
             </div>
+
+            <AvailabilityModal
+                isOpen={isAvailabilityOpen}
+                onClose={() => setIsAvailabilityOpen(false)}
+                originalRoom={room}
+                alternativeRooms={altRooms}
+                checkInDate={parsedInDate}
+                checkOutDate={parsedOutDate}
+                onDatesChange={(dIn, dOut) => {
+                    // Update query if needed
+                }}
+            />
         </article>
     );
 };

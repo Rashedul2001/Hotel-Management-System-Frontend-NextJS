@@ -60,6 +60,7 @@ export interface GuestProfile {
   preferredFloor?: "Low" | "Middle" | "High" | "No preference";
   smokingPreference?: "Non-smoking" | "Smoking" | "No preference";
   accessibilityNeeds?: string;
+  favoriteRoomIds?: string[];
 
   loyaltyTier?: string;
   loyaltyPoints?: number;
@@ -93,4 +94,5 @@ export interface ProfilePageProps {
   ) => Promise<void> | void;
   onAccountConnect?: (provider: string) => void;
   onAccountDisconnect?: (provider: string) => Promise<void> | void;
+  onProfileRefresh?: () => void;
 }

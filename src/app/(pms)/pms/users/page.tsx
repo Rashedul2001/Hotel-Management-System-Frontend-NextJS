@@ -15,6 +15,7 @@ import {
   Lock,
   Unlock,
   Users,
+  Phone,
   CheckCircle2,
   AlertCircle,
   MoreVertical,
@@ -27,6 +28,7 @@ import {
   getRoles,
   deleteManagedUser,
   toggleUserStatus,
+  verifyUserPhoneManually,
   type ManagedUser,
   type RoleItem,
 } from "@/lib/users-roles-api";
@@ -107,6 +109,19 @@ export default function UsersManagementPage() {
       loadData();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to toggle user status.");
+    }
+  };
+
+  const handleTogglePhoneVerified = async (user: ManagedUser) => {
+    try {
+      const nextVerified = !user.phoneNumberConfirmed;
+      const res = await verifyUserPhoneManually(user.id, nextVerified);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, phoneNumberConfirmed: res.phoneNumberConfirmed } : u))
+      );
+      toast.success(res.message || "Phone verification updated.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update phone verification.");
     }
   };
 
@@ -294,9 +309,29 @@ export default function UsersManagementPage() {
                           <div className="font-semibold text-foreground flex items-center gap-2">
                             <span>{user.fullName}</span>
                           </div>
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            {user.email}
+                          <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span>{user.email}</span>
+                            {user.emailConfirmed ? (
+                              <span className="text-[10px] text-emerald-600 bg-emerald-500/10 px-1.5 py-0.2 rounded font-medium">Verified</span>
+                            ) : null}
                           </div>
+                          {user.phoneNumber && (
+                            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-1">
+                              <span>{user.phoneNumber}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePhoneVerified(user)}
+                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border transition cursor-pointer ${
+                                  user.phoneNumberConfirmed
+                                    ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/20"
+                                    : "bg-amber-500/10 text-amber-600 border-amber-500/30 hover:bg-amber-500/20"
+                                }`}
+                                title="Click to manually verify or unverify phone number after phone call"
+                              >
+                                {user.phoneNumberConfirmed ? "✓ Phone Verified" : "Verify Phone (Manual Call)"}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -393,6 +428,16 @@ export default function UsersManagementPage() {
                     {/* Actions */}
                     <td className="px-5 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0"
+                          title={user.phoneNumberConfirmed ? "Mark Phone as Unverified" : "Manual Phone Verification (Call Guest)"}
+                          onClick={() => handleTogglePhoneVerified(user)}
+                        >
+                          <Phone className={`w-4 h-4 ${user.phoneNumberConfirmed ? "text-emerald-600" : "text-amber-500 hover:text-amber-600"}`} />
+                        </Button>
+
                         <Button
                           variant="ghost"
                           size="sm"

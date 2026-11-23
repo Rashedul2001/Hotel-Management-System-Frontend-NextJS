@@ -250,6 +250,15 @@ export async function createReview(data: {
   return json as ReviewItem;
 }
 
+export async function getBestReviews(limit: number = 12): Promise<ReviewItem[]> {
+  const res = await apiFetch(`/api/reviews/best?limit=${limit}`, {
+    method: "GET",
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Unable to fetch best reviews.");
+  return res.json();
+}
+
 export async function getMyReviews(): Promise<ReviewItem[]> {
   const res = await apiFetch("/api/reviews/my-reviews", {
     method: "GET",
@@ -257,4 +266,42 @@ export async function getMyReviews(): Promise<ReviewItem[]> {
   });
   if (!res.ok) throw new Error("Unable to fetch your reviews.");
   return res.json();
+}
+
+export async function updateReview(
+  id: number,
+  payload: { rating: number; comment: string }
+): Promise<ReviewItem> {
+  const res = await apiFetch(`/api/reviews/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const text = await res.text();
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  if (!res.ok) {
+    throw new Error(getErrorMessage(json, "Unable to update review."));
+  }
+  return json as ReviewItem;
+}
+
+export async function deleteReview(id: number): Promise<void> {
+  const res = await apiFetch(`/api/reviews/${id}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = null;
+    }
+    throw new Error(getErrorMessage(json, "Unable to delete review."));
+  }
 }

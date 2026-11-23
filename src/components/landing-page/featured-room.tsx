@@ -6,11 +6,13 @@ import { motion } from "motion/react";
 import {
   ArrowUpRight,
   BedDouble,
+  Heart,
   Maximize,
   Star,
   Users,
 } from "lucide-react";
 
+import { useFavorites } from "@/providers/favorites-context";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
 import type { Room } from "@/types/room";
@@ -19,6 +21,7 @@ const DEFAULT_ROOM_IMAGE =
   "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=85";
 
 export function FeaturedRooms() {
+  const { isFavorite, toggleFavorite } = useFavorites();
   const [featuredRooms, setFeaturedRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -108,6 +111,7 @@ export function FeaturedRooms() {
             {featuredRooms.map((room, index) => {
               const mainImage = room.images?.[0]?.imageUrl || DEFAULT_ROOM_IMAGE;
               const ratingDisplay = room.averageRating ? room.averageRating.toFixed(1) : "5.0";
+              const isLoved = isFavorite(room.id);
 
               return (
                 <motion.article
@@ -126,21 +130,41 @@ export function FeaturedRooms() {
                     />
 
                     <div className="absolute inset-x-0 top-0 flex items-center justify-between p-5">
-                      {room.isFeatured ? (
-                        <span className="rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold backdrop-blur text-foreground">
-                          Featured
-                        </span>
-                      ) : (
-                        <span />
-                      )}
+                      <div className="flex items-center gap-2">
+                        {room.isFeatured ? (
+                          <span className="rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold backdrop-blur text-foreground">
+                            Featured
+                          </span>
+                        ) : null}
+                      </div>
 
-                      <span className="flex items-center gap-1 rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold backdrop-blur text-foreground">
-                        <Star className="size-3.5 fill-amber-400 text-amber-400" />
-                        {ratingDisplay}
-                        <span className="text-[11px] text-muted-foreground font-normal">
-                          ({room.totalReviews || 0})
+                      <div className="flex items-center gap-2">
+                        <span className="flex items-center gap-1 rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold backdrop-blur text-foreground">
+                          <Star className="size-3.5 fill-amber-400 text-amber-400" />
+                          {ratingDisplay}
+                          <span className="text-[11px] text-muted-foreground font-normal">
+                            ({room.totalReviews || 0})
+                          </span>
                         </span>
-                      </span>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            toggleFavorite(room.id, room.name);
+                          }}
+                          aria-label={isLoved ? `Remove ${room.name} from favorites` : `Save ${room.name} to favorites`}
+                          title={isLoved ? "Remove from favorite rooms" : "Save to favorite rooms"}
+                          className={`flex size-8 items-center justify-center rounded-full backdrop-blur-md transition ${
+                            isLoved
+                              ? "bg-rose-500 text-white shadow-md hover:bg-rose-600 scale-105"
+                              : "bg-background/90 text-foreground hover:text-rose-500"
+                          }`}
+                        >
+                          <Heart className={`size-4 ${isLoved ? "fill-current text-white" : ""}`} />
+                        </button>
+                      </div>
                     </div>
 
                     <Link

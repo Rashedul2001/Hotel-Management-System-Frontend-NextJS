@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
 
 import { useAuthModal } from "../../providers/auth-modal-context";
@@ -39,8 +39,9 @@ import {
 
 import NotificationModal from "./NotificationModal";
 import { Skeleton } from "../ui/skeleton";
-import { Bed } from "lucide-react";
+import { Bed, UtensilsCrossed } from "lucide-react";
 import { getUnreadNotificationCount } from "@/lib/notifications-api";
+import { apiFetch } from "@/lib/api";
 
 /* -------------------------------------------------------------------------- */
 /* Navigation                                                                 */
@@ -85,15 +86,38 @@ export function Navbar() {
   const { user, isAuthenticated, logout, isLoading, hasAnyRole } = useAuth();
   const canAccessDashboard = hasAnyRole([ROLES.ADMIN, ROLES.SUPER_ADMIN]);
 
+  const [activeStay, setActiveStay] = useState<{ isInHotel: boolean; roomNumber?: string } | null>(null);
+
   useEffect(() => {
     let isMounted = true;
-    getUnreadNotificationCount("guest").then((count) => {
-      if (isMounted) setUnreadNotifCount(count);
-    });
+    if (isAuthenticated) {
+      apiFetch("/api/food/active-stay")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (isMounted && data) setActiveStay(data);
+        })
+        .catch(() => {
+          if (isMounted) setActiveStay(null);
+        });
+    } else {
+      setActiveStay(null);
+    }
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated, notifOpen]);
+  }, [isAuthenticated]);
+
+  const navItems = useMemo(() => {
+    const items = [...NAV_ITEMS];
+    if (activeStay?.isInHotel) {
+      items.push({
+        label: "In-Room Dining",
+        href: "/dining/in-room",
+        icon: UtensilsCrossed,
+      });
+    }
+    return items;
+  }, [activeStay]);
 
   const toggleTheme = () => {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
@@ -177,8 +201,9 @@ export function Navbar() {
               className="hidden lg:flex items-center gap-1"
               aria-label="Main navigation"
             >
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const active = isActive(item.href);
+                const isFood = item.href === "/dining/in-room";
 
                 return (
                   <Link
@@ -190,11 +215,16 @@ export function Navbar() {
                       active
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      isFood && !active && "text-emerald-600 dark:text-emerald-400 font-semibold"
                     )}
                   >
                     <item.icon className="w-4 h-4" />
 
                     <span>{item.label}</span>
+
+                    {isFood && (
+                      <span className="size-2 rounded-full bg-emerald-500 animate-pulse ml-0.5" title="In-House Dining Active" />
+                    )}
 
                     {active && (
                       <span className="bottom-0 left-1/2 absolute bg-primary rounded-full w-5 h-0.5 -translate-x-1/2" />
@@ -407,8 +437,9 @@ export function Navbar() {
           <div className="mx-auto px-4 sm:px-6 py-5 w-full max-w-7xl max-h-[calc(100dvh-4.5rem)] overflow-y-auto">
             {/* Mobile links */}
             <nav className="space-y-1" aria-label="Mobile navigation">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const active = isActive(item.href);
+                const isFood = item.href === "/dining/in-room";
 
                 return (
                   <Link
@@ -426,6 +457,11 @@ export function Navbar() {
                     <span className="flex items-center gap-3">
                       <item.icon className="w-5 h-5" />
                       {item.label}
+                      {isFood && (
+                        <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
+                          Active In-House
+                        </span>
+                      )}
                     </span>
 
                     {active && (

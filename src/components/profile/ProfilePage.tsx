@@ -5,11 +5,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useAuth } from "@/providers/AuthContext";
+import { useFavorites } from "@/providers/favorites-context";
 import { apiFetch } from "@/lib/api";
 
 //_____________________________________________________________________________________//
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   AlertTriangle,
@@ -26,6 +27,7 @@ import {
   Eye,
   EyeOff,
   Globe2,
+  Heart,
   KeyRound,
   LockKeyhole,
   Mail,
@@ -34,6 +36,7 @@ import {
   Phone,
   Save,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Star,
   Trash2,
@@ -43,6 +46,8 @@ import {
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { formatDisplayDate } from "@/lib/date-utils";
+import { DatePicker } from "@/components/ui/date-picker";
+import { UserReviewsModal } from "@/components/profile/user-reviews-modal";
 import "@/styles/profile.css";
 
 import type {
@@ -129,13 +134,20 @@ export default function ProfilePage({
   onNotificationPreferencesChange,
   onAccountConnect,
   onAccountDisconnect,
+  onProfileRefresh,
 }: ProfilePageProps) {
   //_____________________________________________________________________________________//
 
   const { user, refreshUser } = useAuth();
+  const { favoriteIds } = useFavorites();
   const [profile, setProfile] = useState(initialProfile);
+  const isEmailVerified = Boolean(
+    profile.emailVerified || profile.connectedAccounts?.google,
+  );
   const [previewAvatar, setPreviewAvatar] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [reviewsModalOpen, setReviewsModalOpen] = useState(false);
 
   async function handlePhoto(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -225,7 +237,7 @@ export default function ProfilePage({
     [profile.bookings],
   );
 
-  const { register, handleSubmit, reset } = useForm({
+  const { register, handleSubmit, reset, setValue, watch } = useForm({
     defaultValues: {
       name: profile.name,
       preferredName: profile.preferredName ?? "",
@@ -245,6 +257,44 @@ export default function ProfilePage({
       accessibilityNeeds: profile.accessibilityNeeds ?? "",
     },
   });
+
+  const watchedDob = watch("dateOfBirth");
+  const parsedDob = useMemo(() => {
+    if (!watchedDob) return undefined;
+    const d = parseISO(watchedDob);
+    return isNaN(d.getTime()) ? undefined : d;
+  }, [watchedDob]);
+
+  const [reservationTab, setReservationTab] = useState<
+    "all" | "in-house" | "upcoming" | "past"
+  >("all");
+  const todayStr = useMemo(() => format(new Date(), "yyyy-MM-dd"), []);
+
+  const categorizedBookings = useMemo(() => {
+    const all = profile.bookings || [];
+    const inHouse = all.filter(
+      (b) =>
+        b.checkIn <= todayStr &&
+        b.checkOut >= todayStr &&
+        (b.status === "Confirmed" || b.status === "Checked In"),
+    );
+    const upcoming = all.filter(
+      (b) => b.checkIn > todayStr && b.status !== "Cancelled",
+    );
+    const past = all.filter(
+      (b) =>
+        b.checkOut < todayStr ||
+        b.status === "Completed" ||
+        b.status === "Cancelled",
+    );
+
+    let displayList = all;
+    if (reservationTab === "in-house") displayList = inHouse;
+    else if (reservationTab === "upcoming") displayList = upcoming;
+    else if (reservationTab === "past") displayList = past;
+
+    return { all, inHouse, upcoming, past, displayList };
+  }, [profile.bookings, todayStr, reservationTab]);
 
   function startEditing() {
     reset({
@@ -378,16 +428,53 @@ export default function ProfilePage({
           </div>
         )}
 
+        {/* {!isEmailVerified && (
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                <Mail className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-semibold text-sm">Your email address is unverified</p>
+                <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
+                  Verify your email ({profile.email}) with a 6-digit code or sign in with Google to secure your bookings.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEmailModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 px-4 py-2 text-xs font-semibold text-white shadow-sm transition shrink-0 cursor-pointer"
+            >
+              Verify Email
+            </button>
+          </div>
+        )} */}
+
         <section className="profile-hero profile-card">
           <div className="profile-avatar-wrap">
             <div className="profile-avatar relative overflow-hidden">
-              {previewAvatar || profile.profileImageUrl || user?.profilePictureUrl ? (
+              {previewAvatar ||
+              profile.profileImageUrl ||
+              user?.profilePictureUrl ? (
                 <Image
-                  src={previewAvatar || profile.profileImageUrl || user?.profilePictureUrl || ""}
+                  src={
+                    previewAvatar ||
+                    profile.profileImageUrl ||
+                    user?.profilePictureUrl ||
+                    ""
+                  }
                   alt={`${profile.name}'s profile`}
                   width={300}
                   height={300}
-                  unoptimized={Boolean(previewAvatar || (previewAvatar || profile.profileImageUrl || user?.profilePictureUrl)?.startsWith("blob:"))}
+                  unoptimized={Boolean(
+                    previewAvatar ||
+                    (
+                      previewAvatar ||
+                      profile.profileImageUrl ||
+                      user?.profilePictureUrl
+                    )?.startsWith("blob:"),
+                  )}
                 />
               ) : (
                 <UserRound size={68} strokeWidth={1.6} />
@@ -423,7 +510,7 @@ export default function ProfilePage({
               <div>
                 <div className="profile-name-row">
                   <h2>{displayValue(profile.name)}</h2>
-                  {profile.emailVerified && (
+                  {isEmailVerified && (
                     <span className="profile-verified-badge">
                       <BadgeCheck size={17} />
                       Verified guest
@@ -432,7 +519,16 @@ export default function ProfilePage({
                 </div>
                 <p className="profile-email">
                   <Mail size={16} />
-                  {profile.email}
+                  <span>{profile.email}</span>
+                  {!isEmailVerified && (
+                    <button
+                      type="button"
+                      onClick={() => setEmailModalOpen(true)}
+                      className="ml-2 text-xs font-semibold text-amber-600 hover:text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/30 transition-all cursor-pointer inline-flex items-center gap-1"
+                    >
+                      Verify now
+                    </button>
+                  )}
                 </p>
                 <p className="profile-member-since">
                   Member since {formatDate(profile.memberSince)}
@@ -477,11 +573,18 @@ export default function ProfilePage({
               value={profile.bookings.length}
               label="Bookings"
             />
-            <StatCard
-              icon={<Star />}
-              value={profile.reviewCount}
-              label="Reviews"
-            />
+            <button
+              type="button"
+              onClick={() => setReviewsModalOpen(true)}
+              className="text-left w-full focus:outline-hidden hover:opacity-90 transition cursor-pointer"
+              title="Click to view and manage your reviews"
+            >
+              <StatCard
+                icon={<Star />}
+                value={profile.reviewCount}
+                label="Reviews"
+              />
+            </button>
             <StatCard
               icon={<CreditCard />}
               value={profile.loyaltyPoints ?? 0}
@@ -527,42 +630,106 @@ export default function ProfilePage({
                         {...register("name", { required: "Name is required" })}
                       />
                     </Field>
-                    <Field label="Preferred name" icon={<UserRound size={16} />}>
-                      <input {...register("preferredName")} placeholder="How you like to be addressed" />
+                    <Field
+                      label="Preferred name"
+                      icon={<UserRound size={16} />}
+                    >
+                      <input
+                        {...register("preferredName")}
+                        placeholder="How you like to be addressed"
+                      />
                     </Field>
                     <Field label="Email address" icon={<Mail size={16} />}>
                       <div className="profile-input-with-status">
                         <input value={profile.email} readOnly />
-                        {profile.emailVerified && (
-                          <BadgeCheck
-                            size={17}
-                            className="profile-success-icon"
-                          />
+                        {isEmailVerified ? (
+                          <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 shrink-0">
+                            <BadgeCheck
+                              size={14}
+                              className="profile-success-icon"
+                            />
+                            Verified
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setEmailModalOpen(true)}
+                            className="flex items-center gap-1 text-[11px] font-semibold text-amber-600 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1 rounded-full border border-amber-500/30 transition cursor-pointer shrink-0"
+                          >
+                            <ShieldAlert size={13} />
+                            Verify email
+                          </button>
                         )}
                       </div>
                       <small>
-                        Email changes should be handled through account
-                        verification.
+                        {isEmailVerified
+                          ? "Your email is verified for account security."
+                          : "Email verification secures your bookings and hotel notifications."}
                       </small>
                     </Field>
                     <Field label="Phone number" icon={<Phone size={16} />}>
-                      <input
-                        {...register("phoneNumber")}
-                        type="tel"
-                        autoComplete="tel"
-                      />
+                      <div className="profile-input-with-status">
+                        <input
+                          {...register("phoneNumber")}
+                          type="tel"
+                          autoComplete="tel"
+                        />
+                        {profile.phoneVerified ? (
+                          <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 shrink-0">
+                            <BadgeCheck
+                              size={14}
+                              className="profile-success-icon"
+                            />
+                            Verified
+                          </span>
+                        ) : (
+                          <span
+                            className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground bg-muted px-2.5 py-1 rounded-full shrink-0"
+                            title="Phone verified manually by hotel reception"
+                          >
+                            Manual verification
+                          </span>
+                        )}
+                      </div>
+                      <small>
+                        {profile.phoneVerified
+                          ? "Your phone number is confirmed."
+                          : "Phone verification is completed manually by hotel reception staff after a brief security call."}
+                      </small>
                     </Field>
                     <Field label="National ID" icon={<CreditCard size={16} />}>
-                      <input {...register("nationalId")} autoComplete="off" placeholder="National ID number" />
+                      <input
+                        {...register("nationalId")}
+                        autoComplete="off"
+                        placeholder="National ID number"
+                      />
                     </Field>
                     <Field label="Passport number" icon={<Globe2 size={16} />}>
-                      <input {...register("passportNumber")} autoComplete="off" placeholder="Passport number" />
+                      <input
+                        {...register("passportNumber")}
+                        autoComplete="off"
+                        placeholder="Passport number"
+                      />
                     </Field>
                     <Field
                       label="Date of birth"
                       icon={<CalendarDays size={16} />}
                     >
-                      <input {...register("dateOfBirth")} type="date" />
+                      <DatePicker
+                        date={parsedDob}
+                        onDateChange={(selectedDate) => {
+                          setValue(
+                            "dateOfBirth",
+                            selectedDate
+                              ? format(selectedDate, "yyyy-MM-dd")
+                              : "",
+                            { shouldDirty: true },
+                          );
+                        }}
+                        placeholder="Select date of birth"
+                        disabled={(date) => date > new Date()}
+                        buttonClassName="h-10 rounded-lg text-sm bg-background border-border w-full justify-start text-left font-normal"
+                      />
                     </Field>
                     <Field label="Address" icon={<MapPin size={16} />}>
                       <input
@@ -693,7 +860,7 @@ export default function ProfilePage({
                     label="Email address"
                     value={profile.email}
                     icon={<Mail />}
-                    verified={profile.emailVerified}
+                    verified={isEmailVerified}
                   />
                   <InfoItem
                     label="Phone number"
@@ -757,12 +924,23 @@ export default function ProfilePage({
                   icon={<Mail />}
                   title="Email verification"
                   description={
-                    profile.emailVerified
+                    isEmailVerified
                       ? "Your email is verified."
                       : "Your email still needs verification."
                   }
-                  status={profile.emailVerified ? "Verified" : "Pending"}
-                  positive={profile.emailVerified}
+                  status={isEmailVerified ? "Verified" : "Pending"}
+                  positive={isEmailVerified}
+                  action={
+                    !isEmailVerified ? (
+                      <button
+                        type="button"
+                        className="profile-link-button font-semibold text-amber-600 hover:text-amber-700 dark:text-amber-400"
+                        onClick={() => setEmailModalOpen(true)}
+                      >
+                        Verify now
+                      </button>
+                    ) : undefined
+                  }
                 />
                 <SecurityItem
                   icon={<Phone />}
@@ -839,68 +1017,145 @@ export default function ProfilePage({
             <section className="profile-card profile-section">
               <SectionHeader
                 icon={<CalendarDays />}
-                title="Recent reservations"
-                description="A quick view of your latest hotel stays."
+                title="My Reservations"
+                description="View your active in-house stay, upcoming trips, and past reservations."
                 action={
                   <Link href="/bookings" className="profile-link-button">
-                    View all
+                    All bookings
                     <ChevronRight size={16} />
                   </Link>
                 }
               />
 
-              {profile.bookings.length > 0 ? (
-                <div className="profile-booking-list">
-                  {profile.bookings.slice(0, 5).map((booking) => (
-                    <BookingRow key={booking.id} booking={booking} />
-                  ))}
+              {/* Filter Tabs */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-b border-border pb-3">
+                <button
+                  type="button"
+                  onClick={() => setReservationTab("all")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    reservationTab === "all"
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  All ({categorizedBookings.all.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReservationTab("in-house")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+                    reservationTab === "in-house"
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Active / In-House ({categorizedBookings.inHouse.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReservationTab("upcoming")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    reservationTab === "upcoming"
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Upcoming ({categorizedBookings.upcoming.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReservationTab("past")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    reservationTab === "past"
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Past ({categorizedBookings.past.length})
+                </button>
+              </div>
+
+              {categorizedBookings.displayList.length > 0 ? (
+                <div className="profile-booking-list mt-3">
+                  {categorizedBookings.displayList.map((booking) => {
+                    const isInHouse =
+                      booking.checkIn <= todayStr &&
+                      booking.checkOut >= todayStr &&
+                      (booking.status === "Confirmed" ||
+                        booking.status === "Checked In");
+                    const isUpcoming =
+                      booking.checkIn > todayStr &&
+                      booking.status !== "Cancelled";
+
+                    return (
+                      <div key={booking.id} className="profile-booking-row">
+                        <div
+                          className={`profile-booking-icon ${isInHouse ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : ""}`}
+                        >
+                          <CalendarDays />
+                        </div>
+                        <div className="profile-booking-main">
+                          <div className="profile-booking-title-row">
+                            <h3>{booking.hotelName}</h3>
+                            <div className="flex items-center gap-2">
+                              {isInHouse && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  Currently In Hotel
+                                </span>
+                              )}
+                              {isUpcoming && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
+                                  Upcoming Stay
+                                </span>
+                              )}
+                              <span
+                                className={bookingStatusClass(booking.status)}
+                              >
+                                {booking.status}
+                              </span>
+                            </div>
+                          </div>
+                          <p>
+                            {booking.roomName} · #{booking.id}
+                          </p>
+                          <p className="profile-booking-dates">
+                            {formatDate(booking.checkIn)} —{" "}
+                            {formatDate(booking.checkOut)}
+                          </p>
+                        </div>
+                        <div className="profile-booking-amount">
+                          <strong>
+                            {booking.currency} {booking.amount.toLocaleString()}
+                          </strong>
+                          <a href={`/bookings/${booking.id}`}>
+                            Details <ExternalLink size={14} />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <EmptyState
                   icon={<CalendarDays />}
-                  title="No reservations yet"
-                  description="Your reservations will appear here after you make a booking."
+                  title={
+                    reservationTab === "in-house"
+                      ? "No active in-house stay"
+                      : reservationTab === "upcoming"
+                        ? "No upcoming reservations"
+                        : reservationTab === "past"
+                          ? "No past reservations"
+                          : "No reservations yet"
+                  }
+                  description={
+                    reservationTab === "in-house"
+                      ? "You do not currently have an active check-in at Hotel Velora."
+                      : "Book your next luxury stay with us to enjoy exclusive guest privileges."
+                  }
                   href="/rooms"
                   action="Browse rooms"
-                />
-              )}
-            </section>
-
-            <section className="profile-card profile-section">
-              <SectionHeader
-                icon={<Clock3 />}
-                title="Recent activity"
-                description="Important changes and guest-account activity."
-              />
-
-              {profile.activities.length > 0 ? (
-                <div className="profile-activity-list">
-                  {profile.activities.slice(0, 6).map((activity) => (
-                    <div key={activity.id} className="profile-activity-item">
-                      <div className="profile-activity-icon">
-                        {activity.icon === "security" ? (
-                          <ShieldCheck />
-                        ) : activity.icon === "review" ? (
-                          <Star />
-                        ) : activity.icon === "profile" ? (
-                          <User />
-                        ) : (
-                          <CalendarDays />
-                        )}
-                      </div>
-                      <div className="profile-activity-body">
-                        <h3>{activity.title}</h3>
-                        <p>{activity.description}</p>
-                        <time>{formatDateTime(activity.date)}</time>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  icon={<Clock3 />}
-                  title="No recent activity"
-                  description="Account activity will appear here."
                 />
               )}
             </section>
@@ -927,6 +1182,30 @@ export default function ProfilePage({
                 <BenefitRow text="Faster booking with saved preferences" />
                 <BenefitRow text="Centralized reservation history" />
                 <BenefitRow text="Personalized guest communication" />
+              </div>
+            </section>
+
+            <section className="profile-card profile-section">
+              <SectionHeader
+                icon={<Heart className="text-rose-500 fill-rose-500/20" />}
+                title="Loved & favorite rooms"
+                description="Rooms saved to your account preferences."
+              />
+              <div className="mt-4 space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  {favoriteIds.length === 1
+                    ? "You have 1 room saved in your stay preferences."
+                    : favoriteIds.length > 1
+                      ? `You have ${favoriteIds.length} rooms saved in your stay preferences.`
+                      : "No favorite rooms saved yet. Click the heart icon on any room to add it to your preferences."}
+                </p>
+                <Link
+                  href="/rooms"
+                  className="profile-button profile-button-secondary inline-flex items-center gap-2 text-xs font-semibold"
+                >
+                  <ExternalLink size={14} />
+                  Explore & view rooms
+                </Link>
               </div>
             </section>
 
@@ -985,13 +1264,13 @@ export default function ProfilePage({
                 description="View and manage reservations"
               />
               <QuickAction
-                href="/reviews"
                 icon={<Star />}
                 title="My reviews"
                 description="Review your hotel experiences"
+                onClick={() => setReviewsModalOpen(true)}
               />
               <QuickAction
-                href="/support"
+                href="/contact"
                 icon={<MessageSquare />}
                 title="Help & support"
                 description="Get assistance from the hotel"
@@ -1023,7 +1302,8 @@ export default function ProfilePage({
                 provider="github"
                 connected={Boolean(
                   profile.connectedAccounts?.github ??
-                    (profile.connectedAccounts as Record<string, unknown>)?.gitHub
+                  (profile.connectedAccounts as Record<string, unknown>)
+                    ?.gitHub,
                 )}
                 onConnect={onAccountConnect}
                 onDisconnect={onAccountDisconnect}
@@ -1033,7 +1313,8 @@ export default function ProfilePage({
                 provider="linkedin"
                 connected={Boolean(
                   profile.connectedAccounts?.linkedin ??
-                    (profile.connectedAccounts as Record<string, unknown>)?.linkedIn
+                  (profile.connectedAccounts as Record<string, unknown>)
+                    ?.linkedIn,
                 )}
                 onConnect={onAccountConnect}
                 onDisconnect={onAccountDisconnect}
@@ -1065,20 +1346,6 @@ export default function ProfilePage({
             </section>
           </aside>
         </div>
-
-        {upcomingBookings.length > 0 && (
-          <section className="profile-card profile-upcoming">
-            <div>
-              <p className="profile-eyebrow">Next stay</p>
-              <h2>Upcoming reservation</h2>
-            </div>
-            <div className="profile-upcoming-list">
-              {upcomingBookings.map((booking) => (
-                <BookingRow key={booking.id} booking={booking} compact />
-              ))}
-            </div>
-          </section>
-        )}
       </div>
 
       <PasswordModal
@@ -1100,13 +1367,32 @@ export default function ProfilePage({
         open={resetOpen}
         email={profile.email}
         onClose={() => setResetOpen(false)}
-        onSubmit={async () => {
-          await onPasswordReset?.();
-          setResetOpen(false);
-          setMessage(
-            "If the account is eligible, a password reset message has been requested.",
-          );
+        onPasswordResetSuccess={() => {
+          setProfile((current) => ({
+            ...current,
+            hasPassword: true,
+            lastPasswordChange: new Date().toISOString(),
+          }));
         }}
+      />
+
+      <EmailVerificationModal
+        open={emailModalOpen}
+        email={profile.email}
+        onClose={() => setEmailModalOpen(false)}
+        onVerified={() => {
+          setProfile((current) => ({
+            ...current,
+            emailVerified: true,
+          }));
+          onProfileRefresh?.();
+        }}
+      />
+
+      <UserReviewsModal
+        isOpen={reviewsModalOpen}
+        onClose={() => setReviewsModalOpen(false)}
+        onReviewsUpdated={onProfileRefresh}
       />
 
       <PreferencesModal
@@ -1191,12 +1477,14 @@ function InfoItem({
   icon,
   verified,
   privateValue,
+  action,
 }: {
   label: string;
   value?: string;
   icon: React.ReactNode;
   verified?: boolean;
   privateValue?: boolean;
+  action?: React.ReactNode;
 }) {
   const shown =
     privateValue && value
@@ -1212,8 +1500,14 @@ function InfoItem({
       <div
         className={value ? "profile-info-value" : "profile-info-value muted"}
       >
-        {shown}
-        {verified && <BadgeCheck size={16} className="profile-success-icon" />}
+        <span>{shown}</span>
+        {verified && (
+          <BadgeCheck
+            size={16}
+            className="profile-success-icon inline-block ml-1"
+          />
+        )}
+        {action}
       </div>
     </div>
   );
@@ -1225,12 +1519,14 @@ function SecurityItem({
   description,
   status,
   positive,
+  action,
 }: {
   icon: React.ReactNode;
   title: string;
   description: string;
   status: string;
   positive: boolean;
+  action?: React.ReactNode;
 }) {
   return (
     <div className="profile-security-item">
@@ -1250,6 +1546,7 @@ function SecurityItem({
         </div>
         <p>{description}</p>
       </div>
+      {action}
     </div>
   );
 }
@@ -1332,14 +1629,33 @@ function QuickAction({
   icon,
   title,
   description,
+  onClick,
 }: {
-  href: string;
+  href?: string;
   icon: React.ReactNode;
   title: string;
   description: string;
+  onClick?: () => void;
 }) {
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="profile-quick-action w-full text-left cursor-pointer border-0 bg-transparent"
+      >
+        <div className="profile-quick-icon">{icon}</div>
+        <div>
+          <strong>{title}</strong>
+          <span>{description}</span>
+        </div>
+        <ChevronRight size={17} />
+      </button>
+    );
+  }
+
   return (
-    <a href={href} className="profile-quick-action">
+    <a href={href || "#"} className="profile-quick-action">
       <div className="profile-quick-icon">{icon}</div>
       <div>
         <strong>{title}</strong>
@@ -1507,13 +1823,17 @@ function PasswordModal({
       <form
         className="profile-modal-form"
         onSubmit={handleSubmit(async (values) => {
-          await onSubmit(hasPassword ? values.currentPassword : "", values.newPassword);
+          await onSubmit(
+            hasPassword ? values.currentPassword : "",
+            values.newPassword,
+          );
           reset();
         })}
       >
         {!hasPassword && (
           <p className="text-sm text-muted-foreground">
-            You signed in with a social account and do not have a password yet. Create a password below to enable direct email sign-in.
+            You signed in with a social account and do not have a password yet.
+            Create a password below to enable direct email sign-in.
           </p>
         )}
 
@@ -1523,7 +1843,9 @@ function PasswordModal({
               <div className="relative flex items-center">
                 <input
                   {...register("currentPassword", {
-                    required: hasPassword ? "Current password is required" : false,
+                    required: hasPassword
+                      ? "Current password is required"
+                      : false,
                   })}
                   type={showCurrent ? "text" : "password"}
                   autoComplete="current-password"
@@ -1614,10 +1936,172 @@ function PasswordModal({
             type="submit"
             className="profile-button profile-button-primary"
           >
-            <Save size={17} /> {hasPassword ? "Update password" : "Create password"}
+            <Save size={17} />{" "}
+            {hasPassword ? "Update password" : "Create password"}
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+function EmailVerificationModal({
+  open,
+  email,
+  onClose,
+  onVerified,
+}: {
+  open: boolean;
+  email: string;
+  onClose: () => void;
+  onVerified: () => void;
+}) {
+  const [step, setStep] = useState<"send" | "confirm">("send");
+  const [code, setCode] = useState("");
+  const [sending, setSending] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setStep("send");
+      setCode("");
+    }
+  }, [open]);
+
+  const handleSendCode = async () => {
+    setSending(true);
+    try {
+      const res = await apiFetch("/api/profile/verify-email/send-code", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(
+          data.message || data.error || "Failed to send verification code.",
+        );
+      }
+      successToast(
+        "Verification Code Sent",
+        data.message || `Code sent to ${email}`,
+      );
+      setStep("confirm");
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to send verification code.";
+      errorToast("Error", msg);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleConfirmCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) {
+      errorToast(
+        "Code Required",
+        "Please enter the 6-digit verification code.",
+      );
+      return;
+    }
+    setConfirming(true);
+    try {
+      const res = await apiFetch("/api/profile/verify-email/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Invalid verification code.");
+      }
+      successToast(
+        "Email Verified",
+        "Your email address has been successfully verified!",
+      );
+      onVerified();
+      onClose();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Verification failed.";
+      errorToast("Error", msg);
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <Modal open={open} title="Verify Email Address" onClose={onClose}>
+      {step === "send" ? (
+        <div className="space-y-4 pt-1">
+          <div className="profile-reset-content">
+            <div className="profile-reset-icon text-teal-600 bg-teal-500/10">
+              <Mail />
+            </div>
+            <p>
+              We will send a 6-digit verification code to{" "}
+              <strong>{email}</strong> to verify your account email address.
+            </p>
+          </div>
+          <div className="profile-modal-actions">
+            <button
+              type="button"
+              onClick={onClose}
+              className="profile-button profile-button-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSendCode}
+              disabled={sending}
+              className="profile-button profile-button-primary"
+            >
+              {sending ? "Sending code..." : "Send Verification Code"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleConfirmCode} className="space-y-4 pt-1">
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Please enter the 6-digit verification code sent to{" "}
+            <strong>{email}</strong>. Be sure to check your inbox and spam/junk
+            folder:
+          </p>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              6-Digit Code
+            </label>
+            <input
+              type="text"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              placeholder="e.g. 123456"
+              className="w-full text-center tracking-widest font-mono text-lg py-2 border border-border rounded-lg bg-background text-foreground"
+              autoFocus
+            />
+          </div>
+
+          <div className="profile-modal-actions">
+            <button
+              type="button"
+              onClick={() => setStep("send")}
+              className="profile-button profile-button-secondary"
+            >
+              Resend Code
+            </button>
+            <button
+              type="submit"
+              disabled={confirming || code.length < 6}
+              className="profile-button profile-button-primary disabled:opacity-50"
+            >
+              {confirming ? "Verifying..." : "Confirm & Verify"}
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
   );
 }
@@ -1626,41 +2110,228 @@ function ResetPasswordModal({
   open,
   email,
   onClose,
-  onSubmit,
+  onPasswordResetSuccess,
 }: {
   open: boolean;
   email: string;
   onClose: () => void;
-  onSubmit: () => Promise<void>;
+  onPasswordResetSuccess?: () => void;
 }) {
+  const [step, setStep] = useState<"send" | "confirm">("send");
+  const [code, setCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [demoCode, setDemoCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setStep("send");
+      setCode("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setDemoCode(null);
+    }
+  }, [open]);
+
+  const handleSendResetCode = async () => {
+    setSending(true);
+    try {
+      const res = await apiFetch("/api/profile/reset-password/request", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to send reset code.");
+      }
+      successToast(
+        "Reset Code Sent",
+        data.message || `Reset code sent to ${email}`,
+      );
+      if (data.demoCode) {
+        setDemoCode(data.demoCode);
+      }
+      setStep("confirm");
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to request password reset.";
+      errorToast("Error", msg);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleConfirmReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) {
+      errorToast(
+        "Validation Error",
+        "Please enter the verification code sent to your email.",
+      );
+      return;
+    }
+    if (newPassword.length < 6) {
+      errorToast(
+        "Validation Error",
+        "New password must be at least 6 characters.",
+      );
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      errorToast("Validation Error", "Passwords do not match.");
+      return;
+    }
+
+    setConfirming(true);
+    try {
+      const res = await apiFetch("/api/profile/reset-password/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: code.trim(),
+          newPassword: newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to reset password.");
+      }
+      successToast(
+        "Password Reset",
+        "Your password has been successfully reset! You can now use your new password.",
+      );
+      onPasswordResetSuccess?.();
+      onClose();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to reset password.";
+      errorToast("Error", msg);
+    } finally {
+      setConfirming(false);
+    }
+  };
+
   return (
-    <Modal open={open} title="Reset password" onClose={onClose}>
-      <div className="profile-reset-content">
-        <div className="profile-reset-icon">
-          <KeyRound />
+    <Modal open={open} title="Reset Password via Email" onClose={onClose}>
+      {step === "send" ? (
+        <div className="space-y-4 pt-1">
+          <div className="profile-reset-content">
+            <div className="profile-reset-icon">
+              <KeyRound />
+            </div>
+            <p>
+              We will send a password reset verification code to{" "}
+              <strong>{email}</strong>. You can then set a new password for your
+              account.
+            </p>
+          </div>
+          <div className="profile-modal-actions">
+            <button
+              type="button"
+              onClick={onClose}
+              className="profile-button profile-button-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSendResetCode}
+              disabled={sending}
+              className="profile-button profile-button-primary"
+            >
+              <Mail size={17} />{" "}
+              {sending ? "Sending code..." : "Send Reset Code"}
+            </button>
+          </div>
         </div>
-        <p>
-          A password-reset message will be requested for{" "}
-          <strong>{email}</strong>. Your backend should decide whether to issue
-          the reset token and invalidate active sessions.
-        </p>
-      </div>
-      <div className="profile-modal-actions">
-        <button
-          type="button"
-          onClick={onClose}
-          className="profile-button profile-button-secondary"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onSubmit}
-          className="profile-button profile-button-primary"
-        >
-          <Mail size={17} /> Send reset link
-        </button>
-      </div>
+      ) : (
+        <form onSubmit={handleConfirmReset} className="space-y-4 pt-1">
+          <p className="text-xs text-muted-foreground">
+            Enter the reset code sent to <strong>{email}</strong> and your new
+            password.
+          </p>
+
+          {demoCode && (
+            <div className="p-3 rounded-lg bg-teal-500/10 border border-teal-500/20 text-xs text-teal-800 dark:text-teal-300">
+              Demo reset code:{" "}
+              <strong className="tracking-widest font-mono text-sm ml-1">
+                {demoCode}
+              </strong>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              Verification Code
+            </label>
+            <input
+              type="text"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              placeholder="e.g. 123456"
+              className="w-full text-center tracking-widest font-mono text-lg py-2 border border-border rounded-lg bg-background text-foreground"
+              autoFocus
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              New Password
+            </label>
+            <div className="relative flex items-center">
+              <input
+                type={showPassword ? "text" : "password"}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="w-full py-2 px-3 border border-border rounded-lg bg-background text-foreground pr-10 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((p) => !p)}
+                className="absolute right-3 text-muted-foreground hover:text-foreground"
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              Confirm New Password
+            </label>
+            <input
+              type={showPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Confirm password"
+              className="w-full py-2 px-3 border border-border rounded-lg bg-background text-foreground text-sm"
+            />
+          </div>
+
+          <div className="profile-modal-actions">
+            <button
+              type="button"
+              onClick={() => setStep("send")}
+              className="profile-button profile-button-secondary"
+            >
+              Resend Code
+            </button>
+            <button
+              type="submit"
+              disabled={confirming || code.length < 6 || newPassword.length < 6}
+              className="profile-button profile-button-primary disabled:opacity-50"
+            >
+              {confirming ? "Resetting..." : "Set New Password"}
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
   );
 }

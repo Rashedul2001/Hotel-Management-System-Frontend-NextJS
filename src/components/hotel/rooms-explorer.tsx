@@ -31,6 +31,7 @@ import { formatDateToDDMMYYYY, parseDateString, validateStayDates } from "@/lib/
 import { startOfDay, isBefore, isSameDay, addDays } from "date-fns";
 import { Room, RoomAmenity } from "@/types/room"
 import { formatCurrency } from "@/lib/utils";
+import { useFavorites } from "@/providers/favorites-context";
 
 
 import { LuArrowDownWideNarrow, LuArrowUpNarrowWide } from "react-icons/lu";
@@ -139,6 +140,8 @@ export default function RoomsExplorer({
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [advancedOpen, setAdvancedOpen] = useState(false);
     const [view, setView] = useState<'grid' | 'list'>('grid');
+    const { favoriteIds } = useFavorites();
+    const [onlyFavorites, setOnlyFavorites] = useState(false);
 
 
 
@@ -248,6 +251,12 @@ export default function RoomsExplorer({
         });
     };
 
+    const displayedRooms = useMemo(() => {
+        if (!onlyFavorites) return rooms;
+        return rooms.filter((r) =>
+            favoriteIds.some((favId) => favId.toLowerCase() === r.id.toLowerCase())
+        );
+    }, [onlyFavorites, rooms, favoriteIds]);
 
     return (
         <main className="bg-background min-h-screen">
@@ -723,11 +732,34 @@ export default function RoomsExplorer({
 
                                     </div>
 
+                                    {/* Loved Rooms Filter */}
+                                    <button
+                                        type="button"
+                                        onClick={() => setOnlyFavorites((prev) => !prev)}
+                                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition ${
+                                            onlyFavorites
+                                                ? "bg-rose-500 text-white border-rose-500 shadow-sm"
+                                                : "border-border hover:bg-muted text-muted-foreground hover:text-foreground"
+                                        }`}
+                                        title={onlyFavorites ? "Show all rooms" : "Filter loved rooms"}
+                                        aria-pressed={onlyFavorites}
+                                    >
+                                        <FiHeart className={`w-3.5 h-3.5 ${onlyFavorites ? "fill-current" : ""}`} />
+                                        <span>Loved</span>
+                                        {favoriteIds.length > 0 && (
+                                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                                onlyFavorites ? "bg-white/25 text-white" : "bg-muted text-foreground"
+                                            }`}>
+                                                {favoriteIds.length}
+                                            </span>
+                                        )}
+                                    </button>
+
                                 </div>
                             </div>
 
                             {/* Results */}
-                            {totalRooms > 0 ? (
+                            {displayedRooms.length > 0 ? (
                                 <>
                                     <div
                                         className={
@@ -736,7 +768,7 @@ export default function RoomsExplorer({
                                                 : "space-y-5"
                                         }
                                     >
-                                        {rooms.map((room) => (
+                                        {displayedRooms.map((room) => (
                                             <RoomCard
                                                 key={room.id}
                                                 room={room}
@@ -808,21 +840,24 @@ export default function RoomsExplorer({
                                     </div>
 
                                     <h2 className="mt-5 font-semibold text-2xl hotel-display">
-                                        No rooms found
+                                        {onlyFavorites ? "No loved rooms yet" : "No rooms found"}
                                     </h2>
 
                                     <p className="mx-auto mt-2 max-w-md text-muted-foreground text-sm leading-6">
-                                        We could not find a room matching your current
-                                        search and filters. Try changing your dates,
-                                        guest count, price range, or room type.
+                                        {onlyFavorites
+                                            ? "You haven't added any favorite rooms yet. Click the heart icon on any room to save it for quick access."
+                                            : "We could not find a room matching your current search and filters. Try changing your dates, guest count, price range, or room type."}
                                     </p>
 
                                     <button
                                         type="button"
-                                        onClick={resetQuery}
+                                        onClick={() => {
+                                            if (onlyFavorites) setOnlyFavorites(false);
+                                            else resetQuery();
+                                        }}
                                         className="bg-primary mt-6 px-5 py-3 rounded-xl font-semibold text-primary-foreground text-sm"
                                     >
-                                        Clear Filters
+                                        {onlyFavorites ? "Show All Rooms" : "Clear Filters"}
                                     </button>
 
                                 </div>

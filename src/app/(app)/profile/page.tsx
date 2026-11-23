@@ -130,6 +130,24 @@ function ProfileContent({ userId }: { userId: string }) {
     }
   }
 
+  async function handleTwoFactorToggle(enabled: boolean) {
+    try {
+      const res = await apiFetch("/api/profile/two-factor/toggle", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Could not toggle two-factor authentication.");
+      }
+      setProfile((prev) => (prev ? { ...prev, twoFactorEnabled: data.twoFactorEnabled } : prev));
+      successToast(data.message || (enabled ? "Two-factor authentication enabled." : "Two-factor authentication disabled."));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Two-factor authentication update failed.";
+      errorToast(msg);
+      throw new Error(msg);
+    }
+  }
+
   function handleAccountConnect(provider: string) {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5052";
     const targetUrl = new URL(`/api/profile/connected-accounts/link/${encodeURIComponent(provider.toLowerCase())}`, apiUrl);
@@ -173,8 +191,10 @@ function ProfileContent({ userId }: { userId: string }) {
       profile={profile}
       onProfileSave={handleProfileSave}
       onPasswordChange={handlePasswordChange}
+      onTwoFactorToggle={handleTwoFactorToggle}
       onAccountConnect={handleAccountConnect}
       onAccountDisconnect={handleAccountDisconnect}
+      onProfileRefresh={() => setRefreshIndex((prev) => prev + 1)}
     />
   );
 }

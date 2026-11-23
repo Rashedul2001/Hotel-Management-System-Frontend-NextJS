@@ -15,6 +15,9 @@ export interface ManagedUser {
   linkedStaffCode?: string | null;
   designationTitle?: string | null;
   isActive: boolean;
+  phoneNumberConfirmed?: boolean;
+  emailConfirmed?: boolean;
+  twoFactorEnabled?: boolean;
   lastLoginAt?: string | null;
   createdAt: string;
 }
@@ -256,6 +259,19 @@ export async function getPermissionsCatalog(): Promise<PermissionCategory[]> {
   const res = await apiFetch("/api/roles/permissions-catalog");
   if (!res.ok) {
     throw new Error(`Failed to fetch permissions catalog (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function verifyUserPhoneManually(id: string, verified?: boolean): Promise<{ success: boolean; phoneNumberConfirmed: boolean; message: string }> {
+  const res = await apiFetch(`/api/users-management/${id}/verify-phone`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ verified }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.message || "Failed to update phone verification.");
   }
   return res.json();
 }

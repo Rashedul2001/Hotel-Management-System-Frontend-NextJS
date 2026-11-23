@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { errorToast, successToast } from "@/components/ui/toast";
+import { useFavorites } from "@/providers/favorites-context";
 import { useState, useMemo, useEffect } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { getOfferById, getActiveOffers, type OfferItem } from "@/lib/settings-api";
@@ -34,12 +35,15 @@ import {
   Home,
   MapPin,
   Share2,
+  Heart,
   Star,
   Users,
   Wifi,
   X,
 } from "lucide-react";
 import { RoomReviewsModal } from "@/components/hotel/room-reviews-modal";
+import { AvailabilityModal } from "@/components/hotel/availability-modal";
+import { apiFetch } from "@/lib/api";
 import type { Room } from "@/types/room";
 import { formatCurrency } from "@/lib/utils";
 
@@ -123,6 +127,9 @@ export default function RoomDetails({
   const [activeImage, setActiveImage] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const [isReviewsModalOpen, setIsReviewsModalOpen] = useState(false);
+  const [isAvailabilityModalOpen, setIsAvailabilityModalOpen] = useState(false);
+  const [alternativeRooms, setAlternativeRooms] = useState<Room[]>([]);
+  const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
 
   const [checkInDate, setCheckInDate] = useState<Date | undefined>(() =>
     parseDateString(initialCheckIn)
@@ -138,6 +145,9 @@ export default function RoomDetails({
   const isBookable =
     room.status !== "Maintenance" &&
     room.status !== "Blocked";
+
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const isLoved = isFavorite(room.id);
 
   const handleCheckInChange = (date: Date | undefined) => {
     if (date) {
@@ -181,9 +191,14 @@ export default function RoomDetails({
     );
   };
 
-  const handleBook = () => {
+  const handleBook = async () => {
     if (!isBookable) {
       errorToast("Unavailable", "This room is currently out of service or unavailable for booking.");
+      return;
+    }
+
+    if (!checkInDate || !checkOutDate) {
+      errorToast("Stay Dates Required", "Please select your check-in and check-out dates before proceeding to checkout.");
       return;
     }
 
@@ -191,6 +206,25 @@ export default function RoomDetails({
     if (!validation.isValid) {
       errorToast("Validation Error", validation.error || "Please select valid check-in and check-out dates.");
       return;
+    }
+
+    setIsCheckingAvailability(true);
+    try {
+      const inIso = checkInDate.toISOString().split("T")[0];
+      const outIso = checkOutDate.toISOString().split("T")[0];
+      const res = await apiFetch(`/api/rooms/${room.id}/availability?checkInDate=${inIso}&checkOutDate=${outIso}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.isAvailable === false) {
+          setAlternativeRooms(data.alternativeRooms || []);
+          setIsAvailabilityModalOpen(true);
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn("[RoomDetails] Availability check error:", err);
+    } finally {
+      setIsCheckingAvailability(false);
     }
 
     const params = new URLSearchParams();
@@ -337,14 +371,30 @@ export default function RoomDetails({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleShare}
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border transition hover:bg-secondary"
-                aria-label="Share room"
-              >
-                <Share2 className="size-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => toggleFavorite(room.id, room.name)}
+                  className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full border transition ${
+                    isLoved
+                      ? "border-rose-400 bg-rose-50 text-rose-500 hover:bg-rose-100 dark:bg-rose-950/40"
+                      : "border-border hover:bg-secondary text-foreground"
+                  }`}
+                  aria-label={isLoved ? "Remove from favorite rooms" : "Save to favorite rooms"}
+                  title={isLoved ? "Remove from favorites" : "Save to favorites"}
+                >
+                  <Heart className={`size-4 ${isLoved ? "fill-current text-rose-500" : ""}`} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border transition hover:bg-secondary"
+                  aria-label="Share room"
+                >
+                  <Share2 className="size-4" />
+                </button>
+              </div>
             </div>
 
             <div className="my-10 h-px bg-border" />
@@ -511,14 +561,18 @@ export default function RoomDetails({
               <button
                 type="button"
                 onClick={handleBook}
-                disabled={!isBookable}
+                disabled={!isBookable || isCheckingAvailability}
                 className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isBookable ? (
-                  <>
-                    Continue to checkout
-                    <ArrowRight className="size-4" />
-                  </>
+                  isCheckingAvailability ? (
+                    "Checking availability..."
+                  ) : (
+                    <>
+                      Continue to checkout
+                      <ArrowRight className="size-4" />
+                    </>
+                  )
                 ) : (
                   "Currently Unavailable"
                 )}
@@ -599,6 +653,22 @@ export default function RoomDetails({
         averageRating={room.averageRating}
         totalReviews={room.totalReviews}
         onClose={() => setIsReviewsModalOpen(false)}
+      />
+
+      {/* Room Availability Conflict Modal */}
+      <AvailabilityModal
+        isOpen={isAvailabilityModalOpen}
+        onClose={() => setIsAvailabilityModalOpen(false)}
+        originalRoom={room}
+        alternativeRooms={alternativeRooms}
+        checkInDate={checkInDate}
+        checkOutDate={checkOutDate}
+        onDatesChange={(inDate, outDate) => {
+          setCheckInDate(inDate);
+          setCheckOutDate(outDate);
+        }}
+        onRecheck={handleBook}
+        isChecking={isCheckingAvailability}
       />
     </main>
   );

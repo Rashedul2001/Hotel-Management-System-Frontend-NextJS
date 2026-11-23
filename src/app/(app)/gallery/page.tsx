@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   FiArrowRight,
   FiChevronLeft,
@@ -177,12 +178,23 @@ const INITIAL_GALLERY_IMAGES: GalleryImageItem[] = [
   },
 ];
 
-export default function GalleryPage() {
-  const [activeCategory, setActiveCategory] = useState<string>("All");
+function GalleryContent() {
+  const searchParams = useSearchParams();
+  const categoryParam = searchParams.get("category");
+  const imageParam = searchParams.get("image") || searchParams.get("imageId");
+
+  const [activeCategory, setActiveCategory] = useState<string>(categoryParam || "All");
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [galleryImages, setGalleryImages] = useState<GalleryImageItem[]>(INITIAL_GALLERY_IMAGES);
   const [selectedImage, setSelectedImage] = useState<GalleryImageItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Sync category if query param changes
+  useEffect(() => {
+    if (categoryParam) {
+      setActiveCategory(categoryParam);
+    }
+  }, [categoryParam]);
 
   // Fetch dynamic gallery pictures from backend
   useEffect(() => {
@@ -196,6 +208,16 @@ export default function GalleryPage() {
         if (isMounted) {
           if (Array.isArray(imagesData) && imagesData.length > 0) {
             setGalleryImages(imagesData);
+
+            // Auto-open image if requested via query param
+            if (imageParam) {
+              const matchedImage = imagesData.find(
+                (img) => String(img.id) === String(imageParam)
+              );
+              if (matchedImage) {
+                setSelectedImage(matchedImage);
+              }
+            }
           }
           if (Array.isArray(categoriesData) && categoriesData.length > 0) {
             const catSet = new Set(["All", ...categoriesData]);
@@ -214,7 +236,7 @@ export default function GalleryPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [imageParam]);
 
   const filteredImages = useMemo(() => {
     if (activeCategory === "All") {
@@ -633,5 +655,13 @@ export default function GalleryPage() {
         </div>
       )}
     </main>
+  );
+}
+
+export default function GalleryPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <GalleryContent />
+    </Suspense>
   );
 }
