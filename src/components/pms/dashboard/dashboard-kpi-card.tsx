@@ -98,7 +98,7 @@ export function DashboardKpiCard({
           <div className="flex items-center gap-2 py-1">
             <Lock className="size-4 text-muted-foreground/60" />
             <span className="text-sm font-medium text-muted-foreground italic">
-              Permission Required
+              Admin Access Required
             </span>
           </div>
         ) : (

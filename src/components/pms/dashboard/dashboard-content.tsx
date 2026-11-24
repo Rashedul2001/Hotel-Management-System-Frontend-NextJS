@@ -14,14 +14,13 @@ import { PendingActions } from "./pending-actions";
 import { DashboardSkeleton } from "./dashboard-skeleton";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/providers/AuthContext";
-import { usePermissions } from "@/lib/permissions/permission-context";
+import { ROLES } from "@/lib/roles";
 import { getDashboardOverview } from "@/lib/dashboard-api";
 import { createDashboardHubConnection } from "@/lib/dashboard-signalr";
 import type { DashboardOverviewResponse } from "@/types/dashboard";
 
 export function DashboardContent() {
   const { user } = useAuth();
-  const permissionCtx = usePermissions();
 
   const [data, setData] = useState<DashboardOverviewResponse | null>(null);
   const [isLive, setIsLive] = useState<boolean>(true);
@@ -101,13 +100,10 @@ export function DashboardContent() {
     data?.userContext.fullName ||
     "Hotel Manager";
 
-  // Derive financial permissions: SuperAdmin, Admin, or users with financial permission keys
+  // Derive financial access based on roles: SuperAdmin or Admin
   const canViewFinancials =
-    permissionCtx.isSuperAdmin ||
-    permissionCtx.isAdmin ||
-    permissionCtx.hasPermission("finance.view") ||
-    permissionCtx.hasPermission("billing.view") ||
-    permissionCtx.hasPermission("revenue.view") ||
+    user?.roles?.includes(ROLES.SUPER_ADMIN) ||
+    user?.roles?.includes(ROLES.ADMIN) ||
     Boolean(data?.kpis.canViewFinancials);
 
   if (isLoading && !data) {

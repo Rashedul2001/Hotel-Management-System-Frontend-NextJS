@@ -79,7 +79,7 @@ export default function RoleManagementPage() {
             Role Management
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Configure system roles and custom department roles with granular permission policies.
+            Manage system roles and access privileges across Hotel Velora PMS modules.
           </p>
         </div>
 
@@ -151,8 +151,8 @@ export default function RoleManagementPage() {
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-muted/40">
-                    <span className="text-xs text-muted-foreground block">Active Permissions</span>
-                    <span className="text-base font-bold text-primary">{role.permissionsCount}</span>
+                    <span className="text-xs text-muted-foreground block">Access Policy</span>
+                    <span className="text-xs font-semibold text-primary">Role-Based (RBAC)</span>
                   </div>
                 </div>
               </div>
@@ -160,11 +160,11 @@ export default function RoleManagementPage() {
               {/* Actions Footer */}
               <div className="mt-5 pt-3 border-t border-border flex items-center justify-between">
                 <Link
-                  href={`/pms/users/permissions?role=${encodeURIComponent(role.name)}`}
+                  href={`/pms/users?role=${encodeURIComponent(role.name)}`}
                   className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
                 >
-                  <Sliders className="w-3.5 h-3.5" />
-                  Configure Permissions <ArrowRight className="w-3 h-3" />
+                  <Users className="w-3.5 h-3.5" />
+                  Manage Users ({role.usersCount}) <ArrowRight className="w-3 h-3" />
                 </Link>
 
                 <div className="flex items-center gap-1">

@@ -58,6 +58,7 @@ type TabType =
   | "reservations"
   | "payments"
   | "financial"
+  | "roles"
   | "permissions"
   | "events"
   | "system-logs"
@@ -73,8 +74,9 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
         return "payments";
       case "financial":
         return "financial";
+      case "roles":
       case "permissions":
-        return "permissions";
+        return "roles";
       case "events":
         return "events";
       case "system":
@@ -175,7 +177,7 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
         if (activeTab === "reservations") category = "Reservations";
         else if (activeTab === "payments") category = "Payments";
         else if (activeTab === "financial") category = "Payments";
-        else if (activeTab === "permissions") category = "Permissions";
+        else if (activeTab === "roles" || activeTab === "permissions") category = "Roles";
 
         const [res, summary] = await Promise.all([
           getAuditLogs({
@@ -450,16 +452,16 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
           </Link>
 
           <Link
-            href="/pms/audit-logs/permissions"
-            onClick={() => handleTabChange("permissions")}
+            href="/pms/audit-logs/roles"
+            onClick={() => handleTabChange("roles")}
             className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "permissions"
+              activeTab === "roles" || activeTab === "permissions"
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             <KeyRound className="h-4 w-4" />
-            Permission Changes
+            Role & Access Changes
           </Link>
 
           <Link
@@ -545,7 +547,7 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
               <option value="Reservations">Reservations</option>
               <option value="FrontDesk">Front Desk</option>
               <option value="Payments">Payments</option>
-              <option value="Permissions">Permissions</option>
+              <option value="Roles">Roles & Access</option>
               <option value="Rooms">Rooms</option>
               <option value="SystemSettings">System Settings</option>
               <option value="Gallery">Gallery</option>

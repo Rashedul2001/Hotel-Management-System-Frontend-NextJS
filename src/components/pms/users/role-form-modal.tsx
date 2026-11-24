@@ -87,7 +87,7 @@ export function RoleFormModal({
                 {isEdit ? `Edit Role: ${role?.name}` : "Create Custom Role"}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Define a custom role that can be assigned tailored PMS permissions.
+                Define a custom role for Hotel Velora staff access.
               </p>
             </div>
           </div>

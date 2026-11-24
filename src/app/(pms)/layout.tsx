@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter, Roboto_Mono } from "next/font/google";
 import "../../styles/admin-global.css";
 import { RoleGuard } from "@/providers/role-guard";
-import { PermissionProvider } from "@/lib/permissions/permission-context";
 import { PMSLayout } from "@/components/pms/pms-layout";
 import { ROLES } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -45,13 +44,13 @@ export default function InternalPMSLayout({
         allowedRoles={[
           ROLES.SUPER_ADMIN,
           ROLES.ADMIN,
+          ROLES.FRONT_DESK,
+          ROLES.HOTEL_SERVICE,
+          ROLES.RESTAURANT,
           ROLES.STAFF,
-          ROLES.USER,
         ]}
       >
-        <PermissionProvider>
-          <PMSLayout>{children}</PMSLayout>
-        </PermissionProvider>
+        <PMSLayout>{children}</PMSLayout>
       </RoleGuard>
     </div>
   );

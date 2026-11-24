@@ -55,21 +55,6 @@ export interface RoleItem {
   description?: string;
   isSystem: boolean;
   usersCount: number;
-  permissionsCount: number;
-  permissions: string[];
-}
-
-export interface PermissionItem {
-  key: string;
-  label: string;
-  category: string;
-  description?: string;
-}
-
-export interface PermissionCategory {
-  category: string;
-  categoryLabel: string;
-  permissions: PermissionItem[];
 }
 
 // -------------------------------------------------------------
@@ -200,7 +185,7 @@ export async function getRoles(): Promise<RoleItem[]> {
   return res.json();
 }
 
-export async function createRole(data: { name: string; description?: string; permissions?: string[] }): Promise<{ message: string; id: string }> {
+export async function createRole(data: { name: string; description?: string }): Promise<{ message: string; id: string }> {
   const res = await apiFetch("/api/roles", {
     method: "POST",
     body: JSON.stringify(data),
@@ -231,34 +216,6 @@ export async function deleteRole(id: string): Promise<{ message: string }> {
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.message || `Failed to delete role (${res.status})`);
-  }
-  return res.json();
-}
-
-export async function getRolePermissions(roleName: string): Promise<string[]> {
-  const res = await apiFetch(`/api/roles/${encodeURIComponent(roleName)}/permissions`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch role permissions (${res.status})`);
-  }
-  return res.json();
-}
-
-export async function updateRolePermissions(roleName: string, permissions: string[]): Promise<{ message: string; count: number }> {
-  const res = await apiFetch(`/api/roles/${encodeURIComponent(roleName)}/permissions`, {
-    method: "PUT",
-    body: JSON.stringify({ permissions }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Failed to update permissions (${res.status})`);
-  }
-  return res.json();
-}
-
-export async function getPermissionsCatalog(): Promise<PermissionCategory[]> {
-  const res = await apiFetch("/api/roles/permissions-catalog");
-  if (!res.ok) {
-    throw new Error(`Failed to fetch permissions catalog (${res.status})`);
   }
   return res.json();
 }

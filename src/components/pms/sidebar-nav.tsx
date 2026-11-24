@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import { PMS_NAVIGATION } from "@/config/pms-navigation";
-import { usePermissions } from "@/lib/permissions/permission-context";
-import { filterAccessibleNavigation } from "@/lib/permissions/permission-utils";
+import { useAuth } from "@/providers/AuthContext";
+import { filterAccessibleNavigation } from "@/lib/role-utils";
 import { useSidebar } from "./sidebar-context";
 import { SidebarGroup } from "./sidebar-group";
 import type { NavGroup } from "@/types/pms-navigation";
@@ -13,13 +13,13 @@ export function SidebarNavigation({
 }: {
   onItemClick?: () => void;
 }) {
-  const permContext = usePermissions();
+  const { user } = useAuth();
   const { searchQuery } = useSidebar();
 
-  // Filter groups by permissions
+  // Filter groups by user roles
   const accessibleGroups = useMemo(() => {
-    return filterAccessibleNavigation(PMS_NAVIGATION, permContext);
-  }, [permContext]);
+    return filterAccessibleNavigation(PMS_NAVIGATION, user?.roles ?? []);
+  }, [user?.roles]);
 
   // Apply search filtering if active
   const filteredGroups = useMemo(() => {
@@ -54,7 +54,7 @@ export function SidebarNavigation({
     >
       {filteredGroups.length === 0 ? (
         <div className="p-4 text-center text-xs text-muted-foreground">
-          No accessible menu items found.
+          No accessible menu items found for your role.
         </div>
       ) : (
         filteredGroups.map((group) => (

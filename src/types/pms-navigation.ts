@@ -1,5 +1,4 @@
 import type { LucideIcon } from "lucide-react";
-import type { PermissionKey, Department } from "@/lib/permissions/permission-types";
 
 export interface NavBadge {
   label: string | number;
@@ -10,8 +9,7 @@ export interface NavSubItem {
   id: string;
   title: string;
   href: string;
-  permission?: PermissionKey;
-  department?: Department;
+  roles?: string[];
   badge?: NavBadge;
   disabled?: boolean;
 }
@@ -21,8 +19,7 @@ export interface NavItem {
   title: string;
   href?: string;
   icon: LucideIcon;
-  permission?: PermissionKey;
-  department?: Department;
+  roles?: string[];
   badge?: NavBadge;
   disabled?: boolean;
   children?: NavSubItem[];
@@ -31,7 +28,6 @@ export interface NavItem {
 export interface NavGroup {
   id: string;
   heading: string;
-  permission?: PermissionKey;
-  department?: Department;
+  roles?: string[];
   items: NavItem[];
 }

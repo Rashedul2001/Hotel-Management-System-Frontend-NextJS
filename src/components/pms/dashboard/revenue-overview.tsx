@@ -54,7 +54,7 @@ export function RevenueOverview({
 
         <div className="mt-6 rounded-2xl border border-dashed border-border/80 bg-muted/20 p-6 text-center">
           <p className="text-sm font-semibold text-foreground">
-            Administrative & Finance Permissions Required
+            Administrative & Management Access Required
           </p>
           <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1 leading-relaxed">
             Revenue realizations, ADR, RevPAR, guest ledger balances, and expense

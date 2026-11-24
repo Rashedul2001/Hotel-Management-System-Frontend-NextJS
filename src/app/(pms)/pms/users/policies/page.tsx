@@ -30,10 +30,10 @@ export default function AccessControlPoliciesPage() {
           </p>
         </div>
 
-        <Link href="/pms/users/permissions">
+        <Link href="/pms/users/roles">
           <Button size="sm" className="gap-2">
             <ShieldCheck className="w-4 h-4" />
-            Configure Live Permissions
+            Manage Roles & Access
           </Button>
         </Link>
       </div>
@@ -46,7 +46,7 @@ export default function AccessControlPoliciesPage() {
           </div>
           <h3 className="font-bold text-foreground text-base">Role-Based Access Control (RBAC)</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Every administrative capability is tied to an explicit permission key (e.g., <code>reservations.checkin</code>, <code>billing.refund</code>). Users acquire capabilities solely through assigned roles.
+            System privileges and route availability are enforced directly by assigned roles (SuperAdmin, Admin, FrontDesk, HotelService, Restaurant, Guest).
           </p>
         </div>
 
@@ -56,7 +56,7 @@ export default function AccessControlPoliciesPage() {
           </div>
           <h3 className="font-bold text-foreground text-base">Principle of Least Privilege</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Staff and department operators are granted only the minimum permissions required for their daily operational duties, eliminating inadvertent data alteration or unauthorized financial actions.
+            Staff and department operators access only the modules relevant to their operational duties, eliminating inadvertent data alteration or unauthorized financial actions.
           </p>
         </div>
 

@@ -104,8 +104,8 @@ export function AssignRolesModal({
                       {r.description}
                     </p>
                   )}
-                  <span className="text-[11px] text-muted-foreground mt-1 inline-block">
-                    {r.permissionsCount} permissions included
+                  <span className="text-[11px] text-primary/80 font-medium mt-1 inline-block">
+                    {r.isSystem ? "Core System Role" : "Custom Role"}
                   </span>
                 </div>
                 <div

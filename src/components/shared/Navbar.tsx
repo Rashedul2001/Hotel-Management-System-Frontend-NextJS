@@ -84,7 +84,14 @@ export function Navbar() {
   const { resolvedTheme, setTheme } = useTheme();
   const { openLogin } = useAuthModal();
   const { user, isAuthenticated, logout, isLoading, hasAnyRole } = useAuth();
-  const canAccessDashboard = hasAnyRole([ROLES.ADMIN, ROLES.SUPER_ADMIN]);
+  const canAccessDashboard = hasAnyRole([
+    ROLES.SUPER_ADMIN,
+    ROLES.ADMIN,
+    ROLES.FRONT_DESK,
+    ROLES.HOTEL_SERVICE,
+    ROLES.RESTAURANT,
+    ROLES.STAFF,
+  ]);
 
   const [activeStay, setActiveStay] = useState<{ isInHotel: boolean; roomNumber?: string } | null>(null);
 

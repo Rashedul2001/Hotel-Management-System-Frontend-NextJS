@@ -39,7 +39,7 @@ export default async function PMSCatchAllPage({ params }: CatchAllProps) {
 
       <p className="text-sm text-muted-foreground leading-relaxed max-w-md mb-8">
         The navigation architecture, routing structure, responsive sidebar, and
-        permission filters for this section are fully operational. Business
+        role access filters for this section are fully operational. Business
         logic and operational widgets for this module are scheduled for Phase 02.
       </p>
 
