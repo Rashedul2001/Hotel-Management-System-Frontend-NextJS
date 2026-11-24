@@ -10,7 +10,7 @@ import { apiFetch } from "@/lib/api";
 
 //_____________________________________________________________________________________//
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import {
   AlertTriangle,
@@ -42,6 +42,7 @@ import {
   Trash2,
   User,
   UserRound,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
@@ -295,6 +296,139 @@ export default function ProfilePage({
 
     return { all, inHouse, upcoming, past, displayList };
   }, [profile.bookings, todayStr, reservationTab]);
+
+  // Spendings State & Actions
+  interface UserSpendingOrder {
+    id: string;
+    orderNumber: string;
+    destination: string;
+    itemsSummary: string;
+    totalAmount: number;
+    status: string;
+    paymentStatus: string;
+    paymentMethod: string;
+    orderCategory: string;
+    orderTime: string;
+    deliveredAt?: string;
+  }
+
+  interface UserSpendingsData {
+    hasActiveStay: boolean;
+    roomNumber: string;
+    roomName: string;
+    activeBookingId?: string;
+    totalUnpaid: number;
+    totalPaid: number;
+    unpaidCount: number;
+    unpaidOrders: UserSpendingOrder[];
+    paidOrders: UserSpendingOrder[];
+  }
+
+  const [spendings, setSpendings] = useState<UserSpendingsData | null>(null);
+  const [loadingSpendings, setLoadingSpendings] = useState(false);
+  const [payingAllSpendings, setPayingAllSpendings] = useState(false);
+  const [payingCategory, setPayingCategory] = useState<string | null>(null);
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
+
+  const loadSpendings = useCallback(async () => {
+    try {
+      setLoadingSpendings(true);
+      const res = await apiFetch("/api/food/user-spendings");
+      if (res.ok) {
+        const data = await res.json();
+        setSpendings(data);
+      }
+    } catch (err) {
+      console.error("Failed to load user spendings:", err);
+    } finally {
+      setLoadingSpendings(false);
+    }
+  }, []);
+
+  const unpaidCategories = useMemo(() => {
+    if (!spendings?.unpaidOrders || spendings.unpaidOrders.length === 0) return [];
+    const map = new Map<string, { category: string; totalAmount: number; count: number; orders: UserSpendingOrder[] }>();
+    for (const order of spendings.unpaidOrders) {
+      const cat = order.orderCategory?.trim() || "In-Room Dining";
+      const existing = map.get(cat) || { category: cat, totalAmount: 0, count: 0, orders: [] };
+      existing.totalAmount += order.totalAmount;
+      existing.count += 1;
+      existing.orders.push(order);
+      map.set(cat, existing);
+    }
+    return Array.from(map.values());
+  }, [spendings]);
+
+  useEffect(() => {
+    loadSpendings();
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const paymentStatus = params.get("payment");
+      if (paymentStatus === "spendings_success") {
+        successToast("Room service & incidental spendings settled successfully via SSLCommerz!");
+        window.history.replaceState({}, "", window.location.pathname);
+      } else if (paymentStatus === "order_success") {
+        successToast("In-room dining order paid successfully via SSLCommerz!");
+        window.history.replaceState({}, "", window.location.pathname);
+      } else if (paymentStatus === "cancelled") {
+        infoToast("Online payment cancelled. You can settle these charges upon check-out at the Front Desk.");
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    }
+  }, [loadSpendings]);
+
+  const handlePaySpendings = async (category?: string) => {
+    try {
+      if (category && category !== "ALL") {
+        setPayingCategory(category);
+      } else {
+        setPayingAllSpendings(true);
+      }
+      infoToast("Connecting", "Initiating SSLCommerz payment portal...");
+      const res = await apiFetch("/api/food/user-spendings/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: category || "ALL" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Could not initiate payment.");
+      }
+      if (data.gatewayPageUrl) {
+        window.location.href = data.gatewayPageUrl;
+      } else {
+        throw new Error("No gateway page URL returned.");
+      }
+    } catch (err: unknown) {
+      errorToast(err instanceof Error ? err.message : "Failed to initiate payment.");
+    } finally {
+      setPayingCategory(null);
+      setPayingAllSpendings(false);
+    }
+  };
+
+  const handlePayAllSpendings = async () => {
+    await handlePaySpendings("ALL");
+  };
+
+  const handlePaySingleOrder = async (orderId: string) => {
+    try {
+      setPayingOrderId(orderId);
+      const res = await apiFetch(`/api/food/orders/${orderId}/pay`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Could not initiate payment.");
+      }
+      if (data.gatewayPageUrl) {
+        window.location.href = data.gatewayPageUrl;
+      }
+    } catch (err: unknown) {
+      errorToast(err instanceof Error ? err.message : "Failed to initiate payment.");
+    } finally {
+      setPayingOrderId(null);
+    }
+  };
 
   function startEditing() {
     reset({
@@ -1158,6 +1292,195 @@ export default function ProfilePage({
                   action="Browse rooms"
                 />
               )}
+            </section>
+
+            {/* PAYABLE SPENDINGS & INCIDENTAL FOLIO SECTION (ONLY UNPAID) */}
+            <section className="profile-card profile-section mt-6">
+              <SectionHeader
+                icon={<UtensilsCrossed />}
+                title="Payable Spendings & In-Room Services"
+                description="Review outstanding dining charges and room folio spendings. Settle in full or by category via SSLCommerz, or pay upon check-out at the Front Desk."
+              />
+
+              {/* Spendings Overview Card - ONLY UNPAID */}
+              <div className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Total Unpaid Balance / Pay at Checkout
+                    </span>
+                    <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
+                  </div>
+                  <div className="text-3xl font-black text-foreground">
+                    ৳{spendings?.totalUnpaid.toLocaleString() ?? "0"}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {spendings?.unpaidOrders.length ?? 0} active unpaid charge(s) currently on your stay folio
+                  </p>
+                </div>
+
+                {spendings && spendings.totalUnpaid > 0 && (
+                  <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-border">
+                    <div className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <Check className="size-4 text-emerald-600 shrink-0" />
+                      <span>
+                        Full settlement: Settle all room charges in one transaction via SSLCommerz.
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handlePayAllSpendings}
+                      disabled={payingAllSpendings || Boolean(payingCategory)}
+                      className="profile-button profile-button-primary inline-flex items-center gap-2 text-xs font-bold whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                    >
+                      <CreditCard size={15} />
+                      {payingAllSpendings ? "Connecting..." : `Pay All Unpaid (৳${spendings.totalUnpaid.toLocaleString()}) via SSLCommerz`}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Partial Category-Level Payment Section */}
+              {unpaidCategories.length > 0 && (
+                <div className="mt-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Pay by Category (Partial Settlement)
+                    </h4>
+                    <span className="text-[11px] text-muted-foreground">
+                      {unpaidCategories.length} category with unpaid charges
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {unpaidCategories.map((catGroup) => (
+                      <div
+                        key={catGroup.category}
+                        className="rounded-2xl border border-border bg-muted/30 p-4 flex flex-col justify-between gap-3 shadow-2xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                              Spending Category
+                            </span>
+                            <h5 className="text-sm font-bold text-foreground mt-0.5">
+                              {catGroup.category}
+                            </h5>
+                            <p className="text-[11px] text-muted-foreground">
+                              {catGroup.count} unpaid order(s)
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-lg font-black text-foreground">
+                              ৳{catGroup.totalAmount.toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handlePaySpendings(catGroup.category)}
+                          disabled={payingAllSpendings || payingCategory === catGroup.category}
+                          className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-400 transition cursor-pointer disabled:opacity-50"
+                        >
+                          <CreditCard size={14} />
+                          {payingCategory === catGroup.category
+                            ? "Connecting..."
+                            : `Pay Full ${catGroup.category} (৳${catGroup.totalAmount.toLocaleString()})`}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Unpaid Orders List */}
+              <div className="mt-5 space-y-3">
+                <div className="flex items-center justify-between border-b border-border pb-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Unpaid Folio Item Details ({spendings?.unpaidOrders.length ?? 0})
+                  </h4>
+                </div>
+
+                {loadingSpendings ? (
+                  <div className="py-8 text-center text-xs text-muted-foreground">
+                    Loading unpaid folio spendings...
+                  </div>
+                ) : !spendings?.unpaidOrders || spendings.unpaidOrders.length === 0 ? (
+                  <div className="py-8 text-center rounded-2xl border border-dashed border-border p-6 text-xs text-muted-foreground space-y-2">
+                    <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
+                      <Check className="size-5" />
+                    </div>
+                    <p className="font-semibold text-foreground text-sm">All Room Spendings Settled</p>
+                    <p className="text-muted-foreground">
+                      You currently have zero outstanding food orders or unpaid charges on your room folio.
+                    </p>
+                  </div>
+                ) : (
+                  spendings.unpaidOrders.map((order) => (
+                    <div
+                      key={order.id}
+                      className="rounded-2xl border border-border bg-card p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-foreground">
+                            {order.orderNumber}
+                          </span>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
+                            {order.orderCategory || "In-Room Dining"}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
+                              order.status === "Delivered"
+                                ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                : order.status === "InPreparation"
+                                ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                : "bg-sky-500/10 text-sky-600 border-sky-500/20"
+                            }`}
+                          >
+                            {order.status}
+                          </span>
+                        </div>
+                        <p className="text-xs font-medium text-foreground">
+                          {order.itemsSummary}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Destination: <strong>{order.destination}</strong> · Placed:{" "}
+                          {new Date(order.orderTime).toLocaleDateString([], {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      </div>
+
+                      <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                        <div className="text-right">
+                          <span className="text-sm font-black text-foreground">
+                            ৳{order.totalAmount.toLocaleString()}
+                          </span>
+                          <span className="block text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                            Unpaid / Pay at Checkout
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handlePaySingleOrder(order.id)}
+                          disabled={payingOrderId === order.id}
+                          className="px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        >
+                          <CreditCard size={13} />
+                          {payingOrderId === order.id ? "Loading..." : "Pay Single Order"}
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
             </section>
           </div>
 

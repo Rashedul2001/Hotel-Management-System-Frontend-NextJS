@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   Bath,
   BedDouble,
@@ -180,6 +181,59 @@ export default function BookingDetails({
 
   const [copied, setCopied] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [refundNotice, setRefundNotice] = useState<{
+    refundAmount: number;
+    refundPercentage: number;
+    policyNote: string;
+  } | null>(null);
+
+  // Dynamic cancellation policy calculation (7 days full, 3-6 days 50%, < 3 days 0%)
+  const checkInDate = currentBooking ? new Date(currentBooking.checkIn) : new Date();
+  const todayDate = new Date();
+  todayDate.setHours(0, 0, 0, 0);
+  checkInDate.setHours(0, 0, 0, 0);
+  const diffDays = Math.ceil((checkInDate.getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24));
+  const isFullRefund = diffDays >= 7;
+  const isPartialRefund = diffDays >= 3 && diffDays < 7;
+  const isNoRefund = diffDays < 3;
+  const refundPercentage = isFullRefund ? 100 : isPartialRefund ? 50 : 0;
+  const refundAmount = currentBooking
+    ? isFullRefund
+      ? currentBooking.total
+      : isPartialRefund
+      ? Math.round(currentBooking.total * 0.5)
+      : 0
+    : 0;
+  const cancellationFee = currentBooking ? currentBooking.total - refundAmount : 0;
+
+  const handleConfirmCancel = async () => {
+    if (!currentBooking) return;
+    try {
+      setCancelling(true);
+      const res = await apiFetch(`/api/bookings/${currentBooking.id}/cancel`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to cancel booking.");
+      }
+      const processedRefundAmount = data.refundAmount !== undefined ? data.refundAmount : refundAmount;
+      const processedRefundPercentage = data.refundPercentage !== undefined ? data.refundPercentage : refundPercentage;
+      setRefundNotice({
+        refundAmount: processedRefundAmount,
+        refundPercentage: processedRefundPercentage,
+        policyNote: data.policyNote || `Refund of ৳${processedRefundAmount.toLocaleString()} approved.`,
+      });
+      successToast("Reservation Cancelled", data.policyNote || `Refund of ৳${processedRefundAmount.toLocaleString()} approved.`);
+      setCurrentBooking((prev) => (prev ? { ...prev, status: "cancelled" } : prev));
+    } catch (err: any) {
+      errorToast("Cancellation Error", err.message || "Could not cancel booking.");
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -315,6 +369,29 @@ export default function BookingDetails({
 
       {/* Main */}
       <div className="hotel-container py-8 sm:py-12">
+        {/* Cancelled Banner */}
+        {booking.status === "cancelled" && (
+          <div className="mb-6 rounded-3xl border border-destructive/30 bg-destructive/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="size-10 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
+                <XCircle className="size-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-destructive">This Reservation is Cancelled</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Refund per Hotel Velora policy is processed via SSLCommerz back to the original payment channel.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/rooms"
+              className="inline-flex h-9 items-center justify-center rounded-xl bg-destructive/10 px-4 text-xs font-semibold text-destructive hover:bg-destructive/20 transition shrink-0"
+            >
+              Browse Other Rooms
+            </Link>
+          </div>
+        )}
+
         {/* Confirmation hero */}
         <section className="mb-8 overflow-hidden rounded-3xl border bg-card shadow-sm">
           <div className="relative">
@@ -800,6 +877,20 @@ export default function BookingDetails({
 
                   <ChevronRight className="size-4 text-muted-foreground" />
                 </Link>
+
+                {currentBooking.status.toLowerCase() !== "cancelled" && currentBooking.status.toLowerCase() !== "completed" && (
+                  <button
+                    type="button"
+                    onClick={() => setCancelModalOpen(true)}
+                    className="flex w-full items-center justify-between rounded-2xl border border-destructive/30 px-4 py-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+                  >
+                    <span className="flex items-center gap-3">
+                      <XCircle className="size-4" />
+                      Cancel reservation
+                    </span>
+                    <ChevronRight className="size-4" />
+                  </button>
+                )}
               </div>
             </section>
 
@@ -831,6 +922,170 @@ export default function BookingDetails({
           </aside>
         </div>
       </div>
+
+      {/* CANCELLATION POLICY & REFUND MODAL */}
+      {cancelModalOpen && currentBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          {refundNotice ? (
+            <div className="w-full max-w-lg rounded-3xl border border-emerald-500/30 bg-card p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200 text-center">
+              <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="size-10" />
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                  Refund Processed & Reservation Cancelled
+                </span>
+                <h3 className="text-2xl font-bold text-foreground">
+                  {refundNotice.refundAmount > 0 ? "Refund Approved & Dispatched" : "Cancellation Confirmed"}
+                </h3>
+                <p className="text-xs text-muted-foreground font-mono">
+                  Ref: {currentBooking.confirmationNumber} • {currentBooking.roomName}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-3 text-left">
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-muted-foreground">Original Total:</span>
+                  <span className="font-semibold text-foreground">{formatCurrency(currentBooking.total)}</span>
+                </div>
+                <div className="flex justify-between items-center text-sm border-t border-border pt-2">
+                  <span className="text-muted-foreground">Refund Status:</span>
+                  <span className={`font-bold ${refundNotice.refundAmount > 0 ? "text-emerald-600" : "text-amber-600"}`}>
+                    ৳{refundNotice.refundAmount.toLocaleString()} ({refundNotice.refundPercentage}%)
+                  </span>
+                </div>
+                {currentBooking.total - refundNotice.refundAmount > 0 && (
+                  <div className="flex justify-between items-center text-xs text-muted-foreground">
+                    <span>Cancellation / Holding Fee:</span>
+                    <span>৳{(currentBooking.total - refundNotice.refundAmount).toLocaleString()}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 text-xs text-emerald-800 dark:text-emerald-300 text-left">
+                <p className="font-semibold mb-1">Gateway: SSLCommerz Automated Refund</p>
+                <p className="leading-relaxed opacity-90">
+                  {refundNotice.refundAmount > 0
+                    ? `A refund of ৳${refundNotice.refundAmount.toLocaleString()} has been transmitted to your original payment channel via SSLCommerz. Please allow 3 to 5 business days for bank settlement. A confirmation notification has also been delivered to your profile.`
+                    : "Cancellation completed. Per Hotel Velora policy (less than 3 days prior to check-in), this cancellation is not eligible for a monetary refund."}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCancelModalOpen(false);
+                  setRefundNotice(null);
+                }}
+                className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition shadow-sm"
+              >
+                Acknowledge & Close
+              </button>
+            </div>
+          ) : (
+            <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-xl space-y-4">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <h3 className="text-xl font-bold text-foreground">Cancel Reservation</h3>
+                <span className="text-xs font-mono font-semibold text-muted-foreground">
+                  {currentBooking.confirmationNumber}
+                </span>
+              </div>
+
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Are you sure you want to cancel your stay at{" "}
+                <strong className="text-foreground">{currentBooking.roomName}</strong>?
+              </p>
+
+              <div
+                className={`rounded-2xl border p-4 space-y-2 ${
+                  isFullRefund
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+                    : isPartialRefund
+                    ? "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300"
+                    : "bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-300"
+                }`}
+              >
+                <div className="flex items-center gap-2 font-bold text-sm">
+                  {isFullRefund ? (
+                    <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+                  ) : isPartialRefund ? (
+                    <AlertTriangle className="size-4 text-amber-600 shrink-0" />
+                  ) : (
+                    <XCircle className="size-4 text-rose-600 shrink-0" />
+                  )}
+                  <span>
+                    {isFullRefund
+                      ? `Eligible for 100% Full Refund: ৳${refundAmount.toLocaleString()}`
+                      : isPartialRefund
+                      ? `Eligible for 50% Partial Refund: ৳${refundAmount.toLocaleString()}`
+                      : `No Refund Available (0%): ৳0`}
+                  </span>
+                </div>
+
+                <p className="text-xs leading-relaxed opacity-90">
+                  {isFullRefund ? (
+                    <>
+                      Cancellation is requested <strong>{diffDays} days before check-in</strong> (7+ days required for full refund). Per Hotel Velora policy, you are entitled to a <strong>100% full refund</strong> of ৳{refundAmount.toLocaleString()}.
+                    </>
+                  ) : isPartialRefund ? (
+                    <>
+                      Cancellation is requested <strong>{diffDays} days before check-in</strong> (3 to 6 days prior). Per Hotel Velora policy, <strong>50% (৳{refundAmount.toLocaleString()})</strong> is refunded and 50% (৳{cancellationFee.toLocaleString()}) is retained as a late room holding fee.
+                    </>
+                  ) : (
+                    <>
+                      Cancellation is requested <strong>{diffDays <= 0 ? "today or late" : `${diffDays} day(s) before check-in`}</strong> (less than 3 days). Per Hotel Velora policy, <strong>no refund (0%)</strong> is issued; 100% is retained.
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-muted/50 border border-border p-3 text-xs text-muted-foreground space-y-1">
+                <div className="flex justify-between">
+                  <span>Original Total Amount:</span>
+                  <strong className="text-foreground">৳{currentBooking.total.toLocaleString()}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Check-In Date:</span>
+                  <strong className="text-foreground">{currentBooking.checkIn}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Expected Refund:</span>
+                  <strong className={isFullRefund ? "text-emerald-600" : isPartialRefund ? "text-amber-600" : "text-rose-600"}>
+                    ৳{refundAmount.toLocaleString()} ({refundPercentage}%)
+                  </strong>
+                </div>
+                <div className="pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
+                  Read our complete{" "}
+                  <Link href="/terms#cancellation" target="_blank" className="text-primary underline hover:opacity-80">
+                    Cancellation & Refund Terms
+                  </Link>
+                  .
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCancelModalOpen(false)}
+                  disabled={cancelling}
+                  className="h-10 rounded-xl border border-border px-4 text-sm font-medium hover:bg-secondary transition"
+                >
+                  Keep Reservation
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmCancel}
+                  disabled={cancelling}
+                  className="h-10 rounded-xl bg-destructive px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition"
+                >
+                  {cancelling ? "Processing..." : `Confirm (${refundPercentage}% Refund)`}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </main>
   );
 }

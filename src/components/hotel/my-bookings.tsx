@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import {
+    AlertTriangle,
     ArrowRight,
     CalendarDays,
     CheckCircle2,
@@ -60,10 +61,18 @@ type Booking = {
     createdAt: string;
 };
 
-type FilterTab = "upcoming" | "past" | "cancelled";
+type FilterTab = "current" | "upcoming" | "past" | "cancelled";
 
 const DEFAULT_IMAGE =
     "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=85";
+
+const getTodayString = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+};
 
 export default function MyBookings() {
     const [bookings, setBookings] = useState<Booking[]>([]);
@@ -102,7 +111,13 @@ export default function MyBookings() {
     const loadBookings = useCallback(async () => {
         try {
             setLoading(true);
-            const res = await apiFetch("/api/bookings/my-bookings");
+            const res = await apiFetch("/api/bookings/my-bookings", {
+                cache: "no-store",
+                headers: {
+                    "Cache-Control": "no-cache",
+                    Pragma: "no-cache",
+                },
+            });
             if (res.ok) {
                 const data = await res.json();
                 const mapped: Booking[] = data.map((b: any) => ({
@@ -125,6 +140,25 @@ export default function MyBookings() {
                     createdAt: b.createdAt,
                 }));
                 setBookings(mapped);
+
+                // If user has active current stays, default to current if upcoming is empty
+                const todayStr = getTodayString();
+                const hasCurrent = mapped.some(
+                    (b) =>
+                        b.status !== "cancelled" &&
+                        b.status !== "completed" &&
+                        b.checkIn.slice(0, 10) <= todayStr &&
+                        b.checkOut.slice(0, 10) >= todayStr
+                );
+                const hasUpcoming = mapped.some(
+                    (b) =>
+                        b.status !== "cancelled" &&
+                        b.status !== "completed" &&
+                        b.checkIn.slice(0, 10) > todayStr
+                );
+                if (hasCurrent && !hasUpcoming) {
+                    setActiveTab("current");
+                }
             }
             try {
                 const revs = await getMyReviews();
@@ -139,14 +173,36 @@ export default function MyBookings() {
         }
     }, []);
 
-    const isPastBooking = useCallback((booking: Booking) => {
-        if (booking.status === "completed") return true;
-        if (booking.status === "confirmed") {
-            const checkOutTime = new Date(booking.checkOut).getTime();
-            return checkOutTime < Date.now();
-        }
-        return false;
-    }, []);
+    const todayStr = useMemo(() => getTodayString(), []);
+
+    const isCurrentStay = useCallback(
+        (booking: Booking) => {
+            if (booking.status === "cancelled" || booking.status === "completed") return false;
+            const inDate = booking.checkIn.slice(0, 10);
+            const outDate = booking.checkOut.slice(0, 10);
+            return inDate <= todayStr && outDate >= todayStr;
+        },
+        [todayStr]
+    );
+
+    const isUpcomingStay = useCallback(
+        (booking: Booking) => {
+            if (booking.status === "cancelled" || booking.status === "completed") return false;
+            const inDate = booking.checkIn.slice(0, 10);
+            return inDate > todayStr;
+        },
+        [todayStr]
+    );
+
+    const isPastStay = useCallback(
+        (booking: Booking) => {
+            if (booking.status === "cancelled") return false;
+            if (booking.status === "completed") return true;
+            const outDate = booking.checkOut.slice(0, 10);
+            return outDate < todayStr;
+        },
+        [todayStr]
+    );
 
     useEffect(() => {
         loadBookings();
@@ -166,36 +222,30 @@ export default function MyBookings() {
 
             if (!matchesSearch) return false;
 
+            if (activeTab === "current") {
+                return isCurrentStay(booking);
+            }
+
             if (activeTab === "upcoming") {
-                return (
-                    (booking.status === "confirmed" && !isPastBooking(booking)) ||
-                    booking.status === "pending"
-                );
+                return isUpcomingStay(booking);
             }
 
             if (activeTab === "past") {
-                return isPastBooking(booking);
+                return isPastStay(booking);
             }
 
             return booking.status === "cancelled";
         });
-    }, [bookings, activeTab, search, isPastBooking]);
+    }, [bookings, activeTab, search, isCurrentStay, isUpcomingStay, isPastStay]);
 
     const counts = useMemo(() => {
         return {
-            upcoming: bookings.filter(
-                (booking) =>
-                    (booking.status === "confirmed" && !isPastBooking(booking)) ||
-                    booking.status === "pending"
-            ).length,
-
-            past: bookings.filter((booking) => isPastBooking(booking)).length,
-
-            cancelled: bookings.filter(
-                (booking) => booking.status === "cancelled"
-            ).length,
+            current: bookings.filter((b) => isCurrentStay(b)).length,
+            upcoming: bookings.filter((b) => isUpcomingStay(b)).length,
+            past: bookings.filter((b) => isPastStay(b)).length,
+            cancelled: bookings.filter((b) => b.status === "cancelled").length,
         };
-    }, [bookings, isPastBooking]);
+    }, [bookings, isCurrentStay, isUpcomingStay, isPastStay]);
 
     const formatDate = (date: string) => {
         return formatDisplayDate(date);
@@ -284,6 +334,7 @@ export default function MyBookings() {
                     <div className="flex flex-wrap gap-2">
                         {(
                             [
+                                { key: "current", label: "Current Stay" },
                                 { key: "upcoming", label: "Upcoming" },
                                 { key: "past", label: "Past stays" },
                                 { key: "cancelled", label: "Cancelled" },
@@ -349,6 +400,8 @@ export default function MyBookings() {
                         <p className="mt-2 text-sm text-muted-foreground">
                             {search
                                 ? "No bookings match your search query."
+                                : activeTab === "current"
+                                ? "You have no active in-house stays at the hotel today."
                                 : activeTab === "upcoming"
                                 ? "You have no upcoming stays booked right now."
                                 : activeTab === "past"
@@ -380,6 +433,9 @@ export default function MyBookings() {
                         {filteredBookings.map((booking) => {
                             const status = getStatus(booking.status);
                             const StatusIcon = status.icon;
+                            const isCurrent = isCurrentStay(booking);
+                            const isUpcoming = isUpcomingStay(booking);
+                            const isPast = isPastStay(booking);
 
                             return (
                                 <article
@@ -400,6 +456,11 @@ export default function MyBookings() {
                                             <span className="absolute left-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider backdrop-blur">
                                                 {booking.category}
                                             </span>
+                                            {isCurrent && (
+                                                <span className="absolute right-3 top-3 rounded-full bg-emerald-600 text-white px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider shadow-sm">
+                                                    In-House
+                                                </span>
+                                            )}
                                         </div>
 
                                         {/* Details */}
@@ -415,12 +476,20 @@ export default function MyBookings() {
                                                         </h2>
                                                     </div>
 
-                                                    <span
-                                                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
-                                                    >
-                                                        <StatusIcon className="size-3.5" />
-                                                        {status.label}
-                                                    </span>
+                                                    <div className="flex items-center gap-2">
+                                                        {isCurrent && (
+                                                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                                                <CheckCircle2 className="size-3.5" />
+                                                                Current Stay
+                                                            </span>
+                                                        )}
+                                                        <span
+                                                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
+                                                        >
+                                                            <StatusIcon className="size-3.5" />
+                                                            {status.label}
+                                                        </span>
+                                                    </div>
                                                 </div>
 
                                                 {/* Meta */}
@@ -495,7 +564,18 @@ export default function MyBookings() {
                                                         </button>
                                                     )}
 
-                                                    {booking.status === "confirmed" && !isPastBooking(booking) && (
+                                                    {/* In-House Quick Link to Room Service */}
+                                                    {isCurrent && (
+                                                        <Link
+                                                            href="/profile"
+                                                            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 text-xs font-semibold text-primary transition hover:bg-primary/20"
+                                                        >
+                                                            Room Folio
+                                                        </Link>
+                                                    )}
+
+                                                    {/* Cancellation option for Upcoming or pending stays */}
+                                                    {isUpcoming && booking.status === "confirmed" && (
                                                         <button
                                                             type="button"
                                                             onClick={() => setCancelBooking(booking)}
@@ -506,7 +586,7 @@ export default function MyBookings() {
                                                     )}
 
                                                     {/* Review Functionality for Past / Checked-out Stays */}
-                                                    {isPastBooking(booking) && (
+                                                    {isPast && booking.status !== "cancelled" && (
                                                         (() => {
                                                             const existingReview = myReviews.find(
                                                                 (r) => r.bookingId === booking.id || (r.roomId === booking.roomId && !r.bookingId)
@@ -751,6 +831,25 @@ function CancelBookingModal({
 }) {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [refundResult, setRefundResult] = useState<{
+        refundPercentage: number;
+        refundAmount: number;
+        policyNote: string;
+    } | null>(null);
+
+    // Calculate days before check-in for dynamic cancellation policy
+    const checkInDate = new Date(booking.checkIn);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    checkInDate.setHours(0, 0, 0, 0);
+    const diffDays = Math.ceil((checkInDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+    const isFullRefund = diffDays >= 7;
+    const isPartialRefund = diffDays >= 3 && diffDays < 7;
+    const isNoRefund = diffDays < 3;
+    const refundPercentage = isFullRefund ? 100 : isPartialRefund ? 50 : 0;
+    const refundAmount = isFullRefund ? booking.total : isPartialRefund ? Math.round(booking.total * 0.5) : 0;
+    const cancellationFee = booking.total - refundAmount;
 
     const handleCancel = async () => {
         try {
@@ -759,11 +858,18 @@ function CancelBookingModal({
             const res = await apiFetch(`/api/bookings/${booking.id}/cancel`, {
                 method: "POST",
             });
+            const data = await res.json();
             if (!res.ok) {
-                const data = await res.json();
                 throw new Error(data.message || "Could not cancel booking.");
             }
-            onSuccess();
+            const processedRefundAmount = data.refundAmount !== undefined ? data.refundAmount : refundAmount;
+            const processedRefundPercentage = data.refundPercentage !== undefined ? data.refundPercentage : refundPercentage;
+            setRefundResult({
+                refundPercentage: processedRefundPercentage,
+                refundAmount: processedRefundAmount,
+                policyNote: data.policyNote || `Refund of ৳${processedRefundAmount.toLocaleString()} processed.`,
+            });
+            successToast("Reservation Cancelled", data.policyNote || `Refund of ৳${processedRefundAmount.toLocaleString()} approved.`);
         } catch (err: any) {
             console.error("Cancellation error:", err);
             setError(err.message || "Failed to cancel booking.");
@@ -772,41 +878,171 @@ function CancelBookingModal({
         }
     };
 
+    if (refundResult) {
+        return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+                <div className="w-full max-w-lg rounded-3xl border border-emerald-500/30 bg-card p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200 text-center">
+                    <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="size-10" />
+                    </div>
+
+                    <div className="space-y-1">
+                        <span className="text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                            Refund Processed & Reservation Cancelled
+                        </span>
+                        <h3 className="text-2xl font-bold text-foreground">
+                            {refundResult.refundAmount > 0 ? "Refund Approved & Dispatched" : "Cancellation Confirmed"}
+                        </h3>
+                        <p className="text-xs text-muted-foreground font-mono">
+                            Ref: {booking.confirmationNumber} • {booking.roomName}
+                        </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-3 text-left">
+                        <div className="flex justify-between items-center text-sm">
+                            <span className="text-muted-foreground">Original Total:</span>
+                            <span className="font-semibold text-foreground">{formatCurrency(booking.total)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm border-t border-border pt-2">
+                            <span className="text-muted-foreground">Refund Status:</span>
+                            <span className={`font-bold ${refundResult.refundAmount > 0 ? "text-emerald-600" : "text-amber-600"}`}>
+                                ৳{refundResult.refundAmount.toLocaleString()} ({refundResult.refundPercentage}%)
+                            </span>
+                        </div>
+                        {booking.total - refundResult.refundAmount > 0 && (
+                            <div className="flex justify-between items-center text-xs text-muted-foreground">
+                                <span>Cancellation / Holding Fee:</span>
+                                <span>৳{(booking.total - refundResult.refundAmount).toLocaleString()}</span>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 text-xs text-emerald-800 dark:text-emerald-300 text-left">
+                        <p className="font-semibold mb-1">Gateway: SSLCommerz Automated Refund</p>
+                        <p className="leading-relaxed opacity-90">
+                            {refundResult.refundAmount > 0
+                                ? `A refund of ৳${refundResult.refundAmount.toLocaleString()} has been transmitted to your original payment channel via SSLCommerz. Please allow 3 to 5 business days for bank settlement. A confirmation notification has also been delivered to your profile.`
+                                : "Cancellation completed. Per Hotel Velora policy (less than 3 days prior to check-in), this cancellation is not eligible for a monetary refund."}
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onSuccess();
+                        }}
+                        className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition shadow-sm"
+                    >
+                        Acknowledge & View Cancelled Bookings
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-            <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-xl">
-                <h3 className="text-xl font-semibold">Cancel reservation</h3>
-                <p className="mt-2 text-sm text-muted-foreground">
+            <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                    <h3 className="text-xl font-bold text-foreground">Cancel Reservation</h3>
+                    <span className="text-xs font-mono font-semibold text-muted-foreground">
+                        {booking.confirmationNumber}
+                    </span>
+                </div>
+
+                <p className="text-sm text-muted-foreground leading-relaxed">
                     Are you sure you want to cancel your stay at{" "}
-                    <strong>{booking.roomName}</strong> (Code:{" "}
-                    <strong>{booking.confirmationNumber}</strong>)?
+                    <strong className="text-foreground">{booking.roomName}</strong>?
                 </p>
 
-                <div className="mt-4 rounded-2xl bg-secondary/60 p-4 text-xs text-muted-foreground">
-                    <p>Total Amount: <strong className="text-foreground">{formatCurrency(booking.total)}</strong></p>
-                    <p className="mt-1">Dates: {booking.checkIn} to {booking.checkOut}</p>
+                {/* Dynamic Cancellation Policy Calculation Banner */}
+                <div
+                    className={`rounded-2xl border p-4 space-y-2 ${
+                        isFullRefund
+                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+                            : isPartialRefund
+                            ? "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300"
+                            : "bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-300"
+                    }`}
+                >
+                    <div className="flex items-center gap-2 font-bold text-sm">
+                        {isFullRefund ? (
+                            <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+                        ) : isPartialRefund ? (
+                            <AlertTriangle className="size-4 text-amber-600 shrink-0" />
+                        ) : (
+                            <XCircle className="size-4 text-rose-600 shrink-0" />
+                        )}
+                        <span>
+                            {isFullRefund
+                                ? `Eligible for 100% Full Refund: ৳${refundAmount.toLocaleString()}`
+                                : isPartialRefund
+                                ? `Eligible for 50% Partial Refund: ৳${refundAmount.toLocaleString()}`
+                                : `No Refund Available (0%): ৳0`}
+                        </span>
+                    </div>
+
+                    <p className="text-xs leading-relaxed opacity-90">
+                        {isFullRefund ? (
+                            <>
+                                Cancellation is requested <strong>{diffDays} days before check-in</strong> (7+ days required for full refund). Per Hotel Velora policy, you are entitled to a <strong>100% full refund</strong> of ৳{refundAmount.toLocaleString()}.
+                            </>
+                        ) : isPartialRefund ? (
+                            <>
+                                Cancellation is requested <strong>{diffDays} days before check-in</strong> (3 to 6 days prior). Per Hotel Velora policy, <strong>50% (৳{refundAmount.toLocaleString()})</strong> is refunded and 50% (৳{cancellationFee.toLocaleString()}) is retained as a late room holding fee.
+                            </>
+                        ) : (
+                            <>
+                                Cancellation is requested <strong>{diffDays <= 0 ? "today or late" : `${diffDays} day(s) before check-in`}</strong> (less than 3 days). Per Hotel Velora policy, <strong>no refund (0%)</strong> is issued; 100% is retained.
+                            </>
+                        )}
+                    </p>
+                </div>
+
+                <div className="rounded-2xl bg-muted/50 border border-border p-3 text-xs text-muted-foreground space-y-1">
+                    <div className="flex justify-between">
+                        <span>Original Total Amount:</span>
+                        <strong className="text-foreground">{formatCurrency(booking.total)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                        <span>Check-In Date:</span>
+                        <strong className="text-foreground">{booking.checkIn}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                        <span>Expected Refund:</span>
+                        <strong className={isFullRefund ? "text-emerald-600" : isPartialRefund ? "text-amber-600" : "text-rose-600"}>
+                            ৳{refundAmount.toLocaleString()} ({refundPercentage}%)
+                        </strong>
+                    </div>
+                    <div className="pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
+                        Read our complete{" "}
+                        <Link href="/terms#cancellation" target="_blank" className="text-primary underline hover:opacity-80">
+                            Cancellation & Refund Terms
+                        </Link>
+                        .
+                    </div>
                 </div>
 
                 {error && (
-                    <p className="mt-3 text-xs text-destructive">{error}</p>
+                    <p className="text-xs text-destructive font-medium">{error}</p>
                 )}
 
-                <div className="mt-6 flex justify-end gap-3">
+                <div className="flex justify-end gap-3 pt-2">
                     <button
                         type="button"
                         onClick={onClose}
                         disabled={submitting}
-                        className="h-10 rounded-xl border border-border px-4 text-sm font-medium hover:bg-secondary"
+                        className="h-10 rounded-xl border border-border px-4 text-sm font-medium hover:bg-secondary transition"
                     >
-                        Keep reservation
+                        Keep Reservation
                     </button>
                     <button
                         type="button"
                         onClick={handleCancel}
                         disabled={submitting}
-                        className="h-10 rounded-xl bg-destructive px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                        className="h-10 rounded-xl bg-destructive px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition"
                     >
-                        {submitting ? "Cancelling..." : "Confirm cancellation"}
+                        {submitting ? "Processing..." : `Confirm (${refundPercentage}% Refund)`}
                     </button>
                 </div>
             </div>
