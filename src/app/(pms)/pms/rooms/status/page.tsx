@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   BedDouble,
@@ -12,6 +13,8 @@ import {
   RotateCcw,
   Loader2,
   ChevronDown,
+  Sparkles,
+  ArrowRight,
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
 import { getRooms, updateRoomStatus } from "@/lib/admin-rooms-api";
@@ -120,14 +123,32 @@ export default function RoomStatusPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadRooms}
-          className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted transition self-start sm:self-auto"
-        >
-          <RotateCcw className="size-3.5" />
-          Refresh Board
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link
+            href="/pms/housekeeping"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-500/20 transition"
+          >
+            <Sparkles className="size-3.5" />
+            Housekeeping Matrix
+          </Link>
+
+          <Link
+            href="/pms/maintenance"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3.5 py-2 text-xs font-semibold text-orange-700 dark:text-orange-400 hover:bg-orange-500/20 transition"
+          >
+            <Wrench className="size-3.5" />
+            Work Orders
+          </Link>
+
+          <button
+            type="button"
+            onClick={loadRooms}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted transition"
+          >
+            <RotateCcw className="size-3.5" />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Status KPI Overview */}
@@ -322,6 +343,25 @@ export default function RoomStatusPage() {
                       );
                     })}
                   </div>
+
+                  {room.status === "Cleaning" && (
+                    <Link
+                      href="/pms/housekeeping"
+                      className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline pt-2 w-full text-center"
+                    >
+                      <Sparkles className="size-3" />
+                      Open Housekeeping Operations &rarr;
+                    </Link>
+                  )}
+                  {(room.status === "Maintenance" || room.status === "Blocked") && (
+                    <Link
+                      href="/pms/maintenance"
+                      className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-orange-600 dark:text-orange-400 hover:underline pt-2 w-full text-center"
+                    >
+                      <Wrench className="size-3" />
+                      View Maintenance Tickets &rarr;
+                    </Link>
+                  )}
                 </div>
               </div>
             );

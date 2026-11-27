@@ -33,37 +33,27 @@ export const PMS_NAVIGATION: NavGroup[] = [
   {
     id: "group-overview",
     heading: "Overview",
-    roles: ["SuperAdmin", "Admin", "FrontDesk", "HotelService", "Restaurant", "Staff"],
+    roles: [
+      "SuperAdmin",
+      "Admin",
+      "FrontDesk",
+      "HotelService",
+      "Restaurant",
+      "Staff",
+    ],
     items: [
       {
         id: "nav-dashboard",
         title: "Dashboard",
         href: "/pms/dashboard",
         icon: LayoutDashboard,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "HotelService", "Restaurant", "Staff"],
-      },
-      {
-        id: "nav-calendar",
-        title: "Operations Calendar",
-        href: "/pms/calendar",
-        icon: CalendarDays,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "HotelService", "Staff"],
-        children: [
-          {
-            id: "cal-reservations",
-            title: "Reservation Calendar",
-            href: "/pms/calendar/reservations",
-          },
-          {
-            id: "cal-availability",
-            title: "Room Availability",
-            href: "/pms/calendar/availability",
-          },
-          {
-            id: "cal-arrivals-departures",
-            title: "Arrival & Departure Calendar",
-            href: "/pms/calendar/arrivals-departures",
-          },
+        roles: [
+          "SuperAdmin",
+          "Admin",
+          "FrontDesk",
+          "HotelService",
+          "Restaurant",
+          "Staff",
         ],
       },
       {
@@ -71,7 +61,14 @@ export const PMS_NAVIGATION: NavGroup[] = [
         title: "Notifications & Tasks",
         href: "/pms/notifications",
         icon: Bell,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "HotelService", "Restaurant", "Staff"],
+        roles: [
+          "SuperAdmin",
+          "Admin",
+          "FrontDesk",
+          "HotelService",
+          "Restaurant",
+          "Staff",
+        ],
         badge: { label: 10, variant: "destructive" },
         children: [
           {
@@ -441,7 +438,14 @@ export const PMS_NAVIGATION: NavGroup[] = [
   {
     id: "group-operations",
     heading: "Hotel Operations",
-    roles: ["SuperAdmin", "Admin", "HotelService", "Restaurant", "FrontDesk", "Staff"],
+    roles: [
+      "SuperAdmin",
+      "Admin",
+      "HotelService",
+      "Restaurant",
+      "FrontDesk",
+      "Staff",
+    ],
     items: [
       {
         id: "nav-gallery",

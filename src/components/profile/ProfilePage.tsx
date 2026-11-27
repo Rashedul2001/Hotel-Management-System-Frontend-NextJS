@@ -38,17 +38,20 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Star,
   Trash2,
   User,
   UserRound,
   UtensilsCrossed,
+  Wrench,
   X,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { formatDisplayDate } from "@/lib/date-utils";
 import { DatePicker } from "@/components/ui/date-picker";
 import { UserReviewsModal } from "@/components/profile/user-reviews-modal";
+import { submitGuestRoomRequest } from "@/lib/housekeeping-api";
 import "@/styles/profile.css";
 
 import type {
@@ -329,6 +332,7 @@ export default function ProfilePage({
   const [payingAllSpendings, setPayingAllSpendings] = useState(false);
   const [payingCategory, setPayingCategory] = useState<string | null>(null);
   const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
+  const [guestRequestModalOpen, setGuestRequestModalOpen] = useState(false);
 
   const loadSpendings = useCallback(async () => {
     try {
@@ -1302,6 +1306,34 @@ export default function ProfilePage({
                 description="Review outstanding dining charges and room folio spendings. Settle in full or by category via SSLCommerz, or pay upon check-out at the Front Desk."
               />
 
+              {/* IN-ROOM ASSISTANCE & CLEANING REQUEST (ACTIVE GUEST) */}
+              {spendings?.hasActiveStay && (
+                <div className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shrink-0 shadow-xs">
+                      <Sparkles className="size-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-foreground">
+                        In-House Stay: Room #{spendings.roomNumber} ({spendings.roomName})
+                      </h4>
+                      <p className="text-xs text-muted-foreground">
+                        Need room cleaning (Make Up Room), fresh towels, extra amenities, or quick maintenance assistance?
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setGuestRequestModalOpen(true)}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground hover:opacity-90 transition shrink-0 shadow-xs cursor-pointer"
+                  >
+                    <Sparkles className="size-3.5" />
+                    Request Room Service / Cleaning
+                  </button>
+                </div>
+              )}
+
               {/* Spendings Overview Card - ONLY UNPAID */}
               <div className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-1">
@@ -1724,6 +1756,15 @@ export default function ProfilePage({
         onClose={() => setPreferencesOpen(false)}
         onSave={updatePreferences}
       />
+
+      {guestRequestModalOpen && spendings && (
+        <GuestRoomRequestModal
+          roomNumber={spendings.roomNumber}
+          roomName={spendings.roomName}
+          onClose={() => setGuestRequestModalOpen(false)}
+          onSuccess={() => setGuestRequestModalOpen(false)}
+        />
+      )}
     </main>
   );
 }
@@ -2727,5 +2768,177 @@ function PreferencesModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+function GuestRoomRequestModal({
+  roomNumber,
+  roomName,
+  onClose,
+  onSuccess,
+}: {
+  roomNumber: string;
+  roomName: string;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [requestType, setRequestType] = useState<"Housekeeping" | "Amenity" | "Maintenance">("Housekeeping");
+  const [title, setTitle] = useState("");
+  const [details, setDetails] = useState("");
+  const [urgency, setUrgency] = useState<"Normal" | "Urgent">("Normal");
+  const [submitting, setSubmitting] = useState(false);
+
+  const presets = {
+    Housekeeping: ["Make Up Room / Clean Now", "Fresh Bed Linens & Sheets", "Evening Turndown Service", "Floor Vacuuming"],
+    Amenity: ["Extra Bath Towels & Mats", "Dental & Shaving Kit", "Bottled Drinking Water", "Extra Pillows & Blanket", "Coffee & Tea Replenishment"],
+    Maintenance: ["Air Conditioning / Heating Issue", "Bathroom Plumbing / Faucet Leak", "Lighting / Power Outlet Issue", "TV / Remote / Wi-Fi Glitch", "Door Lock / Keycard Check"],
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      errorToast("Please specify what assistance you require.");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      const res = await submitGuestRoomRequest({
+        type: requestType,
+        title: title.trim(),
+        details: details.trim(),
+        urgency,
+      });
+      successToast(res.message || "Your request was received by hotel staff.");
+      onSuccess();
+    } catch (err: unknown) {
+      errorToast(err instanceof Error ? err.message : "Failed to submit request.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-4">
+        <div className="flex items-center justify-between border-b border-border pb-3">
+          <div className="flex items-center gap-2 text-primary font-bold text-sm">
+            <Sparkles className="size-4" />
+            In-Room Guest Assistance
+          </div>
+          <button type="button" onClick={onClose} className="rounded-full p-1 text-muted-foreground hover:bg-muted">
+            ✕
+          </button>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-muted/40 p-3 text-xs">
+          <p className="text-muted-foreground">
+            Current Stay: <strong className="text-foreground">Room #{roomNumber}</strong> ({roomName})
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-3 gap-2">
+            {(["Housekeeping", "Amenity", "Maintenance"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  setRequestType(t);
+                  setTitle("");
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-bold transition border cursor-pointer ${
+                  requestType === t
+                    ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                    : "bg-muted text-muted-foreground border-border hover:text-foreground"
+                }`}
+              >
+                {t === "Housekeeping" ? "Room Cleaning" : t === "Amenity" ? "Amenities" : "Maintenance"}
+              </button>
+            ))}
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+              Quick Selection Presets
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {presets[requestType].map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setTitle(item)}
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                    title === item
+                      ? "bg-primary/10 border-primary text-primary font-bold"
+                      : "bg-background border-border text-muted-foreground hover:text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+              Request Title / Item *
+            </label>
+            <input
+              required
+              placeholder="e.g. 2 Extra Bath Towels, Fix bathroom drain..."
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                Urgency
+              </label>
+              <select
+                value={urgency}
+                onChange={(e) => setUrgency(e.target.value as "Normal" | "Urgent")}
+                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
+              >
+                <option value="Normal">Normal (Within 1 hour)</option>
+                <option value="Urgent">Urgent (Immediate attention)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                Notes / Room Instructions
+              </label>
+              <input
+                placeholder="e.g. Please ring bell twice..."
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
+                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-border">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="px-4 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer shadow-xs"
+            >
+              {submitting ? "Sending..." : "Submit to Hotel Staff"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
