@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { useDebouncedCallback } from "use-debounce";
 import {
   ShieldAlert,
   Activity,
   Calendar,
-  CreditCard,
   DollarSign,
   KeyRound,
   Server,
@@ -16,20 +16,13 @@ import {
   Trash2,
   Eye,
   CheckCircle2,
-  XCircle,
   Clock,
-  Filter,
   User,
-  Globe,
   Laptop,
   ChevronLeft,
   ChevronRight,
   Database,
-  ExternalLink,
-  Code2,
   FileText,
-  AlertCircle,
-  Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +32,7 @@ import {
   getSystemLogs,
   getSystemLogSummary,
   getClientErrors,
+  getClientErrorSummary,
   triggerLogCleanup,
   type AuditLogItem,
   type AuditLogSummary,
@@ -56,32 +50,28 @@ interface AuditLogsViewProps {
 type TabType =
   | "user-activity"
   | "reservations"
-  | "payments"
   | "financial"
   | "roles"
-  | "permissions"
   | "events"
-  | "system-logs"
   | "client-errors";
 
 export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
-  // Determine active tab from route section
-  const mappedTab = useMemo<TabType>(() => {
+  // Determine active tab from route section (6 canonical tabs)
+  const activeTab = useMemo<TabType>(() => {
     switch (initialSection?.toLowerCase()) {
       case "reservations":
         return "reservations";
       case "payments":
-        return "payments";
       case "financial":
         return "financial";
       case "roles":
       case "permissions":
         return "roles";
       case "events":
-        return "events";
       case "system":
       case "serilog":
-        return "system-logs";
+      case "system-logs":
+        return "events";
       case "client-errors":
       case "frontend-errors":
         return "client-errors";
@@ -89,13 +79,6 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
         return "user-activity";
     }
   }, [initialSection]);
-
-  const [activeTab, setActiveTab] = useState<TabType>(mappedTab);
-
-  // Sync tab if initialSection prop changes
-  useEffect(() => {
-    setActiveTab(mappedTab);
-  }, [mappedTab]);
 
   // Loading & Data State
   const [loading, setLoading] = useState(true);
@@ -111,12 +94,18 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
   const [clientErrorsTotal, setClientErrorsTotal] = useState(0);
 
   // Filters & Pagination
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [levelFilter, setLevelFilter] = useState("All");
   const [dateRange, setDateRange] = useState<"all" | "today" | "7days" | "30days">("all");
   const [page, setPage] = useState(1);
   const limit = 20;
+
+  const debouncedSearch = useDebouncedCallback((value: string) => {
+    setSearchQuery(value);
+    setPage(1);
+  }, 350);
 
   // Modals
   const [selectedAuditLog, setSelectedAuditLog] = useState<AuditLogItem | null>(null);
@@ -143,12 +132,18 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
     return undefined;
   }, [dateRange]);
 
-  // Fetch appropriate dataset
+  // Fetch appropriate dataset + shared KPI summaries
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      if (activeTab === "system-logs") {
-        const [res, summary] = await Promise.all([
+      const summariesPromise = Promise.all([
+        getAuditLogSummary().catch(() => null),
+        getSystemLogSummary().catch(() => null),
+        getClientErrorSummary().catch(() => null),
+      ]);
+
+      if (activeTab === "events") {
+        const [res, [aSum, sSum, cSum]] = await Promise.all([
           getSystemLogs({
             search: searchQuery || undefined,
             level: levelFilter !== "All" ? levelFilter : undefined,
@@ -156,30 +151,36 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
             page,
             limit,
           }),
-          getSystemLogSummary().catch(() => null),
+          summariesPromise,
         ]);
         setSystemLogs(res.items || []);
         setSystemTotal(res.total || 0);
-        if (summary) setSystemSummary(summary);
+        if (aSum) setAuditSummary(aSum);
+        if (sSum) setSystemSummary(sSum);
+        if (cSum) setClientErrorsTotal(cSum.total ?? 0);
       } else if (activeTab === "client-errors") {
-        const res = await getClientErrors({
-          search: searchQuery || undefined,
-          severity: levelFilter !== "All" ? levelFilter : undefined,
-          startDate,
-          page,
-          limit,
-        });
+        const [res, [aSum, sSum]] = await Promise.all([
+          getClientErrors({
+            search: searchQuery || undefined,
+            severity: levelFilter !== "All" ? levelFilter : undefined,
+            startDate,
+            page,
+            limit,
+          }),
+          summariesPromise,
+        ]);
         setClientErrors(res.items || []);
         setClientErrorsTotal(res.total || 0);
+        if (aSum) setAuditSummary(aSum);
+        if (sSum) setSystemSummary(sSum);
       } else {
-        // Audit Logs (with tab-specific category if applicable)
+        // Audit Logs (with consolidated tab-specific categories)
         let category: string | undefined = categoryFilter !== "All" ? categoryFilter : undefined;
-        if (activeTab === "reservations") category = "Reservations";
-        else if (activeTab === "payments") category = "Payments";
-        else if (activeTab === "financial") category = "Payments";
-        else if (activeTab === "roles" || activeTab === "permissions") category = "Roles";
+        if (activeTab === "reservations") category = "Reservations,FrontDesk";
+        else if (activeTab === "financial") category = "Payments,RoomService";
+        else if (activeTab === "roles") category = "Roles,Security";
 
-        const [res, summary] = await Promise.all([
+        const [res, [aSum, sSum, cSum]] = await Promise.all([
           getAuditLogs({
             search: searchQuery || undefined,
             category,
@@ -187,11 +188,13 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
             page,
             limit,
           }),
-          getAuditLogSummary().catch(() => null),
+          summariesPromise,
         ]);
         setAuditLogs(res.items || []);
         setAuditTotal(res.total || 0);
-        if (summary) setAuditSummary(summary);
+        if (aSum) setAuditSummary(aSum);
+        if (sSum) setSystemSummary(sSum);
+        if (cSum) setClientErrorsTotal(cSum.total ?? 0);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load logs";
@@ -205,11 +208,13 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
     fetchData();
   }, [fetchData]);
 
-  // Reset page when tab or filters change
-  const handleTabChange = (tab: TabType) => {
-    setActiveTab(tab);
+  // Reset filters when switching tabs
+  const resetTabFilters = () => {
+    debouncedSearch.cancel();
     setPage(1);
+    setSearchInput("");
     setSearchQuery("");
+    setLevelFilter("All");
   };
 
   const handleManualCleanup = async () => {
@@ -228,13 +233,28 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
 
   const totalPages = useMemo(() => {
     const total =
-      activeTab === "system-logs"
+      activeTab === "events"
         ? systemTotal
         : activeTab === "client-errors"
         ? clientErrorsTotal
         : auditTotal;
     return Math.max(1, Math.ceil(total / limit));
   }, [activeTab, systemTotal, clientErrorsTotal, auditTotal]);
+
+  const formatCompactDate = (dateStr: string) => {
+    try {
+      const d = new Date(dateStr);
+      return new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      }).format(d);
+    } catch {
+      return dateStr;
+    }
+  };
 
   const formatDate = (dateStr: string) => {
     try {
@@ -352,11 +372,11 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
           </div>
         </div>
 
-        {/* Card 3: Backend System Health (Serilog) */}
+        {/* Card 3: System Events (Serilog) */}
         <div className="rounded-2xl border bg-card p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Serilog System Logs
+              System Events
             </span>
             <div className="rounded-xl bg-purple-500/10 p-2.5 text-purple-600 dark:text-purple-400">
               <Server className="h-5 w-5" />
@@ -372,7 +392,7 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
               </span>
             ) : null}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">PostgreSQL batch writer sink</p>
+          <p className="mt-1 text-xs text-muted-foreground">Backend application &amp; Serilog logs</p>
         </div>
 
         {/* Card 4: Client Error Telemetry */}
@@ -395,13 +415,13 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
       </div>
 
       {/* ========================================================= */}
-      {/* NAVIGATION TABS (MATCHING PMS-NAVIGATION.TS SUBROUTES)     */}
+      {/* NAVIGATION TABS (6 CONSOLIDATED SECTIONS)                  */}
       {/* ========================================================= */}
       <div className="border-b border-border scrollbar-none">
         <div className="flex space-x-1 pb-1 overflow-x-auto scrollbar-thin scrollbar-thumb-rounded-full scrollbar-track-rounded-full scrollbar-thumb-muted/50 scrollbar-track-muted/10">
           <Link
             href="/pms/audit-logs"
-            onClick={() => handleTabChange("user-activity")}
+            onClick={resetTabFilters}
             className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
               activeTab === "user-activity"
                 ? "bg-primary text-primary-foreground shadow-sm"
@@ -414,7 +434,7 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
 
           <Link
             href="/pms/audit-logs/reservations"
-            onClick={() => handleTabChange("reservations")}
+            onClick={resetTabFilters}
             className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
               activeTab === "reservations"
                 ? "bg-primary text-primary-foreground shadow-sm"
@@ -422,25 +442,12 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
             }`}
           >
             <Calendar className="h-4 w-4" />
-            Reservation Changes
-          </Link>
-
-          <Link
-            href="/pms/audit-logs/payments"
-            onClick={() => handleTabChange("payments")}
-            className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "payments"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
-          >
-            <CreditCard className="h-4 w-4" />
-            Payment Activity
+            Reservations
           </Link>
 
           <Link
             href="/pms/audit-logs/financial"
-            onClick={() => handleTabChange("financial")}
+            onClick={resetTabFilters}
             className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
               activeTab === "financial"
                 ? "bg-primary text-primary-foreground shadow-sm"
@@ -448,25 +455,25 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
             }`}
           >
             <DollarSign className="h-4 w-4" />
-            Financial Changes
+            Financial Logs
           </Link>
 
           <Link
             href="/pms/audit-logs/roles"
-            onClick={() => handleTabChange("roles")}
+            onClick={resetTabFilters}
             className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "roles" || activeTab === "permissions"
+              activeTab === "roles"
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             <KeyRound className="h-4 w-4" />
-            Role & Access Changes
+            Roles &amp; Access Changes
           </Link>
 
           <Link
             href="/pms/audit-logs/events"
-            onClick={() => handleTabChange("events")}
+            onClick={resetTabFilters}
             className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
               activeTab === "events"
                 ? "bg-primary text-primary-foreground shadow-sm"
@@ -477,22 +484,9 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
             System Events
           </Link>
 
-          <button
-            type="button"
-            onClick={() => handleTabChange("system-logs")}
-            className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "system-logs"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
-          >
-            <Server className="h-4 w-4" />
-            Backend Logs
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange("client-errors")}
+          <Link
+            href="/pms/audit-logs/client-errors"
+            onClick={resetTabFilters}
             className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
               activeTab === "client-errors"
                 ? "bg-primary text-primary-foreground shadow-sm"
@@ -501,7 +495,7 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
           >
             <Laptop className="h-4 w-4" />
             Client Errors
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -515,22 +509,23 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
             <Input
               type="text"
               placeholder={
-                activeTab === "system-logs"
+                activeTab === "events"
                   ? "Search by message, trace id, source context..."
                   : activeTab === "client-errors"
                   ? "Search by error message, component, URL..."
                   : "Search by actor, action, details, entity..."
               }
-              value={searchQuery}
+              value={searchInput}
               onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
+                const value = e.target.value;
+                setSearchInput(value);
+                debouncedSearch(value);
               }}
               className="pl-9"
             />
           </div>
 
-          {activeTab === "user-activity" || activeTab === "events" ? (
+          {activeTab === "user-activity" ? (
             <select
               value={categoryFilter}
               onChange={(e) => {
@@ -547,7 +542,9 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
               <option value="Reservations">Reservations</option>
               <option value="FrontDesk">Front Desk</option>
               <option value="Payments">Payments</option>
+              <option value="RoomService">Room Service</option>
               <option value="Roles">Roles & Access</option>
+              <option value="Security">Security</option>
               <option value="Rooms">Rooms</option>
               <option value="SystemSettings">System Settings</option>
               <option value="Gallery">Gallery</option>
@@ -555,7 +552,7 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
             </select>
           ) : null}
 
-          {activeTab === "system-logs" ? (
+          {activeTab === "events" ? (
             <select
               value={levelFilter}
               onChange={(e) => {
@@ -652,25 +649,25 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
             <RefreshCw className="h-7 w-7 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">Querying security audit logs from PostgreSQL...</p>
           </div>
-        ) : activeTab === "system-logs" ? (
-          // ==================== SERILOG SYSTEM LOGS TABLE ====================
+        ) : activeTab === "events" ? (
+          // ==================== SYSTEM EVENTS (SERILOG) TABLE ====================
           systemLogs.length === 0 ? (
             <div className="flex h-64 flex-col items-center justify-center gap-2 text-center p-6">
               <Server className="h-10 w-10 text-muted-foreground/40" />
-              <p className="text-base font-medium">No Serilog system logs found</p>
+              <p className="text-base font-medium">No system events found</p>
               <p className="text-sm text-muted-foreground">Try clearing your search term or adjusting filters.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div className="w-full overflow-x-auto lg:overflow-x-visible">
+              <table className="w-full lg:table-fixed text-left text-sm">
                 <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="px-4 py-3.5">Timestamp</th>
-                    <th className="px-4 py-3.5">Level</th>
-                    <th className="px-4 py-3.5">Message</th>
-                    <th className="px-4 py-3.5">Source Context</th>
-                    <th className="px-4 py-3.5">Trace ID</th>
-                    <th className="px-4 py-3.5 text-right">Actions</th>
+                    <th className="w-[15%] px-3 py-3.5">Timestamp</th>
+                    <th className="w-[11%] px-3 py-3.5">Level</th>
+                    <th className="w-[35%] px-3 py-3.5">Message</th>
+                    <th className="w-[18%] px-3 py-3.5">Source Context</th>
+                    <th className="w-[10%] px-3 py-3.5">Trace ID</th>
+                    <th className="w-[11%] px-3 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -680,10 +677,10 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
 
                     return (
                       <tr key={log.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
-                          {formatDate(log.timestamp)}
+                        <td className="px-3 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap lg:whitespace-normal">
+                          <span title={formatDate(log.timestamp)}>{formatCompactDate(log.timestamp)}</span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-3 py-3">
                           <span
                             className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
                               isError
@@ -696,21 +693,27 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
                             {log.logLevel}
                           </span>
                         </td>
-                        <td className="px-4 py-3 max-w-md truncate font-medium text-foreground">
-                          {log.message}
+                        <td className="px-3 py-3 min-w-0 font-medium text-foreground">
+                          <p className="line-clamp-2 break-words" title={log.message}>
+                            {log.message}
+                          </p>
                         </td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground max-w-xs truncate font-mono">
-                          {log.sourceContext || "System"}
+                        <td className="px-3 py-3 min-w-0 text-xs text-muted-foreground font-mono">
+                          <p className="truncate" title={log.sourceContext || "System"}>
+                            {log.sourceContext || "System"}
+                          </p>
                         </td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
-                          {log.traceId ? log.traceId.slice(0, 8) + "..." : "—"}
+                        <td className="px-3 py-3 min-w-0 text-xs text-muted-foreground font-mono">
+                          <span className="block truncate" title={log.traceId || undefined}>
+                            {log.traceId ? log.traceId.slice(0, 8) : "—"}
+                          </span>
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => setSelectedSystemLog(log)}
-                            className="h-8 gap-1.5 text-xs"
+                            className="h-8 gap-1 px-2 text-xs"
                           >
                             <Eye className="h-3.5 w-3.5" />
                             Inspect
@@ -732,47 +735,53 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
               <p className="text-sm text-muted-foreground">Client runtime errors with bot & rate-limiting protection will display here.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div className="w-full overflow-x-auto lg:overflow-x-visible">
+              <table className="w-full lg:table-fixed text-left text-sm">
                 <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="px-4 py-3.5">Timestamp</th>
-                    <th className="px-4 py-3.5">Severity</th>
-                    <th className="px-4 py-3.5">Error Message</th>
-                    <th className="px-4 py-3.5">URL / Component</th>
-                    <th className="px-4 py-3.5">User / IP</th>
-                    <th className="px-4 py-3.5 text-right">Actions</th>
+                    <th className="w-[15%] px-3 py-3.5">Timestamp</th>
+                    <th className="w-[10%] px-3 py-3.5">Severity</th>
+                    <th className="w-[32%] px-3 py-3.5">Error Message</th>
+                    <th className="w-[18%] px-3 py-3.5">URL / Component</th>
+                    <th className="w-[13%] px-3 py-3.5">User / IP</th>
+                    <th className="w-[12%] px-3 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {clientErrors.map((err) => (
                     <tr key={err.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
-                        {formatDate(err.timestamp)}
+                      <td className="px-3 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap lg:whitespace-normal">
+                        <span title={formatDate(err.timestamp)}>{formatCompactDate(err.timestamp)}</span>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-3">
                         <span className="inline-flex items-center rounded-md bg-rose-500/15 px-2 py-0.5 text-xs font-semibold text-rose-600 dark:text-rose-400 border border-rose-500/30">
                           {err.severity}
                         </span>
                       </td>
-                      <td className="px-4 py-3 max-w-md truncate font-medium text-foreground">
-                        {err.message}
+                      <td className="px-3 py-3 min-w-0 font-medium text-foreground">
+                        <p className="line-clamp-2 break-words" title={err.message}>
+                          {err.message}
+                        </p>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground max-w-xs truncate font-mono">
-                        {err.url || err.component || "—"}
+                      <td className="px-3 py-3 min-w-0 text-xs text-muted-foreground font-mono">
+                        <p className="truncate" title={err.url || err.component || undefined}>
+                          {err.url || err.component || "—"}
+                        </p>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                        {err.userEmail || err.ipAddress || "Guest"}
+                      <td className="px-3 py-3 min-w-0 text-xs text-muted-foreground">
+                        <p className="truncate" title={err.userEmail || err.ipAddress || "Guest"}>
+                          {err.userEmail || err.ipAddress || "Guest"}
+                        </p>
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => setSelectedClientError(err)}
-                          className="h-8 gap-1.5 text-xs"
+                          className="h-8 gap-1 px-2 text-xs"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          View Stack
+                          Stack
                         </Button>
                       </td>
                     </tr>
@@ -792,16 +801,16 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div className="w-full overflow-x-auto lg:overflow-x-visible">
+              <table className="w-full lg:table-fixed text-left text-sm">
                 <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="px-4 py-3.5">Timestamp</th>
-                    <th className="px-4 py-3.5">Category</th>
-                    <th className="px-4 py-3.5">Action</th>
-                    <th className="px-4 py-3.5">Actor</th>
-                    <th className="px-4 py-3.5">Details</th>
-                    <th className="px-4 py-3.5 text-right">Actions</th>
+                    <th className="w-[14%] px-3 py-3.5">Timestamp</th>
+                    <th className="w-[12%] px-3 py-3.5">Category</th>
+                    <th className="w-[16%] px-3 py-3.5">Action</th>
+                    <th className="w-[18%] px-3 py-3.5">Actor</th>
+                    <th className="w-[28%] px-3 py-3.5">Details</th>
+                    <th className="w-[12%] px-3 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -809,17 +818,18 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
                     const cat = log.category.toLowerCase();
                     const isAuth = cat.includes("auth");
                     const isRes = cat.includes("reserv") || cat.includes("front");
-                    const isPay = cat.includes("pay");
-                    const isPerm = cat.includes("perm") || cat.includes("role");
+                    const isPay = cat.includes("pay") || cat.includes("roomservice");
+                    const isPerm = cat.includes("perm") || cat.includes("role") || cat.includes("security");
+                    const detailText = log.details || `Modified ${log.entityName} ${log.entityId ?? ""}`;
 
                     return (
                       <tr key={log.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
-                          {formatDate(log.timestamp)}
+                        <td className="px-3 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap lg:whitespace-normal">
+                          <span title={formatDate(log.timestamp)}>{formatCompactDate(log.timestamp)}</span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-3 py-3 min-w-0">
                           <span
-                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
+                            className={`inline-flex max-w-full truncate items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
                               isAuth
                                 ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
                                 : isRes
@@ -834,25 +844,34 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
                             {log.category}
                           </span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap font-semibold text-foreground">
+                        <td className="px-3 py-3 min-w-0 font-semibold text-foreground break-words">
                           {log.action}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-xs">
-                          <div className="font-medium text-foreground">{log.userName || "System"}</div>
-                          <div className="text-muted-foreground font-mono">{log.userEmail || log.ipAddress || "—"}</div>
+                        <td className="px-3 py-3 min-w-0 text-xs">
+                          <div className="font-medium text-foreground truncate" title={log.userName || "System"}>
+                            {log.userName || "System"}
+                          </div>
+                          <div
+                            className="text-muted-foreground font-mono truncate"
+                            title={log.userEmail || log.ipAddress || undefined}
+                          >
+                            {log.userEmail || log.ipAddress || "—"}
+                          </div>
                         </td>
-                        <td className="px-4 py-3 max-w-md truncate text-muted-foreground">
-                          {log.details || `Modified ${log.entityName} ${log.entityId ?? ""}`}
+                        <td className="px-3 py-3 min-w-0 text-muted-foreground">
+                          <p className="line-clamp-2 break-words" title={detailText}>
+                            {detailText}
+                          </p>
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => setSelectedAuditLog(log)}
-                            className="h-8 gap-1.5 text-xs"
+                            className="h-8 gap-1 px-2 text-xs"
                           >
                             <Eye className="h-3.5 w-3.5" />
-                            Diff / View
+                            View
                           </Button>
                         </td>
                       </tr>

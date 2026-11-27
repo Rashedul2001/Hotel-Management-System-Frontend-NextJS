@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
     AlertTriangle,
     ArrowRight,
@@ -75,6 +76,11 @@ const getTodayString = () => {
 };
 
 export default function MyBookings() {
+    const searchParams = useSearchParams();
+    const tabParam = searchParams.get("tab");
+    const reviewBookingId = searchParams.get("reviewBookingId");
+    const appliedUrlQueryRef = useRef(false);
+
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<FilterTab>("upcoming");
@@ -141,37 +147,72 @@ export default function MyBookings() {
                 }));
                 setBookings(mapped);
 
-                // If user has active current stays, default to current if upcoming is empty
-                const todayStr = getTodayString();
-                const hasCurrent = mapped.some(
-                    (b) =>
-                        b.status !== "cancelled" &&
-                        b.status !== "completed" &&
-                        b.checkIn.slice(0, 10) <= todayStr &&
-                        b.checkOut.slice(0, 10) >= todayStr
-                );
-                const hasUpcoming = mapped.some(
-                    (b) =>
-                        b.status !== "cancelled" &&
-                        b.status !== "completed" &&
-                        b.checkIn.slice(0, 10) > todayStr
-                );
-                if (hasCurrent && !hasUpcoming) {
-                    setActiveTab("current");
+                let loadedReviews: any[] = [];
+                try {
+                    const revs = await getMyReviews();
+                    loadedReviews = revs || [];
+                    setMyReviews(loadedReviews);
+                } catch {
+                    // Ignore if reviews call fails
                 }
-            }
-            try {
-                const revs = await getMyReviews();
-                setMyReviews(revs || []);
-            } catch {
-                // Ignore if reviews call fails
+
+                if (!appliedUrlQueryRef.current) {
+                    if (reviewBookingId) {
+                        setActiveTab("past");
+                        const target = mapped.find(
+                            (b) => b.id.toLowerCase() === reviewBookingId.toLowerCase()
+                        );
+                        if (target) {
+                            const alreadyReviewed = loadedReviews.some(
+                                (r) => r.bookingId === target.id || (r.roomId === target.roomId && !r.bookingId)
+                            );
+                            if (!alreadyReviewed) {
+                                setReviewBooking(target);
+                            }
+                        }
+                        appliedUrlQueryRef.current = true;
+                    } else if (
+                        tabParam === "upcoming" ||
+                        tabParam === "current" ||
+                        tabParam === "past" ||
+                        tabParam === "cancelled"
+                    ) {
+                        setActiveTab(tabParam);
+                        appliedUrlQueryRef.current = true;
+                    } else {
+                        const todayStr = getTodayString();
+                        const hasCurrent = mapped.some(
+                            (b) =>
+                                b.status !== "cancelled" &&
+                                b.status !== "completed" &&
+                                b.checkIn.slice(0, 10) <= todayStr &&
+                                b.checkOut.slice(0, 10) >= todayStr
+                        );
+                        const hasUpcoming = mapped.some(
+                            (b) =>
+                                b.status !== "cancelled" &&
+                                b.status !== "completed" &&
+                                b.checkIn.slice(0, 10) > todayStr
+                        );
+                        if (hasCurrent && !hasUpcoming) {
+                            setActiveTab("current");
+                        }
+                    }
+                }
+            } else {
+                try {
+                    const revs = await getMyReviews();
+                    setMyReviews(revs || []);
+                } catch {
+                    // Ignore if reviews call fails
+                }
             }
         } catch (err) {
             console.error("Failed to load user bookings:", err);
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [tabParam, reviewBookingId]);
 
     const todayStr = useMemo(() => getTodayString(), []);
 

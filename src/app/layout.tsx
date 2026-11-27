@@ -9,6 +9,7 @@ import { AuthModalProvider } from "@/providers/auth-modal-context";
 import { FavoritesProvider } from "@/providers/favorites-context";
 import { Toaster } from "sonner";
 import { ClientErrorReporter } from "@/components/shared/client-error-reporter";
+import { RealtimeNotifications } from "@/components/shared/realtime-notifications";
 
 export const metadata: Metadata = {
   title: "Velora Hotels & Suites",
@@ -38,6 +39,7 @@ export default function RootLayout({
             <AuthProvider>
               <FavoritesProvider>
                 <ClientErrorReporter />
+                <RealtimeNotifications />
                 <AuthModalProvider>
                   {children}
 

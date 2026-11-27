@@ -18,9 +18,10 @@ type RoomCardProps = {
     checkInDate?: string;
     checkOutDate?: string;
     guests?: number;
+    preferenceMatch?: boolean;
 };
 
-const RoomCard = ({ room, view, checkInDate, checkOutDate, guests }: RoomCardProps) => {
+const RoomCard = ({ room, view, checkInDate, checkOutDate, guests, preferenceMatch }: RoomCardProps) => {
     const router = useRouter();
     const { isFavorite, toggleFavorite } = useFavorites();
     const isLoved = isFavorite(room.id);
@@ -123,6 +124,10 @@ const RoomCard = ({ room, view, checkInDate, checkOutDate, guests }: RoomCardPro
                 {!isBookable ? (
                     <div className="top-4 left-4 absolute bg-destructive/90 text-destructive-foreground backdrop-blur px-3 py-1.5 rounded-full font-semibold text-[10px] uppercase tracking-wider">
                         {room.status === "Maintenance" ? "Maintenance" : "Unavailable"}
+                    </div>
+                ) : preferenceMatch ? (
+                    <div className="top-4 left-4 absolute bg-emerald-600/90 text-white backdrop-blur px-3 py-1.5 rounded-full font-semibold text-[10px] uppercase tracking-wider shadow-xs">
+                        Matches Your Stay Preferences
                     </div>
                 ) : room.isFeatured ? (
                     <div className="top-4 left-4 absolute bg-background/90 backdrop-blur px-3 py-1.5 rounded-full font-semibold text-[10px] text-foreground uppercase tracking-wider">

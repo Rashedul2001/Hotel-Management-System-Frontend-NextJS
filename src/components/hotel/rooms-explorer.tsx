@@ -113,10 +113,34 @@ const DEFAULT_AMENITIES: RoomAmenity[] = [
     { id: 10, name: "Ocean View" },
 ];
 
-import { parseAsArrayOf, parseAsBoolean, parseAsFloat, parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
+import { parseAsArrayOf, parseAsBoolean, parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
 import { useDebouncedCallback } from 'use-debounce';
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/providers/AuthContext";
 import RoomCard from "../ui/RoomCard";
+
+interface StayPreferencesState {
+    preferredRoomType?: string;
+    preferredBedType?: string;
+    preferredFloor?: string;
+}
+
+function roomMatchesStayPreferences(room: Room, prefs: StayPreferencesState | null): boolean {
+    if (!prefs) return false;
+    const checks: boolean[] = [];
+    if (prefs.preferredRoomType) {
+        checks.push(room.category.toLowerCase() === prefs.preferredRoomType.toLowerCase());
+    }
+    if (prefs.preferredBedType) {
+        checks.push((room.bedType || "").toLowerCase().includes(prefs.preferredBedType.toLowerCase()));
+    }
+    if (prefs.preferredFloor && prefs.preferredFloor !== "No preference") {
+        if (prefs.preferredFloor === "Low") checks.push(room.floor <= 2);
+        else if (prefs.preferredFloor === "Middle") checks.push(room.floor >= 3 && room.floor <= 4);
+        else if (prefs.preferredFloor === "High") checks.push(room.floor >= 5);
+    }
+    return checks.length > 0 && checks.every(Boolean);
+}
 
 export default function RoomsExplorer({
     rooms,
@@ -140,8 +164,44 @@ export default function RoomsExplorer({
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [advancedOpen, setAdvancedOpen] = useState(false);
     const [view, setView] = useState<'grid' | 'list'>('grid');
+    const { isAuthenticated } = useAuth();
     const { favoriteIds } = useFavorites();
     const [onlyFavorites, setOnlyFavorites] = useState(false);
+    const [stayPrefs, setStayPrefs] = useState<StayPreferencesState | null>(null);
+    const [applyMyPreferences, setApplyMyPreferences] = useState(false);
+
+    useEffect(() => {
+        if (!isAuthenticated) {
+            return;
+        }
+        let cancelled = false;
+        apiFetch("/api/profile", { cache: "no-store" })
+            .then(async (res) => {
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!cancelled) {
+                    const nextPrefs: StayPreferencesState = {
+                        preferredRoomType: data.preferredRoomType || undefined,
+                        preferredBedType: data.preferredBedType || undefined,
+                        preferredFloor:
+                            data.preferredFloor && data.preferredFloor !== "No preference"
+                                ? data.preferredFloor
+                                : undefined,
+                    };
+                    if (
+                        nextPrefs.preferredRoomType ||
+                        nextPrefs.preferredBedType ||
+                        nextPrefs.preferredFloor
+                    ) {
+                        setStayPrefs(nextPrefs);
+                    }
+                }
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [isAuthenticated]);
 
 
 
@@ -251,12 +311,20 @@ export default function RoomsExplorer({
         });
     };
 
+    const activeStayPrefs = isAuthenticated ? stayPrefs : null;
+
     const displayedRooms = useMemo(() => {
-        if (!onlyFavorites) return rooms;
-        return rooms.filter((r) =>
-            favoriteIds.some((favId) => favId.toLowerCase() === r.id.toLowerCase())
-        );
-    }, [onlyFavorites, rooms, favoriteIds]);
+        let filtered = rooms;
+        if (onlyFavorites) {
+            filtered = filtered.filter((r) =>
+                favoriteIds.some((favId) => favId.toLowerCase() === r.id.toLowerCase())
+            );
+        }
+        if (applyMyPreferences && activeStayPrefs) {
+            filtered = filtered.filter((r) => roomMatchesStayPreferences(r, activeStayPrefs));
+        }
+        return filtered;
+    }, [onlyFavorites, applyMyPreferences, activeStayPrefs, rooms, favoriteIds]);
 
     return (
         <main className="bg-background min-h-screen">
@@ -732,6 +800,37 @@ export default function RoomsExplorer({
 
                                     </div>
 
+                                    {/* Stay Preferences Filter */}
+                                    {activeStayPrefs && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const next = !applyMyPreferences;
+                                                setApplyMyPreferences(next);
+                                                if (next && activeStayPrefs.preferredRoomType) {
+                                                    const matched = categoriesList.find(
+                                                        (c) => c.toLowerCase() === activeStayPrefs.preferredRoomType?.toLowerCase()
+                                                    );
+                                                    if (matched) {
+                                                        setParameters({ category: matched, pageNumber: 1 });
+                                                    }
+                                                } else if (!next && activeStayPrefs.preferredRoomType) {
+                                                    setParameters({ category: "All", pageNumber: 1 });
+                                                }
+                                            }}
+                                            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition ${
+                                                applyMyPreferences
+                                                    ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                                                    : "border-border hover:bg-muted text-muted-foreground hover:text-foreground"
+                                            }`}
+                                            title="Filter rooms matching your profile stay preferences"
+                                            aria-pressed={applyMyPreferences}
+                                        >
+                                            <FiCheck className="w-3.5 h-3.5" />
+                                            <span>My Preferences</span>
+                                        </button>
+                                    )}
+
                                     {/* Loved Rooms Filter */}
                                     <button
                                         type="button"
@@ -776,6 +875,7 @@ export default function RoomsExplorer({
                                                 checkInDate={parameters.checkInDate || undefined}
                                                 checkOutDate={parameters.checkOutDate || undefined}
                                                 guests={parameters.minCapacity || 1}
+                                                preferenceMatch={roomMatchesStayPreferences(room, activeStayPrefs)}
                                             />
                                         ))}
                                     </div>

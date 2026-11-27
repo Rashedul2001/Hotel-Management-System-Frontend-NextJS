@@ -199,6 +199,24 @@ export default function CheckoutPage({
               email: prev.email || profile.email || user?.email || "",
               phone: prev.phone || profile.phoneNumber || "",
             }));
+
+            const stayPrefs: string[] = [];
+            if (profile.preferredBedType) {
+              stayPrefs.push(`Preferred bed: ${profile.preferredBedType}`);
+            }
+            if (profile.preferredFloor && profile.preferredFloor !== "No preference") {
+              stayPrefs.push(`${profile.preferredFloor} floor`);
+            }
+            if (profile.smokingPreference && profile.smokingPreference !== "No preference") {
+              stayPrefs.push(profile.smokingPreference);
+            }
+            if (profile.accessibilityNeeds?.trim()) {
+              stayPrefs.push(`Accessibility: ${profile.accessibilityNeeds.trim()}`);
+            }
+            if (stayPrefs.length > 0) {
+              const prefSummary = `Stay preferences — ${stayPrefs.join(", ")}`;
+              setSpecialRequests((prev) => prev || prefSummary);
+            }
           }
         }
       } catch (err) {

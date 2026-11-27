@@ -1118,33 +1118,23 @@ export const PMS_NAVIGATION: NavGroup[] = [
           },
           {
             id: "aud-reservations",
-            title: "Reservation Changes",
+            title: "Reservations",
             href: "/pms/audit-logs/reservations",
           },
           {
-            id: "aud-payments",
-            title: "Payment Activity",
-            href: "/pms/audit-logs/payments",
-          },
-          {
             id: "aud-financial",
-            title: "Financial Changes",
+            title: "Financial Logs",
             href: "/pms/audit-logs/financial",
           },
           {
             id: "aud-roles",
-            title: "Role & Access Changes",
+            title: "Roles & Access Changes",
             href: "/pms/audit-logs/roles",
           },
           {
             id: "aud-events",
             title: "System Events",
             href: "/pms/audit-logs/events",
-          },
-          {
-            id: "aud-Backend-Logs",
-            title: "Backend Logs",
-            href: "/pms/audit-logs/system-logs",
           },
           {
             id: "aud-Frontend-Logs",

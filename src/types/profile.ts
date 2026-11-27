@@ -25,6 +25,8 @@ export interface GuestActivity {
 }
 
 export interface NotificationPreferences {
+  emailNotificationsEnabled: boolean;
+  pushNotificationsEnabled: boolean;
   bookingUpdates: boolean;
   promotionalOffers: boolean;
   reviewReminders: boolean;
@@ -94,5 +96,6 @@ export interface ProfilePageProps {
   ) => Promise<void> | void;
   onAccountConnect?: (provider: string) => void;
   onAccountDisconnect?: (provider: string) => Promise<void> | void;
-  onProfileRefresh?: () => void;
+  onProfileRefresh?: () => Promise<void> | void;
+  onAccountDeleted?: () => Promise<void> | void;
 }

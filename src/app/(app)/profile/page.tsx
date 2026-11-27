@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import ProfilePage from "@/components/profile/ProfilePage";
 import { ProtectedContent } from "@/providers/protected-content";
 import { useAuth } from "@/providers/AuthContext";
 import { apiFetch } from "@/lib/api";
-import { GuestProfile } from "@/types/profile";
+import { GuestProfile, NotificationPreferences } from "@/types/profile";
 import { errorToast, successToast } from "@/components/ui/toast";
 
 function ProfileContent({ userId }: { userId: string }) {
+  const router = useRouter();
   const { refreshUser } = useAuth();
   const [profile, setProfile] = useState<GuestProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -148,6 +150,32 @@ function ProfileContent({ userId }: { userId: string }) {
     }
   }
 
+  async function handleNotificationPreferencesChange(preferences: NotificationPreferences) {
+    try {
+      const res = await apiFetch("/api/profile/preferences", {
+        method: "PUT",
+        body: JSON.stringify({
+          emailNotificationsEnabled: preferences.emailNotificationsEnabled,
+          pushNotificationsEnabled: preferences.pushNotificationsEnabled,
+          bookingUpdates: preferences.bookingUpdates,
+          promotionalOffers: preferences.promotionalOffers,
+          reviewReminders: preferences.reviewReminders,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.message || "Could not update notification preferences.";
+        errorToast(msg);
+        throw new Error(msg);
+      }
+      setProfile((prev) => (prev ? { ...prev, notificationPreferences: data } : prev));
+      successToast("Preferences saved", "Your email and push notification preferences were updated.");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Could not update preferences.";
+      throw new Error(msg);
+    }
+  }
+
   function handleAccountConnect(provider: string) {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5052";
     const targetUrl = new URL(`/api/profile/connected-accounts/link/${encodeURIComponent(provider.toLowerCase())}`, apiUrl);
@@ -192,9 +220,17 @@ function ProfileContent({ userId }: { userId: string }) {
       onProfileSave={handleProfileSave}
       onPasswordChange={handlePasswordChange}
       onTwoFactorToggle={handleTwoFactorToggle}
+      onNotificationPreferencesChange={handleNotificationPreferencesChange}
       onAccountConnect={handleAccountConnect}
       onAccountDisconnect={handleAccountDisconnect}
-      onProfileRefresh={() => setRefreshIndex((prev) => prev + 1)}
+      onProfileRefresh={async () => {
+        await refreshUser();
+        setRefreshIndex((prev) => prev + 1);
+      }}
+      onAccountDeleted={async () => {
+        await refreshUser();
+        router.push("/");
+      }}
     />
   );
 }

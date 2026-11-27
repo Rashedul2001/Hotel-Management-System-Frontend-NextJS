@@ -74,6 +74,7 @@ export default function NotificationModal({ isOpen, onClose }: NotificationModal
                 prev.map((n) => (n.id === item.id ? { ...n, read: true, isRead: true } : n))
             );
             setSelectedNotification({ ...item, read: true, isRead: true });
+            window.dispatchEvent(new Event("velora:notifications-updated"));
         }
     };
 
@@ -87,6 +88,7 @@ export default function NotificationModal({ isOpen, onClose }: NotificationModal
         if (selectedNotification?.id === id) {
             setSelectedNotification((prev) => (prev ? { ...prev, read: true, isRead: true } : null));
         }
+        window.dispatchEvent(new Event("velora:notifications-updated"));
     };
 
     const handleMarkAllAsRead = async () => {
@@ -95,6 +97,7 @@ export default function NotificationModal({ isOpen, onClose }: NotificationModal
         if (selectedNotification) {
             setSelectedNotification((prev) => (prev ? { ...prev, read: true, isRead: true } : null));
         }
+        window.dispatchEvent(new Event("velora:notifications-updated"));
     };
 
     const handleDelete = async (id: string, intId?: number, e?: React.MouseEvent) => {
@@ -105,6 +108,7 @@ export default function NotificationModal({ isOpen, onClose }: NotificationModal
         if (selectedNotification?.id === id) {
             setSelectedNotification(null);
         }
+        window.dispatchEvent(new Event("velora:notifications-updated"));
     };
 
     const handleDeleteCurrent = async () => {
@@ -113,12 +117,14 @@ export default function NotificationModal({ isOpen, onClose }: NotificationModal
         await apiDeleteNotification(targetId);
         setNotifications((prev) => prev.filter((n) => n.id !== selectedNotification.id));
         setSelectedNotification(null);
+        window.dispatchEvent(new Event("velora:notifications-updated"));
     };
 
     const handleClearAll = async () => {
         await apiClearAll();
         setNotifications([]);
         setSelectedNotification(null);
+        window.dispatchEvent(new Event("velora:notifications-updated"));
     };
 
     // Icon mapping helper

@@ -4,17 +4,19 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/providers/AuthContext";
 import { useFavorites } from "@/providers/favorites-context";
 import { apiFetch } from "@/lib/api";
 
 //_____________________________________________________________________________________//
 
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import {
   AlertTriangle,
   BadgeCheck,
+  BedDouble,
   Bell,
   CalendarDays,
   Camera,
@@ -60,6 +62,18 @@ import type {
   NotificationPreferences,
   ProfilePageProps,
 } from "@/types/profile";
+import {
+  getPushPermissionState,
+  sendTestPushNotification,
+  subscribeToWebPush,
+  unsubscribeFromWebPush,
+  type PushPermissionState,
+} from "@/lib/push-notifications";
+import {
+  ChangeEmailModal,
+  DeleteAccountModal,
+  NotificationPreferenceSwitches,
+} from "@/components/profile/ProfileAccountModals";
 import { errorToast, infoToast, successToast } from "../ui/toast";
 
 const EMPTY_VALUE = "Not provided";
@@ -139,9 +153,11 @@ export default function ProfilePage({
   onAccountConnect,
   onAccountDisconnect,
   onProfileRefresh,
+  onAccountDeleted,
 }: ProfilePageProps) {
   //_____________________________________________________________________________________//
 
+  const router = useRouter();
   const { user, refreshUser } = useAuth();
   const { favoriteIds } = useFavorites();
   const [profile, setProfile] = useState(initialProfile);
@@ -151,7 +167,18 @@ export default function ProfilePage({
   const [previewAvatar, setPreviewAvatar] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [changeEmailOpen, setChangeEmailOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [reviewsModalOpen, setReviewsModalOpen] = useState(false);
+  const clientPushPermission = useSyncExternalStore<PushPermissionState>(
+    () => () => {},
+    () => getPushPermissionState(),
+    () => "unsupported",
+  );
+  const [pushPermissionOverride, setPushPermissionOverride] =
+    useState<PushPermissionState | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const pushPermission = pushPermissionOverride ?? clientPushPermission;
 
   async function handlePhoto(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -226,7 +253,6 @@ export default function ProfilePage({
   const [resetOpen, setResetOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const completion = useMemo(() => getProfileCompletion(profile), [profile]);
@@ -454,7 +480,6 @@ export default function ProfilePage({
       accessibilityNeeds: profile.accessibilityNeeds ?? "",
     });
     setIsEditing(true);
-    setMessage(null);
   }
 
   async function saveProfile(values: Record<string, string>) {
@@ -484,9 +509,8 @@ export default function ProfilePage({
       await onProfileSave?.(updated);
       setProfile(updated);
       setIsEditing(false);
-      setMessage("Profile updated successfully.");
     } catch {
-      setMessage("The profile could not be saved. Please try again.");
+      errorToast("Couldn't Update Profile","Please try again")
     } finally {
       setSaving(false);
     }
@@ -498,27 +522,67 @@ export default function ProfilePage({
     try {
       await onTwoFactorToggle?.(nextValue);
       setProfile((current) => ({ ...current, twoFactorEnabled: nextValue }));
-      setMessage(
-        nextValue
-          ? "Two-factor authentication enabled."
-          : "Two-factor authentication disabled.",
-      );
     } catch {
-      setMessage("Two-factor authentication could not be changed.");
+      // Handled by caller toast
     }
   }
 
   async function updatePreferences(preferences: NotificationPreferences) {
+    const normalized: NotificationPreferences = {
+      ...preferences,
+      securityAlerts: true,
+    };
+    const wasPushEnabled = profile.notificationPreferences.pushNotificationsEnabled;
+
     try {
-      await onNotificationPreferencesChange?.(preferences);
+      await onNotificationPreferencesChange?.(normalized);
       setProfile((current) => ({
         ...current,
-        notificationPreferences: preferences,
+        notificationPreferences: normalized,
       }));
       setPreferencesOpen(false);
-      setMessage("Notification preferences updated.");
+
+      if (normalized.pushNotificationsEnabled && !wasPushEnabled) {
+        setPushBusy(true);
+        const result = await subscribeToWebPush();
+        setPushPermissionOverride(result.permission);
+        setPushBusy(false);
+        if (result.subscribed) {
+          successToast("Browser push alerts activated for this device.");
+        } else if (result.error) {
+          infoToast(result.error);
+        }
+      } else if (!normalized.pushNotificationsEnabled && wasPushEnabled) {
+        setPushBusy(true);
+        await unsubscribeFromWebPush();
+        setPushPermissionOverride(getPushPermissionState());
+        setPushBusy(false);
+      }
     } catch {
-      setMessage("Notification preferences could not be updated.");
+      // Handled by caller toast
+    }
+  }
+
+  async function handleEnableBrowserPush() {
+    setPushBusy(true);
+    const result = await subscribeToWebPush();
+    setPushPermissionOverride(result.permission);
+    setPushBusy(false);
+    if (result.subscribed) {
+      successToast("Browser push alerts activated.");
+    } else if (result.error) {
+      errorToast(result.error);
+    }
+  }
+
+  async function handleSendTestPush() {
+    setPushBusy(true);
+    const sent = await sendTestPushNotification();
+    setPushBusy(false);
+    if (sent) {
+      successToast("Test push sent! Check your browser alerts and notification bell.");
+    } else {
+      errorToast("Could not send test push. Make sure browser alerts are enabled first.");
     }
   }
 
@@ -552,43 +616,7 @@ export default function ProfilePage({
           </div>
         </header>
 
-        {message && (
-          <div className="profile-alert profile-alert-info" role="status">
-            <Check size={18} />
-            <span>{message}</span>
-            <button
-              type="button"
-              onClick={() => setMessage(null)}
-              aria-label="Dismiss"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        )}
-
-        {/* {!isEmailVerified && (
-          <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400">
-                <Mail className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="font-semibold text-sm">Your email address is unverified</p>
-                <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
-                  Verify your email ({profile.email}) with a 6-digit code or sign in with Google to secure your bookings.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setEmailModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 px-4 py-2 text-xs font-semibold text-white shadow-sm transition shrink-0 cursor-pointer"
-            >
-              Verify Email
-            </button>
-          </div>
-        )} */}
-
+        
         <section className="profile-hero profile-card">
           <div className="profile-avatar-wrap">
             <div className="profile-avatar relative overflow-hidden">
@@ -798,6 +826,13 @@ export default function ProfilePage({
                             Verify email
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setChangeEmailOpen(true)}
+                          className="flex items-center gap-1 text-[11px] font-semibold text-primary bg-primary/10 hover:bg-primary/20 px-2.5 py-1 rounded-full border border-primary/25 transition cursor-pointer shrink-0"
+                        >
+                          Change
+                        </button>
                       </div>
                       <small>
                         {isEmailVerified
@@ -999,6 +1034,15 @@ export default function ProfilePage({
                     value={profile.email}
                     icon={<Mail />}
                     verified={isEmailVerified}
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => setChangeEmailOpen(true)}
+                        className="ml-2 text-xs font-semibold text-primary hover:underline bg-transparent border-0 cursor-pointer"
+                      >
+                        Change
+                      </button>
+                    }
                   />
                   <InfoItem
                     label="Phone number"
@@ -1045,6 +1089,56 @@ export default function ProfilePage({
                       <MessageSquare size={16} /> About me
                     </div>
                     <p>{displayValue(profile.about)}</p>
+                  </div>
+
+                  <div className="profile-form-divider profile-info-item-wide" />
+
+                  <div className="profile-info-item profile-info-item-wide">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div>
+                        <h3 className="profile-subsection-title">Stay preferences</h3>
+                        <p className="profile-help-text">
+                          Applied automatically to personalize room discovery and pre-fill reservation requests.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={startEditing}
+                        className="profile-inline-action cursor-pointer"
+                      >
+                        <Edit3 size={14} /> Edit preferences
+                      </button>
+                    </div>
+                    <div className="profile-info-grid">
+                      <InfoItem
+                        label="Preferred room type"
+                        value={profile.preferredRoomType || "No preference"}
+                        icon={<BedDouble size={16} />}
+                      />
+                      <InfoItem
+                        label="Preferred bed type"
+                        value={profile.preferredBedType || "No preference"}
+                        icon={<Sparkles size={16} />}
+                      />
+                      <InfoItem
+                        label="Preferred floor"
+                        value={profile.preferredFloor || "No preference"}
+                        icon={<MapPin size={16} />}
+                      />
+                      <InfoItem
+                        label="Smoking preference"
+                        value={profile.smokingPreference || "Non-smoking"}
+                        icon={<ShieldCheck size={16} />}
+                      />
+                      {profile.accessibilityNeeds && (
+                        <div className="profile-info-item profile-info-item-wide">
+                          <div className="profile-info-label">
+                            <ShieldCheck size={16} /> Accessibility & special notes
+                          </div>
+                          <p>{profile.accessibilityNeeds}</p>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
@@ -1568,42 +1662,19 @@ export default function ProfilePage({
               <SectionHeader
                 icon={<Bell />}
                 title="Notifications"
-                description="Control non-security communications."
+                description="Control email & push channels and categories."
               />
-              <PreferenceRow
-                label="Booking updates"
-                checked={profile.notificationPreferences.bookingUpdates}
-                onChange={(checked) =>
-                  updatePreferences({
-                    ...profile.notificationPreferences,
-                    bookingUpdates: checked,
-                  })
-                }
+              <NotificationPreferenceSwitches
+                preferences={profile.notificationPreferences}
+                onChange={(nextPrefs) => {
+                  void updatePreferences(nextPrefs);
+                }}
+                pushPermission={pushPermission}
+                pushBusy={pushBusy}
+                onEnableBrowserPush={handleEnableBrowserPush}
+                onSendTestPush={handleSendTestPush}
+                compact
               />
-              <PreferenceRow
-                label="Review reminders"
-                checked={profile.notificationPreferences.reviewReminders}
-                onChange={(checked) =>
-                  updatePreferences({
-                    ...profile.notificationPreferences,
-                    reviewReminders: checked,
-                  })
-                }
-              />
-              <PreferenceRow
-                label="Promotional offers"
-                checked={profile.notificationPreferences.promotionalOffers}
-                onChange={(checked) =>
-                  updatePreferences({
-                    ...profile.notificationPreferences,
-                    promotionalOffers: checked,
-                  })
-                }
-              />
-              <div className="profile-note">
-                <ShieldCheck size={16} />
-                Security alerts cannot be disabled from this page.
-              </div>
             </section>
 
             <section className="profile-card profile-section">
@@ -1690,13 +1761,17 @@ export default function ProfilePage({
                 <KeyRound size={17} />
                 Reset password
               </button>
-              <button type="button" className="profile-danger-button">
+              <button
+                type="button"
+                onClick={() => setDeleteAccountOpen(true)}
+                className="profile-danger-button"
+              >
                 <Trash2 size={17} />
                 Request account deletion
               </button>
               <p className="profile-help-text">
-                Account deletion should be confirmed through your backend before
-                any data is permanently removed.
+                Account deletion requires verification and permanently removes
+                your personal account and access.
               </p>
             </section>
           </aside>
@@ -1744,18 +1819,57 @@ export default function ProfilePage({
         }}
       />
 
+      {changeEmailOpen && (
+        <ChangeEmailModal
+          currentEmail={profile.email}
+          hasPassword={profile.hasPassword ?? true}
+          onClose={() => setChangeEmailOpen(false)}
+          onEmailChanged={async (newEmail) => {
+            setProfile((current) => ({
+              ...current,
+              email: newEmail,
+              emailVerified: true,
+            }));
+            await refreshUser();
+            await onProfileRefresh?.();
+          }}
+        />
+      )}
+
+      {deleteAccountOpen && (
+        <DeleteAccountModal
+          email={profile.email}
+          hasPassword={profile.hasPassword ?? true}
+          onClose={() => setDeleteAccountOpen(false)}
+          onDeleted={async () => {
+            if (onAccountDeleted) {
+              await onAccountDeleted();
+            } else {
+              await refreshUser();
+              router.push("/");
+            }
+          }}
+        />
+      )}
+
       <UserReviewsModal
         isOpen={reviewsModalOpen}
         onClose={() => setReviewsModalOpen(false)}
         onReviewsUpdated={onProfileRefresh}
       />
 
-      <PreferencesModal
-        open={preferencesOpen}
-        preferences={profile.notificationPreferences}
-        onClose={() => setPreferencesOpen(false)}
-        onSave={updatePreferences}
-      />
+      {preferencesOpen && (
+        <PreferencesModal
+          open={preferencesOpen}
+          preferences={profile.notificationPreferences}
+          pushPermission={pushPermission}
+          pushBusy={pushBusy}
+          onEnableBrowserPush={handleEnableBrowserPush}
+          onSendTestPush={handleSendTestPush}
+          onClose={() => setPreferencesOpen(false)}
+          onSave={updatePreferences}
+        />
+      )}
 
       {guestRequestModalOpen && spendings && (
         <GuestRoomRequestModal
@@ -1952,30 +2066,6 @@ function BookingRow({
         )}
       </div>
     </div>
-  );
-}
-
-function PreferenceRow({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="profile-switch-row">
-      <span>{label}</span>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span className="profile-switch" aria-hidden="true">
-        <span />
-      </span>
-    </label>
   );
 }
 
@@ -2703,53 +2793,40 @@ function ResetPasswordModal({
 function PreferencesModal({
   open,
   preferences,
+  pushPermission,
+  pushBusy,
+  onEnableBrowserPush,
+  onSendTestPush,
   onClose,
   onSave,
 }: {
   open: boolean;
   preferences: NotificationPreferences;
+  pushPermission: PushPermissionState;
+  pushBusy: boolean;
+  onEnableBrowserPush: () => void;
+  onSendTestPush: () => void;
   onClose: () => void;
   onSave: (preferences: NotificationPreferences) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState(preferences);
+  const [draft, setDraft] = useState<NotificationPreferences>(() => ({
+    ...preferences,
+    securityAlerts: true,
+  }));
 
   if (!open) return null;
 
   return (
     <Modal open={open} title="Notification preferences" onClose={onClose}>
       <div className="profile-modal-form">
-        <PreferenceRow
-          label="Booking updates"
-          checked={draft.bookingUpdates}
-          onChange={(checked) =>
-            setDraft({ ...draft, bookingUpdates: checked })
-          }
+        <NotificationPreferenceSwitches
+          preferences={draft}
+          onChange={setDraft}
+          pushPermission={pushPermission}
+          pushBusy={pushBusy}
+          onEnableBrowserPush={onEnableBrowserPush}
+          onSendTestPush={onSendTestPush}
         />
-        <PreferenceRow
-          label="Review reminders"
-          checked={draft.reviewReminders}
-          onChange={(checked) =>
-            setDraft({ ...draft, reviewReminders: checked })
-          }
-        />
-        <PreferenceRow
-          label="Promotional offers"
-          checked={draft.promotionalOffers}
-          onChange={(checked) =>
-            setDraft({ ...draft, promotionalOffers: checked })
-          }
-        />
-        <PreferenceRow
-          label="Security alerts"
-          checked={draft.securityAlerts}
-          onChange={(checked) =>
-            setDraft({ ...draft, securityAlerts: checked })
-          }
-        />
-        <p className="profile-help-text">
-          Security notifications should normally remain enabled so guests can
-          receive important account alerts.
-        </p>
         <div className="profile-modal-actions">
           <button
             type="button"

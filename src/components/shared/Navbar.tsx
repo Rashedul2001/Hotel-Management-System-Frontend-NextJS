@@ -114,6 +114,35 @@ export function Navbar() {
     };
   }, [isAuthenticated]);
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    let isMounted = true;
+    const refreshCount = () => {
+      getUnreadNotificationCount("guest")
+        .then((count) => {
+          if (isMounted) setUnreadNotifCount(count);
+        })
+        .catch(() => {});
+    };
+
+    refreshCount();
+    const interval = setInterval(refreshCount, 30000);
+    const onLiveNotification = () => refreshCount();
+
+    window.addEventListener("velora:notification", onLiveNotification);
+    window.addEventListener("velora:notifications-updated", onLiveNotification);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      window.removeEventListener("velora:notification", onLiveNotification);
+      window.removeEventListener("velora:notifications-updated", onLiveNotification);
+    };
+  }, [isAuthenticated]);
+
+  const displayedUnreadCount = isAuthenticated ? unreadNotifCount : 0;
+
   const navItems = useMemo(() => {
     const items = [...NAV_ITEMS];
     if (activeStay?.isInHotel) {
@@ -271,9 +300,9 @@ export function Navbar() {
                   >
                     <FiBell className="w-4.5 h-4.5" />
 
-                    {unreadNotifCount > 0 && (
+                    {displayedUnreadCount > 0 && (
                       <span className="top-1 right-1 absolute flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-background">
-                        {unreadNotifCount > 9 ? "9+" : unreadNotifCount}
+                        {displayedUnreadCount > 9 ? "9+" : displayedUnreadCount}
                       </span>
                     )}
                   </button>
@@ -375,9 +404,9 @@ export function Navbar() {
                         <FiBell className="w-4 h-4" />
                         Notifications
                       </span>
-                      {unreadNotifCount > 0 && (
+                      {displayedUnreadCount > 0 && (
                         <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          {unreadNotifCount}
+                          {displayedUnreadCount}
                         </span>
                       )}
                     </DropdownMenuItem>

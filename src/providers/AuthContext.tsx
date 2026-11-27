@@ -41,26 +41,21 @@ export function AuthProvider({
     const refreshUser = useCallback(async () => {
         try {
             const response = await fetch(
-                `${API_URL}/api/auth/me`,
+                `${API_URL}/api/auth/session`,
                 {
                     method: "GET",
                     credentials: "include",
+                    cache: "no-store",
                 }
             );
-            // console.log("Session check response:", response);
-            // console.log("Session check response data:", await response.json());
 
-            if (response.status === 401) {
+            if (!response.ok) {
                 setUser(null);
                 return;
             }
 
-            if (!response.ok) {
-                throw new Error(`Session check failed: ${response.status}`);
-            }
-
-            const data: AuthUser = await response.json();
-            setUser(data);
+            const data: { isAuthenticated?: boolean; user?: AuthUser | null } = await response.json();
+            setUser(data?.isAuthenticated && data.user ? data.user : null);
         } catch (error) {
             console.error("Failed to get current user:", error);
 

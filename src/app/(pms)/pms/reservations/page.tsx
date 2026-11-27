@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { Suspense, useState, useEffect, useCallback, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Calendar,
   CalendarCheck,
@@ -20,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  getReservationById,
   getReservations,
   checkInReservation,
   checkOutReservation,
@@ -32,13 +34,20 @@ import { ReassignRoomModal } from "@/components/pms/reservations/reassign-room-m
 import { toast } from "sonner";
 import Link from "next/link";
 
-export default function ReservationsPage() {
+function ReservationsContent({
+  initialSearch,
+  initialBookingId,
+}: {
+  initialSearch: string;
+  initialBookingId: string;
+}) {
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
+  const openedBookingRef = useRef(false);
 
   // Filters
   const [activeTab, setActiveTab] = useState<string>("all");
-  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [searchTerm, setSearchTerm] = useState<string>(initialSearch);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
   // Modals state
@@ -58,12 +67,31 @@ export default function ReservationsPage() {
         limit: 100,
       });
       setReservations(data);
+
+      if (initialBookingId && !openedBookingRef.current) {
+        openedBookingRef.current = true;
+        const matched = data.find(
+          (r) => r.id.toLowerCase() === initialBookingId.toLowerCase()
+        );
+        if (matched) {
+          setSelectedReservation(matched);
+          setDetailsOpen(true);
+        } else {
+          try {
+            const fetched = await getReservationById(initialBookingId);
+            setSelectedReservation(fetched);
+            setDetailsOpen(true);
+          } catch {
+            // Ignore missing bookingId
+          }
+        }
+      }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to load reservations");
     } finally {
       setLoading(false);
     }
-  }, [activeTab, categoryFilter, searchTerm]);
+  }, [activeTab, categoryFilter, searchTerm, initialBookingId]);
 
   useEffect(() => {
     fetchReservations();
@@ -293,5 +321,27 @@ export default function ReservationsPage() {
         onSuccess={fetchReservations}
       />
     </div>
+  );
+}
+
+function ReservationsSearchBridge() {
+  const searchParams = useSearchParams();
+  const initialSearch = searchParams.get("search") ?? "";
+  const initialBookingId = searchParams.get("bookingId") ?? "";
+
+  return (
+    <ReservationsContent
+      key={`${initialSearch}::${initialBookingId}`}
+      initialSearch={initialSearch}
+      initialBookingId={initialBookingId}
+    />
+  );
+}
+
+export default function ReservationsPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading reservations...</div>}>
+      <ReservationsSearchBridge />
+    </Suspense>
   );
 }

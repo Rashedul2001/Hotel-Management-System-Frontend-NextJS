@@ -12,12 +12,12 @@ import {
   Menu,
   Moon,
   PanelLeft,
-  Search,
   Settings,
   Sun,
   User,
   Home,
 } from "lucide-react";
+import { PMSTopbarSearch } from "./pms-topbar-search";
 import {
   getNotifications,
   getUnreadNotificationCount,
@@ -75,7 +75,16 @@ export function PMSTopbar() {
   useEffect(() => {
     loadNotifications();
     const interval = setInterval(loadNotifications, 20000);
-    return () => clearInterval(interval);
+    const handleRefresh = () => {
+      void loadNotifications();
+    };
+    window.addEventListener("velora:notification", handleRefresh);
+    window.addEventListener("velora:notifications-updated", handleRefresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("velora:notification", handleRefresh);
+      window.removeEventListener("velora:notifications-updated", handleRefresh);
+    };
   }, [pathname]);
 
   // Compute breadcrumbs from current route
@@ -174,22 +183,8 @@ export function PMSTopbar() {
         </nav>
       </div>
 
-      {/* Center: Global Search Placeholder */}
-      <div className="hidden md:flex flex-1 max-w-md mx-6">
-        <div className="relative w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <input
-            type="search"
-            readOnly
-            placeholder="Search rooms, reservations, guests... (Cmd+K)"
-            aria-label="Quick search (placeholder)"
-            className="w-full h-9 rounded-xl border border-border/60 bg-accent/30 pl-9 pr-12 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-          />
-          <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border/80 bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground shadow-xs">
-            ⌘K
-          </kbd>
-        </div>
-      </div>
+      {/* Center: Global Search */}
+      <PMSTopbarSearch />
 
       {/* Right: Actions, Theme & Profile */}
       <div className="flex items-center gap-2">

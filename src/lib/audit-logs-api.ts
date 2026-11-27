@@ -215,6 +215,14 @@ export async function getClientErrors(params: ClientErrorQueryParams = {}): Prom
   return res.json();
 }
 
+export async function getClientErrorSummary(): Promise<{ total: number; criticalLast24Hours?: number }> {
+  const res = await apiFetch("/api/logs/client-errors/summary");
+  if (!res.ok) {
+    throw new Error(`Failed to fetch client error summary: ${res.statusText}`);
+  }
+  return res.json();
+}
+
 export async function reportClientError(payload: CreateClientErrorInput): Promise<{ accepted: boolean; deduplicated?: boolean }> {
   const res = await apiFetch("/api/logs/client-error", {
     method: "POST",

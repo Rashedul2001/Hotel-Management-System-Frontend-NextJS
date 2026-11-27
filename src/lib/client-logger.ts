@@ -89,8 +89,17 @@ export function logClientError(
   });
 }
 
+let isReportingConsoleError = false;
+
+const IGNORED_CONSOLE_ERROR_PREFIXES = [
+  "Warning:",
+  "[HMR]",
+  "[Fast Refresh]",
+  "/api/logs/client-error",
+];
+
 /**
- * Initializes global client error listeners for uncaught exceptions and rejections.
+ * Initializes global client error listeners for uncaught exceptions, rejections, and console errors.
  */
 export function initClientErrorLogging() {
   if (typeof window === "undefined" || (window as unknown as { __CLIENT_LOGGER_INIT__?: boolean }).__CLIENT_LOGGER_INIT__) {
@@ -126,4 +135,41 @@ export function initClientErrorLogging() {
       severity: "Error",
     });
   });
+
+  const originalConsoleError = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    originalConsoleError(...args);
+    if (isReportingConsoleError) return;
+    isReportingConsoleError = true;
+    try {
+      const serialized = args
+        .map((arg) => {
+          if (arg instanceof Error) return `${arg.name}: ${arg.message}`;
+          if (typeof arg === "string") return arg;
+          try {
+            return JSON.stringify(arg);
+          } catch {
+            return String(arg);
+          }
+        })
+        .join(" ")
+        .trim();
+
+      if (
+        serialized &&
+        !IGNORED_CONSOLE_ERROR_PREFIXES.some((prefix) => serialized.startsWith(prefix))
+      ) {
+        const errArg = args.find((a): a is Error => a instanceof Error);
+        logClientError(serialized, {
+          stack: errArg?.stack,
+          component: "console.error",
+          severity: "Error",
+        });
+      }
+    } catch {
+      // Never throw inside console.error wrapper
+    } finally {
+      isReportingConsoleError = false;
+    }
+  };
 }
