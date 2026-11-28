@@ -5,12 +5,46 @@ export interface NotificationItem {
   intId: number;
   title: string;
   message: string;
-  type: "contact" | "booking" | "payment" | "warning" | "system";
+  type: "contact" | "booking" | "payment" | "warning" | "system" | "task" | "finance" | "housekeeping" | "maintenance";
   link?: string | null;
   read: boolean;
   isRead: boolean;
   timestamp: string;
   createdAt: string;
+}
+
+export interface PmsBadges {
+  notificationsTotal: number;
+  myNotifications: number;
+  guestInquiries: number;
+  assignedTasks: number;
+  pendingReservations: number;
+  openMaintenance: number;
+  lowStockInventory: number;
+  pendingFundRequests: number;
+}
+
+export async function getPmsBadges(): Promise<PmsBadges> {
+  const empty: PmsBadges = {
+    notificationsTotal: 0,
+    myNotifications: 0,
+    guestInquiries: 0,
+    assignedTasks: 0,
+    pendingReservations: 0,
+    openMaintenance: 0,
+    lowStockInventory: 0,
+    pendingFundRequests: 0,
+  };
+  try {
+    const res = await apiFetch(`/api/notifications/pms-badges`, {
+      method: "GET",
+      cache: "no-store",
+    });
+    if (!res.ok) return empty;
+    return await res.json();
+  } catch {
+    return empty;
+  }
 }
 
 export async function getNotifications(

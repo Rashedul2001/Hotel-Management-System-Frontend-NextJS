@@ -49,6 +49,17 @@ export interface StaffMember {
   hireDate: string;
   shift?: string | null;
   salary?: number | null;
+  bonusAllowance?: number;
+  deductions?: number;
+  paymentMethod?: string | null;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankRoutingOrBranch?: string | null;
+  nationalId?: string | null;
+  taxId?: string | null;
+  lastPaidAt?: string | null;
+  leavingDate?: string | null;
+  isProtectedSuperAdmin?: boolean;
   address?: string | null;
   notes?: string | null;
   userId?: string | null;
@@ -89,9 +100,20 @@ export interface CreateStaffInput {
   hireDate?: string;
   shift?: string;
   salary?: number;
+  bonusAllowance?: number;
+  deductions?: number;
+  paymentMethod?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankRoutingOrBranch?: string;
+  nationalId?: string;
+  taxId?: string;
+  leavingDate?: string;
   address?: string;
   notes?: string;
   userId?: string;
+  role?: string;
+  password?: string;
 }
 
 export interface CreateDepartmentInput {

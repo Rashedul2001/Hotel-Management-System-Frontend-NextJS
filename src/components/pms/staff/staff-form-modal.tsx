@@ -45,55 +45,88 @@ export function StaffFormModal({
     status: "Active",
     shift: "Morning (07:00 - 15:30)",
     salary: "",
+    bonusAllowance: "0",
+    deductions: "0",
+    paymentMethod: "BankTransfer",
+    bankName: "",
+    bankAccountNumber: "",
+    bankRoutingOrBranch: "",
+    nationalId: "",
+    taxId: "",
     hireDate: new Date().toISOString().split("T")[0],
     emergencyContact: "",
     emergencyPhone: "",
     address: "",
     notes: "",
+    role: "Staff",
+    password: "",
   });
 
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (staff) {
-      setFormData({
-        staffCode: staff.staffCode || "",
-        firstName: staff.firstName || "",
-        lastName: staff.lastName || "",
-        email: staff.email || "",
-        phone: staff.phone || "",
-        departmentId: staff.departmentId || "",
-        designationId: staff.designationId || "",
-        employmentType: staff.employmentType || "Full-time",
-        status: staff.status || "Active",
-        shift: staff.shift || "Morning (07:00 - 15:30)",
-        salary: staff.salary ? staff.salary.toString() : "",
-        hireDate: staff.hireDate ? staff.hireDate.split("T")[0] : new Date().toISOString().split("T")[0],
-        emergencyContact: staff.emergencyContact || "",
-        emergencyPhone: staff.emergencyPhone || "",
-        address: staff.address || "",
-        notes: staff.notes || "",
-      });
-    } else {
-      setFormData({
-        staffCode: "",
-        firstName: "",
-        lastName: "",
-        email: "",
-        phone: "",
-        departmentId: departments[0]?.id || "",
-        designationId: designations[0]?.id || "",
-        employmentType: "Full-time",
-        status: "Active",
-        shift: "Morning (07:00 - 15:30)",
-        salary: "",
-        hireDate: new Date().toISOString().split("T")[0],
-        emergencyContact: "",
-        emergencyPhone: "",
-        address: "",
-        notes: "",
-      });
-    }
+    const t = window.setTimeout(() => {
+      if (staff) {
+        setFormData({
+          staffCode: staff.staffCode || "",
+          firstName: staff.firstName || "",
+          lastName: staff.lastName || "",
+          email: staff.email || "",
+          phone: staff.phone || "",
+          departmentId: staff.departmentId || "",
+          designationId: staff.designationId || "",
+          employmentType: staff.employmentType || "Full-time",
+          status: staff.status || "Active",
+          shift: staff.shift || "Morning (07:00 - 15:30)",
+          salary: staff.salary ? staff.salary.toString() : "",
+          bonusAllowance: staff.bonusAllowance != null ? staff.bonusAllowance.toString() : "0",
+          deductions: staff.deductions != null ? staff.deductions.toString() : "0",
+          paymentMethod: staff.paymentMethod || "BankTransfer",
+          bankName: staff.bankName || "",
+          bankAccountNumber: staff.bankAccountNumber || "",
+          bankRoutingOrBranch: staff.bankRoutingOrBranch || "",
+          nationalId: staff.nationalId || "",
+          taxId: staff.taxId || "",
+          hireDate: staff.hireDate ? staff.hireDate.split("T")[0] : new Date().toISOString().split("T")[0],
+          emergencyContact: staff.emergencyContact || "",
+          emergencyPhone: staff.emergencyPhone || "",
+          address: staff.address || "",
+          notes: staff.notes || "",
+          role: "Staff",
+          password: "",
+        });
+      } else {
+        setFormData({
+          staffCode: "",
+          firstName: "",
+          lastName: "",
+          email: "",
+          phone: "",
+          departmentId: departments[0]?.id || "",
+          designationId: designations[0]?.id || "",
+          employmentType: "Full-time",
+          status: "Active",
+          shift: "Morning (07:00 - 15:30)",
+          salary: "",
+          bonusAllowance: "0",
+          deductions: "0",
+          paymentMethod: "BankTransfer",
+          bankName: "",
+          bankAccountNumber: "",
+          bankRoutingOrBranch: "",
+          nationalId: "",
+          taxId: "",
+          hireDate: new Date().toISOString().split("T")[0],
+          emergencyContact: "",
+          emergencyPhone: "",
+          address: "",
+          notes: "",
+          role: "Staff",
+          password: "",
+        });
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [staff, open, departments, designations]);
 
   if (!open) return null;
@@ -123,11 +156,20 @@ export function StaffFormModal({
         status: formData.status,
         shift: formData.shift,
         salary: formData.salary ? parseFloat(formData.salary) : undefined,
+        bonusAllowance: formData.bonusAllowance ? parseFloat(formData.bonusAllowance) : 0,
+        deductions: formData.deductions ? parseFloat(formData.deductions) : 0,
+        paymentMethod: formData.paymentMethod,
+        bankName: formData.bankName.trim() || undefined,
+        bankAccountNumber: formData.bankAccountNumber.trim() || undefined,
+        bankRoutingOrBranch: formData.bankRoutingOrBranch.trim() || undefined,
+        nationalId: formData.nationalId.trim() || undefined,
+        taxId: formData.taxId.trim() || undefined,
         hireDate: formData.hireDate ? new Date(formData.hireDate).toISOString() : undefined,
         emergencyContact: formData.emergencyContact.trim() || undefined,
         emergencyPhone: formData.emergencyPhone.trim() || undefined,
         address: formData.address.trim() || undefined,
         notes: formData.notes.trim() || undefined,
+        ...(isEdit ? {} : { role: formData.role, password: formData.password.trim() || undefined }),
       };
 
       if (isEdit && staff) {
@@ -315,14 +357,34 @@ export function StaffFormModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
               <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">Monthly Salary (BDT)</label>
+                <label className="text-xs font-medium text-foreground mb-1 block">Base Salary (BDT)</label>
                 <Input
                   type="number"
                   placeholder="e.g. 45000"
                   value={formData.salary}
                   onChange={(e) => setFormData({ ...formData, salary: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">Bonus Allowance (BDT)</label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={formData.bonusAllowance}
+                  onChange={(e) => setFormData({ ...formData, bonusAllowance: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">Monthly Deductions</label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={formData.deductions}
+                  onChange={(e) => setFormData({ ...formData, deductions: e.target.value })}
                 />
               </div>
 
@@ -334,6 +396,98 @@ export function StaffFormModal({
                   onChange={(e) => setFormData({ ...formData, hireDate: e.target.value })}
                 />
               </div>
+            </div>
+          </div>
+
+          {/* Payroll, Banking & Portal Credentials */}
+          <div className="pt-2 border-t border-border">
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Payroll, Banking &amp; Portal Account Sync
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">Salary Payment Method</label>
+                <select
+                  value={formData.paymentMethod}
+                  onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
+                  className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  <option value="BankTransfer">Bank Transfer</option>
+                  <option value="Cash">Cash Envelope</option>
+                  <option value="MobileBanking">Mobile Banking (bKash/Nagad)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">Bank / Wallet Name</label>
+                <Input
+                  placeholder="e.g. BRAC Bank / bKash"
+                  value={formData.bankName}
+                  onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">Account / Wallet Number</label>
+                <Input
+                  placeholder="Account # or Phone"
+                  value={formData.bankAccountNumber}
+                  onChange={(e) => setFormData({ ...formData, bankAccountNumber: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">Branch / Routing No.</label>
+                <Input
+                  placeholder="e.g. Savar Branch"
+                  value={formData.bankRoutingOrBranch}
+                  onChange={(e) => setFormData({ ...formData, bankRoutingOrBranch: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">National ID / Passport</label>
+                <Input
+                  placeholder="NID number"
+                  value={formData.nationalId}
+                  onChange={(e) => setFormData({ ...formData, nationalId: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">TIN / Tax ID</label>
+                <Input
+                  placeholder="Tax ID"
+                  value={formData.taxId}
+                  onChange={(e) => setFormData({ ...formData, taxId: e.target.value })}
+                />
+              </div>
+              {!isEdit && (
+                <>
+                  <div>
+                    <label className="text-xs font-medium text-foreground mb-1 block">Portal Access Role</label>
+                    <select
+                      value={formData.role}
+                      onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="Staff">Staff (Department Employee)</option>
+                      <option value="FrontDeskManager">FrontDeskManager</option>
+                      <option value="HotelServiceManager">HotelServiceManager</option>
+                      <option value="RestaurantManager">RestaurantManager</option>
+                      <option value="FinanceManager">FinanceManager</option>
+                      <option value="Admin">Admin</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-foreground mb-1 block">Initial Password (Optional)</label>
+                    <Input
+                      type="password"
+                      placeholder="Default: VeloraStaff@2026"
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    />
+                  </div>
+                </>
+              )}
             </div>
           </div>
 

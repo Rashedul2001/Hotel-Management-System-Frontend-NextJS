@@ -4,6 +4,8 @@ import React, { useState, useEffect } from "react";
 import { X, Loader2, ShieldCheck, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { assignUserRoles, type ManagedUser, type RoleItem } from "@/lib/users-roles-api";
+import { useAuth } from "@/providers/AuthContext";
+import { ROLES } from "@/lib/roles";
 import { toast } from "sonner";
 
 interface AssignRolesModalProps {
@@ -21,13 +23,21 @@ export function AssignRolesModal({
   roles,
   onSuccess,
 }: AssignRolesModalProps) {
+  const { user: currentUser } = useAuth();
+  const callerIsSuperAdmin = currentUser?.roles?.includes(ROLES.SUPER_ADMIN) ?? false;
+  const assignableRoles = callerIsSuperAdmin
+    ? roles
+    : roles.filter((r) => r.name !== ROLES.SUPER_ADMIN);
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      setSelectedRoles(user.roles || []);
-    }
+    const t = window.setTimeout(() => {
+      if (user) {
+        setSelectedRoles(user.roles || []);
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [user, open]);
 
   if (!open || !user) return null;
@@ -78,7 +88,7 @@ export function AssignRolesModal({
         </div>
 
         <div className="mt-4 space-y-2 max-h-[60vh] overflow-y-auto">
-          {roles.map((r) => {
+          {assignableRoles.map((r) => {
             const isAssigned = selectedRoles.includes(r.name);
             return (
               <div

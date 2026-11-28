@@ -15,6 +15,7 @@ export interface ManagedUser {
   linkedStaffCode?: string | null;
   designationTitle?: string | null;
   isActive: boolean;
+  isProtectedSuperAdmin?: boolean;
   phoneNumberConfirmed?: boolean;
   emailConfirmed?: boolean;
   twoFactorEnabled?: boolean;

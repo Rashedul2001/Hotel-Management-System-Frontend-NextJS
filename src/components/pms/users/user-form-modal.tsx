@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Loader2, UserPlus, Save, Shield, Lock } from "lucide-react";
+import { X, Loader2, UserPlus, Save, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -11,6 +11,8 @@ import {
   type RoleItem,
 } from "@/lib/users-roles-api";
 import { type Department, type StaffMember } from "@/lib/staff-api";
+import { useAuth } from "@/providers/AuthContext";
+import { ROLES } from "@/lib/roles";
 import { toast } from "sonner";
 
 interface UserFormModalProps {
@@ -32,6 +34,11 @@ export function UserFormModal({
   staffList,
   onSuccess,
 }: UserFormModalProps) {
+  const { user: currentUser } = useAuth();
+  const callerIsSuperAdmin = currentUser?.roles?.includes(ROLES.SUPER_ADMIN) ?? false;
+  const assignableRoles = callerIsSuperAdmin
+    ? roles
+    : roles.filter((r) => r.name !== ROLES.SUPER_ADMIN);
   const isEdit = Boolean(user);
 
   const [fullName, setFullName] = useState("");
@@ -46,25 +53,28 @@ export function UserFormModal({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      setFullName(user.fullName || "");
-      setEmail(user.email || "");
-      setPassword("");
-      setPhoneNumber(user.phoneNumber || "");
-      setSelectedRoles(user.roles || []);
-      setDepartmentId(user.departmentId || "");
-      setLinkedStaffId(user.linkedStaffId || "");
-      setIsActive(user.isActive);
-    } else {
-      setFullName("");
-      setEmail("");
-      setPassword("");
-      setPhoneNumber("");
-      setSelectedRoles(["Staff"]);
-      setDepartmentId(departments[0]?.id || "");
-      setLinkedStaffId("");
-      setIsActive(true);
-    }
+    const t = window.setTimeout(() => {
+      if (user) {
+        setFullName(user.fullName || "");
+        setEmail(user.email || "");
+        setPassword("");
+        setPhoneNumber(user.phoneNumber || "");
+        setSelectedRoles(user.roles || []);
+        setDepartmentId(user.departmentId || "");
+        setLinkedStaffId(user.linkedStaffId || "");
+        setIsActive(user.isActive);
+      } else {
+        setFullName("");
+        setEmail("");
+        setPassword("");
+        setPhoneNumber("");
+        setSelectedRoles(["Staff"]);
+        setDepartmentId(departments[0]?.id || "");
+        setLinkedStaffId("");
+        setIsActive(true);
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [user, open, departments]);
 
   if (!open) return null;
@@ -259,7 +269,7 @@ export function UserFormModal({
               Assigned Security Roles
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {roles.map((r) => {
+              {assignableRoles.map((r) => {
                 const checked = selectedRoles.includes(r.name);
                 return (
                   <button

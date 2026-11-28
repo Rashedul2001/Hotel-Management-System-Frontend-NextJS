@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { useAuthModal } from "../../providers/auth-modal-context";
 import { useAuth } from "@/providers/AuthContext";
-import { ROLES } from "@/lib/roles";
+import { ROLES, PMS_ALL_ROLES } from "@/lib/roles";
 
 import {
   FiSun,
@@ -84,14 +84,7 @@ export function Navbar() {
   const { resolvedTheme, setTheme } = useTheme();
   const { openLogin } = useAuthModal();
   const { user, isAuthenticated, logout, isLoading, hasAnyRole } = useAuth();
-  const canAccessDashboard = hasAnyRole([
-    ROLES.SUPER_ADMIN,
-    ROLES.ADMIN,
-    ROLES.FRONT_DESK,
-    ROLES.HOTEL_SERVICE,
-    ROLES.RESTAURANT,
-    ROLES.STAFF,
-  ]);
+  const canAccessDashboard = hasAnyRole([...PMS_ALL_ROLES]);
 
   const [activeStay, setActiveStay] = useState<{ isInHotel: boolean; roomNumber?: string } | null>(null);
 

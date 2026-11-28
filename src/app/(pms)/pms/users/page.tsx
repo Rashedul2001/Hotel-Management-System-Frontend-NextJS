@@ -41,9 +41,13 @@ import {
 import { UserFormModal } from "@/components/pms/users/user-form-modal";
 import { ResetPasswordModal } from "@/components/pms/users/reset-password-modal";
 import { AssignRolesModal } from "@/components/pms/users/assign-roles-modal";
+import { useAuth } from "@/providers/AuthContext";
+import { ROLES } from "@/lib/roles";
 import { toast } from "sonner";
 
 export default function UsersManagementPage() {
+  const { user: currentUser } = useAuth();
+  const callerIsSuperAdmin = currentUser?.roles?.includes(ROLES.SUPER_ADMIN) ?? false;
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -98,7 +102,8 @@ export default function UsersManagementPage() {
   }, [search, selectedRole, selectedDept]);
 
   useEffect(() => {
-    loadData();
+    const t = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(t);
   }, [loadData]);
 
   const handleToggleActive = async (user: ManagedUser) => {
@@ -397,27 +402,37 @@ export default function UsersManagementPage() {
 
                     {/* Status */}
                     <td className="px-4 py-3.5">
-                      <button
-                        onClick={() => handleToggleActive(user)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border transition-all ${
-                          user.isActive
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20"
-                            : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/20"
-                        }`}
-                        title="Click to toggle status"
-                      >
-                        {user.isActive ? (
-                          <>
-                            <Unlock className="w-3 h-3" />
-                            Active
-                          </>
-                        ) : (
-                          <>
-                            <Lock className="w-3 h-3" />
-                            Suspended
-                          </>
-                        )}
-                      </button>
+                      {(() => {
+                        const locked = Boolean(
+                          user.isProtectedSuperAdmin ||
+                            (!callerIsSuperAdmin && user.roles.includes(ROLES.SUPER_ADMIN))
+                        );
+                        return (
+                          <button
+                            type="button"
+                            disabled={locked}
+                            onClick={() => !locked && handleToggleActive(user)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                              user.isActive
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20"
+                                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/20"
+                            }`}
+                            title={locked ? "Protected SuperAdmin Account" : "Click to toggle status"}
+                          >
+                            {user.isActive ? (
+                              <>
+                                <Unlock className="w-3 h-3" />
+                                Active
+                              </>
+                            ) : (
+                              <>
+                                <Lock className="w-3 h-3" />
+                                Suspended
+                              </>
+                            )}
+                          </button>
+                        );
+                      })()}
                     </td>
 
                     {/* Last Login */}
@@ -427,70 +442,85 @@ export default function UsersManagementPage() {
 
                     {/* Actions */}
                     <td className="px-5 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0"
-                          title={user.phoneNumberConfirmed ? "Mark Phone as Unverified" : "Manual Phone Verification (Call Guest)"}
-                          onClick={() => handleTogglePhoneVerified(user)}
-                        >
-                          <Phone className={`w-4 h-4 ${user.phoneNumberConfirmed ? "text-emerald-600" : "text-amber-500 hover:text-amber-600"}`} />
-                        </Button>
+                      {(() => {
+                        const locked = Boolean(
+                          user.isProtectedSuperAdmin ||
+                            (!callerIsSuperAdmin && user.roles.includes(ROLES.SUPER_ADMIN))
+                        );
+                        if (locked) {
+                          return (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 border border-purple-500/20 px-2.5 py-1 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
+                              <Lock className="w-3 h-3" /> Protected
+                            </span>
+                          );
+                        }
+                        return (
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0"
+                              title={user.phoneNumberConfirmed ? "Mark Phone as Unverified" : "Manual Phone Verification (Call Guest)"}
+                              onClick={() => handleTogglePhoneVerified(user)}
+                            >
+                              <Phone className={`w-4 h-4 ${user.phoneNumberConfirmed ? "text-emerald-600" : "text-amber-500 hover:text-amber-600"}`} />
+                            </Button>
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0"
-                          title="Assign Roles"
-                          onClick={() => {
-                            setRolesTargetUser(user);
-                            setRolesModalOpen(true);
-                          }}
-                        >
-                          <Shield className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-                        </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0"
+                              title="Assign Roles"
+                              onClick={() => {
+                                setRolesTargetUser(user);
+                                setRolesModalOpen(true);
+                              }}
+                            >
+                              <Shield className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+                            </Button>
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0"
-                          title="Reset Password"
-                          onClick={() => {
-                            setResetTargetUser(user);
-                            setResetModalOpen(true);
-                          }}
-                        >
-                          <KeyRound className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-                        </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0"
+                              title="Reset Password"
+                              onClick={() => {
+                                setResetTargetUser(user);
+                                setResetModalOpen(true);
+                              }}
+                            >
+                              <KeyRound className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+                            </Button>
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0"
-                          title="Edit User"
-                          onClick={() => {
-                            setEditingUser(user);
-                            setUserModalOpen(true);
-                          }}
-                        >
-                          <Edit className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-                        </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0"
+                              title="Edit User"
+                              onClick={() => {
+                                setEditingUser(user);
+                                setUserModalOpen(true);
+                              }}
+                            >
+                              <Edit className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+                            </Button>
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                          title="Delete User"
-                          onClick={() => {
-                            setDeleteId(user.id);
-                            setDeleteName(user.fullName);
-                            setDeleteOpen(true);
-                          }}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                              title="Delete User"
+                              onClick={() => {
+                                setDeleteId(user.id);
+                                setDeleteName(user.fullName);
+                                setDeleteOpen(true);
+                              }}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))

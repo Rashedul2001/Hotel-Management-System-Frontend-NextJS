@@ -42,15 +42,16 @@ export default function PMSNotificationsPage() {
       setLoading(true);
       const data = await getNotifications("staff", "all");
       setNotifications(data);
-    } catch (err: any) {
-      errorToast("Notifications Error", err.message || "Failed to load notifications.");
+    } catch (err: unknown) {
+      errorToast("Notifications Error", (err instanceof Error ? err.message : undefined) || "Failed to load notifications.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadNotifications();
+    const t = window.setTimeout(() => void loadNotifications(), 0);
+    return () => window.clearTimeout(t);
   }, []);
 
   const unreadCount = useMemo(
@@ -84,11 +85,13 @@ export default function PMSNotificationsPage() {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true, isRead: true } : n))
     );
+    window.dispatchEvent(new Event("velora:notifications-updated"));
   };
 
   const handleMarkAllRead = async () => {
     await markAllNotificationsAsRead();
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true, isRead: true })));
+    window.dispatchEvent(new Event("velora:notifications-updated"));
     successToast("Updated", "All staff notifications marked as read.");
   };
 
@@ -96,11 +99,13 @@ export default function PMSNotificationsPage() {
     const targetId = intId || id;
     await deleteNotification(targetId);
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+    window.dispatchEvent(new Event("velora:notifications-updated"));
   };
 
   const handleClearAll = async () => {
     await clearAllNotifications();
     setNotifications([]);
+    window.dispatchEvent(new Event("velora:notifications-updated"));
     successToast("Cleared", "All staff notifications have been cleared.");
   };
 

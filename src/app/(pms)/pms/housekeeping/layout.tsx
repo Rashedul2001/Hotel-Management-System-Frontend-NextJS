@@ -13,10 +13,10 @@ export default function HousekeepingLayout({
       allowedRoles={[
         ROLES.SUPER_ADMIN,
         ROLES.ADMIN,
-        ROLES.HOTEL_SERVICE,
-        ROLES.FRONT_DESK,
+        ROLES.HOTEL_SERVICE_MANAGER,
         ROLES.STAFF,
       ]}
+      allowedDepartmentScopes={["Housekeeping", "HotelService"]}
     >
       {children}
     </RoleGuard>

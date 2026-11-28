@@ -13,9 +13,10 @@ export default function RoomServiceLayout({
       allowedRoles={[
         ROLES.SUPER_ADMIN,
         ROLES.ADMIN,
-        ROLES.RESTAURANT,
+        ROLES.RESTAURANT_MANAGER,
         ROLES.STAFF,
       ]}
+      allowedDepartmentScopes={["Restaurant"]}
     >
       {children}
     </RoleGuard>

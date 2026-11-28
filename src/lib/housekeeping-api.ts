@@ -10,10 +10,28 @@ export interface HousekeepingTask {
   priority: "Urgent" | "High" | "Normal";
   status: "Pending" | "InProgress" | "Inspection" | "Clean";
   assignedAttendant: string;
+  assignedUserId?: string | null;
+  notes?: string | null;
+  staffTaskId?: string | null;
   dueTime: string;
   isOverdue: boolean;
   createdAt: string;
   completedAt?: string;
+}
+
+export interface LostAndFoundItem {
+  id: string;
+  itemName: string;
+  description?: string | null;
+  locationFound: string;
+  roomId?: string | null;
+  foundByName: string;
+  dateFound: string;
+  status: "Stored" | "Claimed" | "Disposed" | string;
+  claimedByGuestName?: string | null;
+  claimedByContact?: string | null;
+  claimedAt?: string | null;
+  notes?: string | null;
 }
 
 export interface FloorRoomItem {
@@ -114,6 +132,8 @@ export async function createHousekeepingTask(data: {
   roomId: string;
   priority?: string;
   assignedAttendant?: string;
+  assignedUserId?: string;
+  notes?: string;
   dueTime?: string;
 }): Promise<HousekeepingTask> {
   const res = await apiFetch("/api/housekeeping/tasks", {
@@ -146,12 +166,13 @@ export async function updateHousekeepingStatus(
 
 export async function assignHousekeepingAttendant(
   taskId: string,
-  attendantName: string
+  attendantName: string,
+  userId?: string
 ): Promise<HousekeepingTask> {
   const res = await apiFetch(`/api/housekeeping/tasks/${taskId}/assign`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ attendantName }),
+    body: JSON.stringify({ attendantName, userId }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -178,7 +199,7 @@ export async function inspectHousekeepingTask(
 }
 
 export async function getHousekeepingStaff(): Promise<
-  Array<{ id: string; staffCode: string; fullName: string; phone?: string; shift?: string }>
+  Array<{ id: string; staffCode: string; userId?: string | null; fullName: string; phone?: string; shift?: string }>
 > {
   const res = await apiFetch("/api/housekeeping/staff");
   if (!res.ok) {
@@ -186,6 +207,62 @@ export async function getHousekeepingStaff(): Promise<
     throw new Error(err.message || "Failed to load housekeeping attendants");
   }
   return res.json();
+}
+
+export async function getHousekeepingGuestRequests(): Promise<HousekeepingTask[]> {
+  const res = await apiFetch("/api/housekeeping/guest-requests", { cache: "no-store" });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function getLostAndFoundItems(params?: {
+  status?: string;
+  search?: string;
+}): Promise<LostAndFoundItem[]> {
+  const qs = new URLSearchParams();
+  if (params?.status && params.status !== "all") qs.set("status", params.status);
+  if (params?.search) qs.set("search", params.search);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const res = await apiFetch(`/api/housekeeping/lost-and-found${suffix}`, { cache: "no-store" });
+  if (!res.ok) throw new Error("Failed to load Lost & Found registry");
+  return res.json();
+}
+
+export async function createLostAndFoundItem(input: {
+  itemName: string;
+  description?: string;
+  locationFound: string;
+  foundByName?: string;
+  notes?: string;
+}): Promise<LostAndFoundItem> {
+  const res = await apiFetch("/api/housekeeping/lost-and-found", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error("Failed to log found item");
+  return res.json();
+}
+
+export async function updateLostAndFoundItem(
+  id: string,
+  input: {
+    status: string;
+    claimedByGuestName?: string;
+    claimedByContact?: string;
+    notes?: string;
+  }
+): Promise<LostAndFoundItem> {
+  const res = await apiFetch(`/api/housekeeping/lost-and-found/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error("Failed to update Lost & Found record");
+  return res.json();
+}
+
+export async function deleteLostAndFoundItem(id: string): Promise<void> {
+  const res = await apiFetch(`/api/housekeeping/lost-and-found/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Failed to remove Lost & Found record");
 }
 
 export async function submitGuestRoomRequest(data: {

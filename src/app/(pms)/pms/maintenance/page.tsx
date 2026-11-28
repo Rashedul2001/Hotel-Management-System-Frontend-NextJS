@@ -94,7 +94,7 @@ export default function PMSMaintenancePage() {
 
   // Supporting lists
   const [allRooms, setAllRooms] = useState<Room[]>([]);
-  const [staffList, setStaffList] = useState<Array<{ id: string; fullName: string; staffCode: string }>>([]);
+  const [staffList, setStaffList] = useState<Array<{ id: string; userId?: string | null; fullName: string; staffCode: string }>>([]);
 
   const loadDashboardData = useCallback(async () => {
     try {
@@ -126,13 +126,14 @@ export default function PMSMaintenancePage() {
   }, [severityFilter, statusFilter]);
 
   useEffect(() => {
-    loadDashboardData();
+    const t = window.setTimeout(() => void loadDashboardData(), 0);
+    return () => window.clearTimeout(t);
   }, [loadDashboardData]);
 
   useEffect(() => {
-    if (activeTab === "orders") {
-      loadOrdersData();
-    }
+    if (activeTab !== "orders") return;
+    const t = window.setTimeout(() => void loadOrdersData(), 0);
+    return () => window.clearTimeout(t);
   }, [activeTab, loadOrdersData]);
 
   const loadSupportingData = async () => {
@@ -645,7 +646,7 @@ function CreateWorkOrderModal({
   onSuccess,
 }: {
   rooms: Room[];
-  staff: Array<{ id: string; fullName: string }>;
+  staff: Array<{ id: string; userId?: string | null; fullName: string }>;
   onClose: () => void;
   onSuccess: () => void;
 }) {
@@ -674,6 +675,8 @@ function CreateWorkOrderModal({
           : "Hotel Room"
         : customLocation.trim() || "Public Hotel Area";
 
+    const matchedTech = staff.find((s) => s.fullName === technician);
+
     try {
       setSubmitting(true);
       await createMaintenanceWorkOrder({
@@ -682,8 +685,10 @@ function CreateWorkOrderModal({
         roomId: targetType === "room" && roomId ? roomId : undefined,
         severity,
         assignedTechnician: technician || "Maintenance Staff",
+        assignedUserId: matchedTech?.userId || undefined,
         description: description.trim(),
       });
+      window.dispatchEvent(new Event("velora:notifications-updated"));
       toast.success("Maintenance work order logged successfully!");
       onSuccess();
     } catch (err: unknown) {
@@ -945,7 +950,7 @@ function AssignTechnicianModal({
   onSuccess,
 }: {
   order: MaintenanceWorkOrder;
-  staff: Array<{ id: string; fullName: string }>;
+  staff: Array<{ id: string; userId?: string | null; fullName: string }>;
   onClose: () => void;
   onSuccess: () => void;
 }) {
@@ -957,10 +962,12 @@ function AssignTechnicianModal({
       toast.error("Please select a technician.");
       return;
     }
+    const matched = staff.find((s) => s.fullName === tech);
     try {
       setSubmitting(true);
-      await assignMaintenanceTechnician(order.id, tech);
+      await assignMaintenanceTechnician(order.id, tech, matched?.userId || undefined);
       toast.success(`Work order reassigned to ${tech}`);
+      window.dispatchEvent(new Event("velora:notifications-updated"));
       onSuccess();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to reassign technician.");

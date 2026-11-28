@@ -3,7 +3,7 @@ import { Inter, Roboto_Mono } from "next/font/google";
 import "../../styles/admin-global.css";
 import { RoleGuard } from "@/providers/role-guard";
 import { PMSLayout } from "@/components/pms/pms-layout";
-import { ROLES } from "@/lib/roles";
+import { PMS_ALL_ROLES } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const inter = Inter({
@@ -40,16 +40,7 @@ export default function InternalPMSLayout({
         robotoMono.variable
       )}
     >
-      <RoleGuard
-        allowedRoles={[
-          ROLES.SUPER_ADMIN,
-          ROLES.ADMIN,
-          ROLES.FRONT_DESK,
-          ROLES.HOTEL_SERVICE,
-          ROLES.RESTAURANT,
-          ROLES.STAFF,
-        ]}
-      >
+      <RoleGuard allowedRoles={[...PMS_ALL_ROLES]}>
         <PMSLayout>{children}</PMSLayout>
       </RoleGuard>
     </div>

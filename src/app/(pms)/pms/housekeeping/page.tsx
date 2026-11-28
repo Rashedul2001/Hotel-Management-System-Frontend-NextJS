@@ -101,7 +101,7 @@ export default function PMSHousekeepingPage() {
 
   // Room list for task creation
   const [allRooms, setAllRooms] = useState<Room[]>([]);
-  const [staffList, setStaffList] = useState<Array<{ id: string; fullName: string; staffCode: string }>>([]);
+  const [staffList, setStaffList] = useState<Array<{ id: string; userId?: string | null; fullName: string; staffCode: string }>>([]);
 
   const loadDashboardData = useCallback(async () => {
     try {
@@ -133,13 +133,14 @@ export default function PMSHousekeepingPage() {
   }, [taskStatusFilter, taskPriorityFilter]);
 
   useEffect(() => {
-    loadDashboardData();
+    const t = window.setTimeout(() => void loadDashboardData(), 0);
+    return () => window.clearTimeout(t);
   }, [loadDashboardData]);
 
   useEffect(() => {
-    if (activeTab === "tasks" || activeTab === "inspections") {
-      loadTasksData();
-    }
+    if (activeTab !== "tasks" && activeTab !== "inspections") return;
+    const t = window.setTimeout(() => void loadTasksData(), 0);
+    return () => window.clearTimeout(t);
   }, [activeTab, loadTasksData]);
 
   const loadSupportingData = async () => {
@@ -828,7 +829,7 @@ function CreateTaskModal({
   onSuccess,
 }: {
   rooms: Room[];
-  staff: Array<{ id: string; fullName: string }>;
+  staff: Array<{ id: string; userId?: string | null; fullName: string }>;
   onClose: () => void;
   onSuccess: () => void;
 }) {
@@ -845,14 +846,18 @@ function CreateTaskModal({
       return;
     }
 
+    const matched = staff.find((s) => s.fullName === attendant);
+
     try {
       setSubmitting(true);
       await createHousekeepingTask({
         roomId,
         priority,
         assignedAttendant: attendant || "Housekeeping Staff",
+        assignedUserId: matched?.userId || undefined,
         dueTime,
       });
+      window.dispatchEvent(new Event("velora:notifications-updated"));
       toast.success("Cleaning task successfully dispatched!");
       onSuccess();
     } catch (err: unknown) {
@@ -1050,7 +1055,7 @@ function AssignModal({
   onSuccess,
 }: {
   task: HousekeepingTask;
-  staff: Array<{ id: string; fullName: string }>;
+  staff: Array<{ id: string; userId?: string | null; fullName: string }>;
   onClose: () => void;
   onSuccess: () => void;
 }) {
@@ -1062,10 +1067,12 @@ function AssignModal({
       toast.error("Please select an attendant.");
       return;
     }
+    const matched = staff.find((s) => s.fullName === attendant);
     try {
       setSubmitting(true);
-      await assignHousekeepingAttendant(task.id, attendant);
+      await assignHousekeepingAttendant(task.id, attendant, matched?.userId || undefined);
       toast.success(`Task reassigned to ${attendant}`);
+      window.dispatchEvent(new Event("velora:notifications-updated"));
       onSuccess();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to reassign attendant.");

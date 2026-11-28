@@ -38,9 +38,14 @@ import {
 } from "@/lib/staff-api";
 import { StaffFormModal } from "@/components/pms/staff/staff-form-modal";
 import { formatBDT } from "@/lib/dashboard-api";
+import { useAuth } from "@/providers/AuthContext";
+import { ROLES } from "@/lib/roles";
+import { Lock } from "lucide-react";
 import { toast } from "sonner";
 
 export default function StaffDirectoryPage() {
+  const { user: currentUser } = useAuth();
+  const callerIsSuperAdmin = currentUser?.roles?.includes(ROLES.SUPER_ADMIN) ?? false;
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [summary, setSummary] = useState<StaffSummary | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -91,7 +96,8 @@ export default function StaffDirectoryPage() {
   }, [search, departmentId, status, shift]);
 
   useEffect(() => {
-    loadData();
+    const t = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(t);
   }, [loadData]);
 
   const handleDeleteConfirm = async () => {
@@ -386,40 +392,46 @@ export default function StaffDirectoryPage() {
 
                     {/* Actions */}
                     <td className="px-5 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Link href={`/pms/staff/profiles?id=${member.id}`}>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="View Profile">
-                            <Eye className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+                      {member.isProtectedSuperAdmin && !callerIsSuperAdmin ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 border border-purple-500/20 px-2.5 py-1 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
+                          <Lock className="w-3 h-3" /> Protected
+                        </span>
+                      ) : (
+                        <div className="flex items-center justify-end gap-1">
+                          <Link href={`/pms/staff/profiles?id=${member.id}`}>
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="View Profile">
+                              <Eye className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+                            </Button>
+                          </Link>
+
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0"
+                            title="Edit Staff Member"
+                            onClick={() => {
+                              setSelectedStaff(member);
+                              setFormOpen(true);
+                            }}
+                          >
+                            <Edit className="w-4 h-4 text-muted-foreground hover:text-foreground" />
                           </Button>
-                        </Link>
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0"
-                          title="Edit Staff Member"
-                          onClick={() => {
-                            setSelectedStaff(member);
-                            setFormOpen(true);
-                          }}
-                        >
-                          <Edit className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                          title="Delete Staff Member"
-                          onClick={() => {
-                            setDeleteId(member.id);
-                            setDeleteName(member.fullName);
-                            setDeleteOpen(true);
-                          }}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                            title="Delete Staff Member"
+                            onClick={() => {
+                              setDeleteId(member.id);
+                              setDeleteName(member.fullName);
+                              setDeleteOpen(true);
+                            }}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))

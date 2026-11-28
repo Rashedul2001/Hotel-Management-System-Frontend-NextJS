@@ -10,6 +10,9 @@ export interface MaintenanceWorkOrder {
   severity: "Critical" | "High" | "Medium" | "Low";
   status: "Open" | "InProgress" | "PendingParts" | "Resolved";
   assignedTechnician: string;
+  assignedUserId?: string | null;
+  estimatedCost?: number | null;
+  staffTaskId?: string | null;
   description?: string;
   reportedAt: string;
   resolvedAt?: string;
@@ -84,6 +87,8 @@ export async function createMaintenanceWorkOrder(data: {
   roomId?: string;
   severity?: string;
   assignedTechnician?: string;
+  assignedUserId?: string;
+  estimatedCost?: number;
   description?: string;
 }): Promise<MaintenanceWorkOrder> {
   const res = await apiFetch("/api/maintenance/work-orders", {
@@ -116,12 +121,13 @@ export async function updateMaintenanceStatus(
 
 export async function assignMaintenanceTechnician(
   orderId: string,
-  technicianName: string
+  technicianName: string,
+  userId?: string
 ): Promise<MaintenanceWorkOrder> {
   const res = await apiFetch(`/api/maintenance/work-orders/${orderId}/assign`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ technicianName }),
+    body: JSON.stringify({ technicianName, userId }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -147,7 +153,7 @@ export async function resolveMaintenanceWorkOrder(
 }
 
 export async function getMaintenanceStaff(): Promise<
-  Array<{ id: string; staffCode: string; fullName: string; phone?: string; shift?: string }>
+  Array<{ id: string; staffCode: string; userId?: string | null; fullName: string; phone?: string; shift?: string }>
 > {
   const res = await apiFetch("/api/maintenance/staff");
   if (!res.ok) {

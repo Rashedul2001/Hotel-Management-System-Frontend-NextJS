@@ -1,110 +1,132 @@
 import type { NavGroup, NavItem, NavSubItem } from "@/types/pms-navigation";
-import { ROLES } from "@/lib/roles";
+import { PMS_MANAGER_ROLES, ROLES } from "@/lib/roles";
 
-/**
- * Checks whether a single submenu item is accessible based on user roles.
- */
-export function isSubItemAccessible(
-  item: NavSubItem,
-  userRoles: string[]
-): boolean {
-  if (item.disabled) return false;
-
-  // SuperAdmin and Admin have unrestricted access to all PMS subitems
-  if (userRoles.includes(ROLES.SUPER_ADMIN) || userRoles.includes(ROLES.ADMIN)) {
-    return true;
-  }
-
-  // If item explicitly defines allowed roles, verify user has at least one
-  if (item.roles && item.roles.length > 0) {
-    return item.roles.some((r) => userRoles.includes(r));
-  }
-
-  return true;
+export function isAdminRole(userRoles: string[]): boolean {
+  return userRoles.includes(ROLES.SUPER_ADMIN) || userRoles.includes(ROLES.ADMIN);
 }
 
-/**
- * Checks whether a navigation item (and its children) is accessible,
- * returning a filtered copy with only accessible children.
- */
-export function filterAccessibleNavItem(
-  item: NavItem,
-  userRoles: string[]
-): NavItem | null {
-  if (item.disabled) return null;
+export function isManagerRole(userRoles: string[]): boolean {
+  return PMS_MANAGER_ROLES.some((r) => userRoles.includes(r));
+}
 
-  // SuperAdmin and Admin have unrestricted access
-  if (userRoles.includes(ROLES.SUPER_ADMIN) || userRoles.includes(ROLES.ADMIN)) {
-    return item;
+export function matchesDepartmentScopes(
+  userRoles: string[],
+  userDepartment?: string | null,
+  requiredScopes?: readonly string[]
+): boolean {
+  if (isAdminRole(userRoles)) return true;
+  if (!requiredScopes || requiredScopes.length === 0) return true;
+
+  // Department Managers match by role even if department text wasn't explicitly set
+  if (isManagerRole(userRoles)) return true;
+
+  // Operational Staff must belong to one of the matching department scopes
+  const dept = (userDepartment ?? "").trim().toLowerCase();
+  if (!dept) return false;
+
+  return requiredScopes.some((scope) => {
+    const s = scope.toLowerCase();
+    if (s === "frontdesk") {
+      return dept.includes("front") || dept.includes("concierge") || dept.includes("reception");
+    }
+    if (s === "housekeeping") {
+      return dept.includes("housekeeping") || dept.includes("hotel service") || dept.includes("hotelservice");
+    }
+    if (s === "maintenance") {
+      return dept.includes("maintenance") || dept.includes("engineering") || dept.includes("hotel service") || dept.includes("hotelservice");
+    }
+    if (s === "hotelservice") {
+      return dept.includes("hotel service") || dept.includes("hotelservice") || dept.includes("housekeeping") || dept.includes("maintenance") || dept.includes("engineering");
+    }
+    if (s === "restaurant") {
+      return dept.includes("restaurant") || dept.includes("food") || dept.includes("kitchen") || dept.includes("beverage") || dept.includes("f&b");
+    }
+    if (s === "finance") {
+      return dept.includes("finance") || dept.includes("account");
+    }
+    return dept.includes(s) || s.includes(dept);
+  });
+}
+
+export function isSubItemAccessible(
+  item: NavSubItem,
+  userRoles: string[],
+  userDepartment?: string | null
+): boolean {
+  if (item.disabled) return false;
+  if (isAdminRole(userRoles)) return true;
+
+  if (item.roles && item.roles.length > 0) {
+    if (!item.roles.some((r) => userRoles.includes(r))) {
+      return false;
+    }
   }
 
-  // If item defines allowed roles, check user's roles
+  return matchesDepartmentScopes(userRoles, userDepartment, item.departmentScopes);
+}
+
+export function filterAccessibleNavItem(
+  item: NavItem,
+  userRoles: string[],
+  userDepartment?: string | null
+): NavItem | null {
+  if (item.disabled) return null;
+  if (isAdminRole(userRoles)) return item;
+
   if (item.roles && item.roles.length > 0) {
-    const hasRole = item.roles.some((r) => userRoles.includes(r));
-    if (!hasRole) {
+    if (!item.roles.some((r) => userRoles.includes(r))) {
       return null;
     }
   }
 
-  // Filter children if present
+  if (!matchesDepartmentScopes(userRoles, userDepartment, item.departmentScopes)) {
+    return null;
+  }
+
   if (item.children && item.children.length > 0) {
     const accessibleChildren = item.children.filter((child) =>
-      isSubItemAccessible(child, userRoles)
+      isSubItemAccessible(child, userRoles, userDepartment)
     );
 
     if (accessibleChildren.length === 0) {
-      if (!item.href) {
-        return null;
-      }
-      return {
-        ...item,
-        children: undefined,
-      };
+      if (!item.href) return null;
+      return { ...item, children: undefined };
     }
 
-    return {
-      ...item,
-      children: accessibleChildren,
-    };
+    return { ...item, children: accessibleChildren };
   }
 
   return item;
 }
 
-/**
- * Filters navigation groups to only include accessible groups and items.
- */
 export function filterAccessibleNavigation(
   groups: NavGroup[],
-  userRoles: string[]
+  userRoles: string[],
+  userDepartment?: string | null
 ): NavGroup[] {
-  // SuperAdmin and Admin have full access to all groups
-  if (userRoles.includes(ROLES.SUPER_ADMIN) || userRoles.includes(ROLES.ADMIN)) {
-    return groups;
-  }
+  if (isAdminRole(userRoles)) return groups;
 
   return groups
     .map((group) => {
-      // Check group-level roles
       if (group.roles && group.roles.length > 0) {
-        const hasRole = group.roles.some((r) => userRoles.includes(r));
-        if (!hasRole) {
+        if (!group.roles.some((r) => userRoles.includes(r))) {
           return null;
         }
       }
 
+      if (!matchesDepartmentScopes(userRoles, userDepartment, group.departmentScopes)) {
+        return null;
+      }
+
       const accessibleItems = group.items
-        .map((item) => filterAccessibleNavItem(item, userRoles))
+        .map((item) => filterAccessibleNavItem(item, userRoles, userDepartment))
         .filter((item): item is NavItem => item !== null);
 
       if (accessibleItems.length === 0) {
         return null;
       }
 
-      return {
-        ...group,
-        items: accessibleItems,
-      };
+      return { ...group, items: accessibleItems };
     })
     .filter((group): group is NavGroup => group !== null);
 }

@@ -113,6 +113,7 @@ export default function PMSContactMessagesPage() {
         prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m))
       );
       setSelectedMessage(updated);
+      window.dispatchEvent(new Event("velora:notifications-updated"));
 
       successToast(
         "Reply Dispatched",
@@ -131,6 +132,7 @@ export default function PMSContactMessagesPage() {
       setIsDeleting(true);
       await deleteContactMessage(messageToDelete.id);
       setMessages((prev) => prev.filter((m) => m.id !== messageToDelete.id));
+      window.dispatchEvent(new Event("velora:notifications-updated"));
       if (selectedMessage?.id === messageToDelete.id) {
         handleCloseDetail();
       }

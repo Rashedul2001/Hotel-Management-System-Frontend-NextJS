@@ -13,9 +13,10 @@ export default function FrontDeskLayout({
       allowedRoles={[
         ROLES.SUPER_ADMIN,
         ROLES.ADMIN,
-        ROLES.FRONT_DESK,
+        ROLES.FRONT_DESK_MANAGER,
         ROLES.STAFF,
       ]}
+      allowedDepartmentScopes={["FrontDesk"]}
     >
       {children}
     </RoleGuard>

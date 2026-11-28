@@ -26,6 +26,11 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className="h-full antialiased">
       <head>
         <link rel="icon" href="/favicon.png" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){if(typeof window==='undefined')return;var q=window.__VELORA_EARLY_ERRORS__=window.__VELORA_EARLY_ERRORS__||[];var oe=console.error;console.error=function(){try{var s=Array.prototype.map.call(arguments,function(a){return a&&a.message?a.message:typeof a==='string'?a:String(a);}).join(' ');if(s&&(!s.startsWith('Warning:')||/hydrat|did not match/i.test(s))){q.push({message:s.slice(0,1000),component:/hydrat|did not match/i.test(s)?'Hydration':'console.error',severity:/hydrat|did not match/i.test(s)?'Warning':'Error'});}}catch(e){}return oe.apply(console,arguments);};window.addEventListener('error',function(ev){try{if(ev&&(ev.message||ev.error)){q.push({message:(ev.message||(ev.error&&ev.error.message)||'Window error').slice(0,1000),stack:ev.error&&ev.error.stack?String(ev.error.stack).slice(0,4000):undefined,component:ev.filename?ev.filename+':'+ev.lineno:'window.onerror',severity:'Error'});}}catch(e){}});})();`,
+          }}
+        />
       </head>
 
       <body className="h-full min-h-screen bg-background text-foreground antialiased">

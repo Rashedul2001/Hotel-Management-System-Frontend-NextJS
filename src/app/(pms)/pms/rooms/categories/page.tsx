@@ -1,5 +1,5 @@
-import RoomTypesPage from "../types/page";
+import { redirect } from "next/navigation";
 
-export default function RoomCategoriesRoute() {
-  return <RoomTypesPage />;
+export default function RedirectRoomCategoriesPage() {
+  redirect("/pms/rooms/types");
 }

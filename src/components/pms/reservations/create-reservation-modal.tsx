@@ -1,13 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   X,
-  Calendar,
   User,
-  Mail,
-  Phone,
-  Clock,
   CreditCard,
   Bed,
   CheckCircle2,
@@ -30,6 +26,14 @@ interface CreateReservationModalProps {
   defaultStatus?: "Confirmed" | "CheckedIn";
 }
 
+function getInitialDates() {
+  const now = new Date();
+  return {
+    today: now.toISOString().split("T")[0],
+    tomorrow: new Date(now.getTime() + 86400000).toISOString().split("T")[0],
+  };
+}
+
 export function CreateReservationModal({
   isOpen,
   onClose,
@@ -40,13 +44,9 @@ export function CreateReservationModal({
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Form State
-  const today = new Date().toISOString().split("T")[0];
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split("T")[0];
-
   const [roomId, setRoomId] = useState<string>("");
-  const [checkInDate, setCheckInDate] = useState<string>(today);
-  const [checkOutDate, setCheckOutDate] = useState<string>(tomorrow);
+  const [checkInDate, setCheckInDate] = useState<string>(() => getInitialDates().today);
+  const [checkOutDate, setCheckOutDate] = useState<string>(() => getInitialDates().tomorrow);
   const [guestsCount, setGuestsCount] = useState<number>(1);
   const [guestName, setGuestName] = useState<string>("");
   const [guestEmail, setGuestEmail] = useState<string>("");
@@ -56,29 +56,33 @@ export function CreateReservationModal({
   const [paymentMethod, setPaymentMethod] = useState<string>("Cash");
   const [paymentStatus, setPaymentStatus] = useState<"Paid" | "Pending">("Paid");
   const [status, setStatus] = useState<"Confirmed" | "CheckedIn">(defaultStatus);
+  const [bookingSource, setBookingSource] = useState<"WalkIn" | "Phone" | "Corporate">("WalkIn");
+  const [createGuestAccount, setCreateGuestAccount] = useState<boolean>(true);
 
-  useEffect(() => {
-    if (isOpen) {
-      loadRooms();
-    }
-  }, [isOpen]);
-
-  const loadRooms = async () => {
+  const loadRooms = useCallback(async () => {
     try {
       setLoadingRooms(true);
       const res = await getRooms({ pageSize: 100 });
       setRooms(res.rooms || []);
-      if (res.rooms?.length && !roomId) {
-        // Pick first available room
-        const firstAvailable = res.rooms.find((r) => r.status.toLowerCase() === "available") || res.rooms[0];
-        setRoomId(firstAvailable.id);
+      if (res.rooms?.length) {
+        setRoomId((prev) => {
+          if (prev) return prev;
+          const firstAvailable = res.rooms.find((r) => r.status.toLowerCase() === "available") || res.rooms[0];
+          return firstAvailable.id;
+        });
       }
     } catch (err) {
       console.warn("Failed to load rooms:", err);
     } finally {
       setLoadingRooms(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const t = window.setTimeout(() => void loadRooms(), 0);
+    return () => window.clearTimeout(t);
+  }, [isOpen, loadRooms]);
 
   if (!isOpen) return null;
 
@@ -110,13 +114,14 @@ export function CreateReservationModal({
 
     try {
       setSubmitting(true);
+      const cleanEmail = guestEmail.trim();
       const payload: StaffCreateBookingInput = {
         roomId,
         checkInDate,
         checkOutDate,
         guestsCount: Number(guestsCount),
         guestName: guestName.trim(),
-        guestEmail: guestEmail.trim() || `${guestName.toLowerCase().replace(/\s+/g, ".")}@guest.velora.com`,
+        guestEmail: cleanEmail,
         guestPhone: guestPhone.trim() || "+880 1700-000000",
         specialRequests: specialRequests.trim(),
         arrivalTime: arrivalTime.trim(),
@@ -124,6 +129,8 @@ export function CreateReservationModal({
         paymentMethod,
         paymentStatus,
         status,
+        bookingSource,
+        createGuestAccount: Boolean(cleanEmail) && createGuestAccount,
       };
 
       await createStaffReservation(payload);
@@ -203,7 +210,7 @@ export function CreateReservationModal({
               </div>
 
               <div>
-                <label className="font-semibold text-foreground mb-1 block">Email Address (Optional)</label>
+                <label className="font-semibold text-foreground mb-1 block">Email Address (Recommended for Guest Portal & Pay Later)</label>
                 <Input
                   type="email"
                   placeholder="guest@example.com"
@@ -222,6 +229,20 @@ export function CreateReservationModal({
                   className="rounded-xl h-9 text-xs"
                 />
               </div>
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-xl border border-border/70 bg-card/80 px-3 py-2.5">
+              <input
+                id="walkin-auto-account"
+                type="checkbox"
+                checked={createGuestAccount}
+                onChange={(e) => setCreateGuestAccount(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+              />
+              <label htmlFor="walkin-auto-account" className="text-[11px] leading-relaxed text-muted-foreground cursor-pointer">
+                <span className="font-semibold text-foreground block">Auto-link / Create Guest Portal Account & Email Login</span>
+                If email is provided and no account exists, a Guest account is created and welcome credentials are emailed so Pay-Later balances can be settled from <code className="font-mono">/bookings</code> &amp; <code className="font-mono">/profile</code>.
+              </label>
             </div>
 
             <div>
@@ -321,18 +342,37 @@ export function CreateReservationModal({
               <CreditCard className="w-3.5 h-3.5 text-primary" /> 3. Payment & Check-In Workflow
             </span>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="font-semibold text-foreground mb-1 block">Booking Source</label>
+                <select
+                  value={bookingSource}
+                  onChange={(e) => setBookingSource(e.target.value as "WalkIn" | "Phone" | "Corporate")}
+                  className="w-full h-9 rounded-xl border border-input bg-background px-3 py-1 text-xs shadow-xs"
+                >
+                  <option value="WalkIn">Walk-In</option>
+                  <option value="Phone">Phone Desk</option>
+                  <option value="Corporate">Corporate / Group</option>
+                </select>
+              </div>
+
               <div>
                 <label className="font-semibold text-foreground mb-1 block">Payment Method</label>
                 <select
                   value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  onChange={(e) => {
+                    const m = e.target.value;
+                    setPaymentMethod(m);
+                    if (m === "Pay at Hotel") {
+                      setPaymentStatus("Pending");
+                    }
+                  }}
                   className="w-full h-9 rounded-xl border border-input bg-background px-3 py-1 text-xs shadow-xs"
                 >
                   <option value="Cash">Cash (Front Desk)</option>
                   <option value="Credit Card">Credit Card (POS Terminal)</option>
                   <option value="Debit Card">Debit Card</option>
-                  <option value="Pay at Hotel">Pay at Check-Out</option>
+                  <option value="Pay at Hotel">Pay Later (Check-Out / Online)</option>
                   <option value="Bank Transfer">Bank Wire / Corporate</option>
                 </select>
               </div>
@@ -344,8 +384,8 @@ export function CreateReservationModal({
                   onChange={(e) => setPaymentStatus(e.target.value as "Paid" | "Pending")}
                   className="w-full h-9 rounded-xl border border-input bg-background px-3 py-1 text-xs shadow-xs"
                 >
-                  <option value="Paid">Paid / Settled</option>
-                  <option value="Pending">Pending / Balance Due</option>
+                  <option value="Paid">Paid / Settled Now</option>
+                  <option value="Pending">Pay Later (Balance Due)</option>
                 </select>
               </div>
 

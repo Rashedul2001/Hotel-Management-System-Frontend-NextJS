@@ -1,22 +1,21 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { useReactToPrint } from "react-to-print";
+import { RoleGuard } from "@/providers/role-guard";
+import { ROLES } from "@/lib/roles";
 import {
   ArrowLeft,
-  Calendar,
   CheckCircle2,
   Clock,
   CreditCard,
   DollarSign,
-  KeyRound,
   Printer,
   RefreshCw,
   Search,
-  Sparkles,
   Wallet,
   Receipt,
-  User,
   Check,
   Loader2,
 } from "lucide-react";
@@ -26,18 +25,35 @@ import {
   getCashierTransactions,
   settlePayment,
   type CashierData,
+  type CashierTransaction,
 } from "@/lib/reservations-api";
 import { formatBDT } from "@/lib/dashboard-api";
 import { toast } from "sonner";
 
 export default function FrontDeskCashierPage() {
+  return (
+    <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER]}>
+      <FrontDeskCashierConsole />
+    </RoleGuard>
+  );
+}
+
+function FrontDeskCashierConsole() {
   const [data, setData] = useState<CashierData | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"settled" | "pending">("settled");
   const [searchQuery, setSearchQuery] = useState("");
+  const [printingTx, setPrintingTx] = useState<CashierTransaction | null>(null);
+  const receiptPrintRef = useRef<HTMLDivElement>(null);
+
+  const triggerReceiptPrint = useReactToPrint({
+    contentRef: receiptPrintRef,
+    documentTitle: printingTx ? `Receipt-${printingTx.transactionId}` : "Velora-Cashier-Receipt",
+  });
 
   // Payment settle modal
   const [settlingFolio, setSettlingFolio] = useState<{ id: string; guestName: string; amount: number; roomNumber: number } | null>(null);
+  const [settleAmountInput, setSettleAmountInput] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [paymentNote, setPaymentNote] = useState("");
   const [submittingPayment, setSubmittingPayment] = useState(false);
@@ -55,18 +71,26 @@ export default function FrontDeskCashierPage() {
   }, []);
 
   useEffect(() => {
-    fetchCashierData();
+    const t = window.setTimeout(() => void fetchCashierData(), 0);
+    return () => window.clearTimeout(t);
   }, [fetchCashierData]);
 
   const handleSettle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!settlingFolio) return;
 
+    const numericAmount = Number(settleAmountInput) || settlingFolio.amount;
+    if (numericAmount <= 0) {
+      toast.error("Settlement amount must be positive.");
+      return;
+    }
+
     try {
       setSubmittingPayment(true);
-      await settlePayment(settlingFolio.id, paymentMethod, settlingFolio.amount, paymentNote);
-      toast.success(`Folio for ${settlingFolio.guestName} (Room #${settlingFolio.roomNumber}) settled successfully!`);
+      await settlePayment(settlingFolio.id, paymentMethod, numericAmount, paymentNote);
+      toast.success(`Payment of ${formatBDT(numericAmount)} recorded for ${settlingFolio.guestName} (Room #${settlingFolio.roomNumber})!`);
       setSettlingFolio(null);
+      setPaymentNote("");
       fetchCashierData();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Payment settlement failed");
@@ -75,8 +99,11 @@ export default function FrontDeskCashierPage() {
     }
   };
 
-  const handlePrintReceipt = (tx: { confirmationNumber: string; guestName: string; amount: number; paymentMethod: string; transactionId: string }) => {
-    window.print();
+  const handlePrintReceipt = (tx: CashierTransaction) => {
+    setPrintingTx(tx);
+    window.setTimeout(() => {
+      triggerReceiptPrint();
+    }, 60);
   };
 
   const summary = data?.summary;
@@ -380,20 +407,22 @@ export default function FrontDeskCashierPage() {
                     </td>
 
                     <td className="py-3.5 px-4 font-extrabold text-amber-600 dark:text-amber-400 text-sm">
-                      {formatBDT(p.totalPrice)}
+                      {formatBDT(p.balanceDue ?? p.totalPrice)}
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
                       <Button
                         size="sm"
-                        onClick={() =>
+                        onClick={() => {
+                          const due = p.balanceDue ?? p.totalPrice;
                           setSettlingFolio({
                             id: p.id,
                             guestName: p.guestName,
-                            amount: p.totalPrice,
+                            amount: due,
                             roomNumber: p.roomNumber,
-                          })
-                        }
+                          });
+                          setSettleAmountInput(String(due));
+                        }}
                         className="rounded-xl text-xs font-bold gap-1 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs h-8 px-3"
                       >
                         <DollarSign className="w-3.5 h-3.5" /> Settle Folio
@@ -427,8 +456,20 @@ export default function FrontDeskCashierPage() {
 
             <form onSubmit={handleSettle} className="p-5 sm:p-6 space-y-4 text-xs">
               <div className="p-4 rounded-2xl bg-muted/30 border border-border text-center">
-                <span className="text-xs text-muted-foreground block font-medium">Total Balance to Settle</span>
+                <span className="text-xs text-muted-foreground block font-medium">Outstanding Balance Due</span>
                 <p className="text-2xl font-black text-primary mt-1">{formatBDT(settlingFolio.amount)}</p>
+              </div>
+
+              <div>
+                <label className="font-semibold text-foreground mb-1 block">Amount Collected (BDT) *</label>
+                <Input
+                  type="number"
+                  min={1}
+                  step="any"
+                  value={settleAmountInput}
+                  onChange={(e) => setSettleAmountInput(e.target.value)}
+                  className="rounded-xl h-9 text-xs font-bold"
+                />
               </div>
 
               <div>
@@ -483,6 +524,57 @@ export default function FrontDeskCashierPage() {
           </div>
         </div>
       )}
+
+      {/* Hidden Official Receipt Print Layout (captured cleanly via react-to-print) */}
+      <div className="hidden">
+        <div ref={receiptPrintRef} className="p-8 max-w-md mx-auto bg-white text-slate-900 font-sans">
+          <div className="text-center border-b-2 border-slate-900 pb-4 mb-5">
+            <h1 className="text-2xl font-black tracking-tight uppercase">Hotel Velora</h1>
+            <p className="text-xs text-slate-600 mt-0.5">Sobujbag, Savar, Dhaka • +880 1700-000001</p>
+            <p className="text-xs font-bold uppercase tracking-widest mt-2 text-slate-800">Official Payment Receipt</p>
+          </div>
+
+          {printingTx && (
+            <div className="space-y-3 text-xs">
+              <div className="flex justify-between border-b border-slate-200 pb-2">
+                <span className="text-slate-500">Receipt / TXN ID</span>
+                <span className="font-mono font-bold">{printingTx.transactionId}</span>
+              </div>
+              <div className="flex justify-between border-b border-slate-200 pb-2">
+                <span className="text-slate-500">Booking Confirmation</span>
+                <span className="font-mono font-semibold">{printingTx.confirmationNumber}</span>
+              </div>
+              <div className="flex justify-between border-b border-slate-200 pb-2">
+                <span className="text-slate-500">Guest Name</span>
+                <span className="font-semibold">{printingTx.guestName}</span>
+              </div>
+              <div className="flex justify-between border-b border-slate-200 pb-2">
+                <span className="text-slate-500">Unit / Charge</span>
+                <span className="font-medium">
+                  {printingTx.roomNumber > 0 ? `Room #${printingTx.roomNumber} (${printingTx.roomCategory})` : printingTx.roomCategory}
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-slate-200 pb-2">
+                <span className="text-slate-500">Payment Method</span>
+                <span className="font-semibold">{printingTx.paymentMethod}</span>
+              </div>
+              <div className="flex justify-between border-b border-slate-200 pb-2">
+                <span className="text-slate-500">Timestamp</span>
+                <span>{printingTx.paidAt ? new Date(printingTx.paidAt).toLocaleString() : new Date().toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between items-center pt-3 border-t-2 border-slate-900 text-base font-black">
+                <span>TOTAL {printingTx.amount < 0 ? "REFUNDED" : "PAID"}</span>
+                <span>৳{Math.abs(printingTx.amount).toLocaleString()}</span>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-8 pt-4 border-t border-dashed border-slate-300 text-center text-[11px] text-slate-500">
+            <p className="font-semibold text-slate-700">Thank you for staying with Hotel Velora!</p>
+            <p className="mt-1">Computer-generated cashier receipt. No signature required.</p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

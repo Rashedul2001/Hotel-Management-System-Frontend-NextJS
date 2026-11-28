@@ -1,27 +1,92 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { PMS_NAVIGATION } from "@/config/pms-navigation";
 import { useAuth } from "@/providers/AuthContext";
 import { filterAccessibleNavigation } from "@/lib/role-utils";
+import { getPmsBadges, type PmsBadges } from "@/lib/notifications-api";
 import { useSidebar } from "./sidebar-context";
 import { SidebarGroup } from "./sidebar-group";
-import type { NavGroup } from "@/types/pms-navigation";
+import type { NavBadge, NavGroup } from "@/types/pms-navigation";
+
+function resolveBadge(
+  badgeKey: keyof PmsBadges | undefined,
+  badges: PmsBadges | null
+): NavBadge | undefined {
+  if (!badgeKey || !badges) return undefined;
+  const count = badges[badgeKey] ?? 0;
+  if (count <= 0) return undefined;
+
+  const variant: NavBadge["variant"] =
+    badgeKey === "openMaintenance" || badgeKey === "guestInquiries"
+      ? "destructive"
+      : badgeKey === "lowStockInventory" ||
+          badgeKey === "pendingReservations" ||
+          badgeKey === "pendingFundRequests"
+        ? "warning"
+        : "secondary";
+
+  return { label: count, variant };
+}
 
 export function SidebarNavigation({
   onItemClick,
 }: {
   onItemClick?: () => void;
 }) {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { searchQuery } = useSidebar();
+  const pathname = usePathname();
+  const [badges, setBadges] = useState<PmsBadges | null>(null);
 
-  // Filter groups by user roles
-  const accessibleGroups = useMemo(() => {
-    return filterAccessibleNavigation(PMS_NAVIGATION, user?.roles ?? []);
-  }, [user?.roles]);
+  const loadBadges = useCallback(async () => {
+    if (!isAuthenticated) return;
+    const data = await getPmsBadges();
+    setBadges(data);
+  }, [isAuthenticated]);
 
-  // Apply search filtering if active
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      void loadBadges();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [loadBadges, pathname]);
+
+  useEffect(() => {
+    const onRefresh = () => {
+      void loadBadges();
+    };
+    window.addEventListener("velora:notification", onRefresh);
+    window.addEventListener("velora:notifications-updated", onRefresh);
+    const interval = window.setInterval(onRefresh, 45000);
+    return () => {
+      window.removeEventListener("velora:notification", onRefresh);
+      window.removeEventListener("velora:notifications-updated", onRefresh);
+      window.clearInterval(interval);
+    };
+  }, [loadBadges]);
+
+  const accessibleGroups = useMemo<NavGroup[]>(() => {
+    const filtered = filterAccessibleNavigation(
+      PMS_NAVIGATION,
+      user?.roles ?? [],
+      user?.department
+    );
+
+    return filtered.map((group): NavGroup => ({
+      ...group,
+      items: group.items.map((item) => ({
+        ...item,
+        badge: resolveBadge(item.badgeKey, badges) ?? item.badge,
+        children: item.children?.map((child) => ({
+          ...child,
+          badge: resolveBadge(child.badgeKey, badges) ?? child.badge,
+        })),
+      })),
+    }));
+  }, [user?.roles, user?.department, badges]);
+
   const filteredGroups = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return accessibleGroups;

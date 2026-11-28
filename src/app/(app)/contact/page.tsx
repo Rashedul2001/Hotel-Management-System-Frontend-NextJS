@@ -1,7 +1,7 @@
 // app/contact/page.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { motion } from 'motion/react';
 import {
     Mail,
@@ -17,7 +17,7 @@ import {
     Navigation,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { openGoogleMapsDirections, HOTEL_OFFICIAL_ADDRESS } from '@/lib/directions';
+import { openGoogleMapsDirections } from '@/lib/directions';
 import { submitContactMessage } from '@/lib/contact-api';
 import { successToast, errorToast } from '@/components/ui/toast';
 
@@ -47,6 +47,35 @@ const DIRECT_CONTACTS = [
         email: 'events@velorahotels.com',
     },
 ];
+
+function ClientMapIframe() {
+    const mounted = useSyncExternalStore(
+        () => () => {},
+        () => true,
+        () => false
+    );
+
+    if (!mounted) {
+        return (
+            <div className="flex h-full w-full items-center justify-center bg-muted/40 text-xs text-muted-foreground">
+                Loading Hotel Velora interactive map…
+            </div>
+        );
+    }
+
+    return (
+        <iframe
+            title="Hotel Velora Location Map"
+            width="100%"
+            height="100%"
+            style={{ border: 0 }}
+            loading="lazy"
+            allowFullScreen
+            referrerPolicy="no-referrer-when-downgrade"
+            src="https://maps.google.com/maps?q=Sobujbag,+savar+bus+stand,+savar,+dhaka,+bangladesh&t=&z=15&ie=UTF8&iwloc=&output=embed"
+        />
+    );
+}
 
 export default function ContactPage() {
     const [inquiryType, setInquiryType] = useState<string>('general');
@@ -78,10 +107,10 @@ export default function ContactPage() {
                 "Inquiry Received",
                 "Thank you! Your message has been routed to our concierge and a confirmation email has been dispatched."
             );
-        } catch (err: any) {
+        } catch (err: unknown) {
             errorToast(
                 "Submission Error",
-                err.message || "Failed to submit inquiry. Please check your information and try again."
+                (err instanceof Error ? err.message : undefined) || "Failed to submit inquiry. Please check your information and try again."
             );
         } finally {
             setIsSubmitting(false);
@@ -307,18 +336,9 @@ export default function ContactPage() {
                             </div>
                         </div>
 
-                        {/* Interactive Google Map Embed */}
+                        {/* Interactive Google Map Embed (mounted on client to prevent extension attribute hydration mismatch) */}
                         <div className="relative w-full h-44 rounded-xl overflow-hidden border border-border mt-3 shadow-inner">
-                            <iframe
-                                title="Hotel Velora Location Map"
-                                width="100%"
-                                height="100%"
-                                style={{ border: 0 }}
-                                loading="lazy"
-                                allowFullScreen
-                                referrerPolicy="no-referrer-when-downgrade"
-                                src="https://maps.google.com/maps?q=Sobujbag,+savar+bus+stand,+savar,+dhaka,+bangladesh&t=&z=15&ie=UTF8&iwloc=&output=embed"
-                            />
+                            <ClientMapIframe />
                         </div>
 
                         <button

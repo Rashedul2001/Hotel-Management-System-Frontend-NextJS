@@ -29,6 +29,9 @@ export interface Reservation {
   paymentStatus?: "Paid" | "Pending" | string;
   transactionId?: string | null;
   paidAt?: string | null;
+  bookingSource?: string;
+  amountPaid?: number;
+  balanceDue?: number;
   createdAt: string;
   updatedAt?: string;
 }
@@ -47,6 +50,8 @@ export interface StaffCreateBookingInput {
   paymentMethod?: string;
   paymentStatus?: "Paid" | "Pending";
   status?: "Confirmed" | "CheckedIn";
+  bookingSource?: "WalkIn" | "Phone" | "Corporate";
+  createGuestAccount?: boolean;
 }
 
 export interface FrontDeskSummary {
@@ -298,6 +303,7 @@ export async function getCalendarTapeChart(
 
 export interface CashierTransaction {
   id: string;
+  bookingId?: string;
   confirmationNumber: string;
   transactionId: string;
   guestName: string;
@@ -305,6 +311,7 @@ export interface CashierTransaction {
   roomNumber: number;
   roomCategory: string;
   amount: number;
+  transactionType?: string;
   paymentMethod: string;
   paidAt: string;
   status: string;
@@ -326,12 +333,16 @@ export interface CashierData {
     confirmationNumber: string;
     guestName: string;
     guestPhone: string;
+    guestEmail?: string;
     roomNumber: number;
     roomCategory: string;
     totalPrice: number;
+    amountPaid?: number;
+    balanceDue?: number;
     checkInDate: string;
     checkOutDate: string;
     status: string;
+    bookingSource?: string;
   }>;
 }
 

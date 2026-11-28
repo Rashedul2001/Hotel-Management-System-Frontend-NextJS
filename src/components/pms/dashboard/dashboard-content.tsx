@@ -100,10 +100,11 @@ export function DashboardContent() {
     data?.userContext.fullName ||
     "Hotel Manager";
 
-  // Derive financial access based on roles: SuperAdmin or Admin
+  // Derive financial access based on roles: SuperAdmin, Admin, or FinanceManager
   const canViewFinancials =
     user?.roles?.includes(ROLES.SUPER_ADMIN) ||
     user?.roles?.includes(ROLES.ADMIN) ||
+    user?.roles?.includes(ROLES.FINANCE_MANAGER) ||
     Boolean(data?.kpis.canViewFinancials);
 
   if (isLoading && !data) {

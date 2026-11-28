@@ -1,515 +1,232 @@
 import {
-  BarChart3,
-  BedDouble,
-  Bell,
-  Boxes,
-  Building2,
-  CalendarCheck,
-  CalendarDays,
-  CreditCard,
-  Images,
-  KeyRound,
   LayoutDashboard,
-  Mail,
-  Moon,
-  ReceiptText,
-  Settings,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  UserCog,
+  CalendarDays,
+  BedDouble,
   Users,
-  UtensilsCrossed,
+  Receipt,
+  Sparkles,
   Wrench,
+  Utensils,
+  Package,
+  BarChart3,
+  UserCog,
+  ShieldCheck,
+  Settings,
+  ClipboardList,
+  Bell,
+  BadgePercent,
+  Wallet,
 } from "lucide-react";
-
 import type { NavGroup } from "@/types/pms-navigation";
+import { PMS_ALL_ROLES, PMS_MANAGER_ROLES, ROLES } from "@/lib/roles";
 
 export const PMS_NAVIGATION: NavGroup[] = [
-  // =========================================================================
-  // 1. OVERVIEW
-  // =========================================================================
+  // ==========================================
+  // GROUP 1: OVERVIEW
+  // ==========================================
   {
     id: "group-overview",
     heading: "Overview",
-    roles: [
-      "SuperAdmin",
-      "Admin",
-      "FrontDesk",
-      "HotelService",
-      "Restaurant",
-      "Staff",
-    ],
     items: [
       {
         id: "nav-dashboard",
         title: "Dashboard",
         href: "/pms/dashboard",
         icon: LayoutDashboard,
-        roles: [
-          "SuperAdmin",
-          "Admin",
-          "FrontDesk",
-          "HotelService",
-          "Restaurant",
-          "Staff",
-        ],
+        roles: [...PMS_MANAGER_ROLES],
       },
       {
         id: "nav-notifications",
         title: "Notifications & Tasks",
         href: "/pms/notifications",
         icon: Bell,
-        roles: [
-          "SuperAdmin",
-          "Admin",
-          "FrontDesk",
-          "HotelService",
-          "Restaurant",
-          "Staff",
-        ],
-        badge: { label: 10, variant: "destructive" },
+        badgeKey: "notificationsTotal",
+        roles: [...PMS_ALL_ROLES],
         children: [
           {
-            id: "task-notifications",
+            id: "notif-mine",
             title: "My Notifications",
             href: "/pms/notifications",
+            badgeKey: "myNotifications",
+            roles: [...PMS_ALL_ROLES],
           },
           {
-            id: "task-inquiries",
+            id: "notif-inquiries",
             title: "Guest Inquiries",
             href: "/pms/contact-messages",
+            badgeKey: "guestInquiries",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER],
           },
           {
-            id: "task-assigned",
+            id: "notif-tasks",
             title: "Assigned Tasks",
             href: "/pms/tasks/assigned",
-            badge: { label: 5, variant: "secondary" },
-          },
-          {
-            id: "task-approvals",
-            title: "Pending Approvals",
-            href: "/pms/tasks/approvals",
-            badge: { label: 2, variant: "warning" },
+            badgeKey: "assignedTasks",
+            roles: [...PMS_ALL_ROLES],
           },
         ],
       },
     ],
   },
 
-  // =========================================================================
-  // 2. FRONT OFFICE
-  // =========================================================================
+  // ==========================================
+  // GROUP 2: FRONT DESK & RESERVATIONS (MERGED)
+  // ==========================================
   {
-    id: "group-front-office",
-    heading: "Front Office",
-    roles: ["SuperAdmin", "Admin", "FrontDesk", "HotelService", "Staff"],
+    id: "group-operations",
+    heading: "Front Desk & Guest Ops",
+    roles: [
+      ROLES.SUPER_ADMIN,
+      ROLES.ADMIN,
+      ROLES.FRONT_DESK_MANAGER,
+      ROLES.FINANCE_MANAGER,
+      ROLES.STAFF,
+    ],
+    departmentScopes: ["FrontDesk"],
     items: [
       {
-        id: "nav-inquiries",
-        title: "Guest Inquiries",
-        href: "/pms/contact-messages",
-        icon: Mail,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "Staff"],
-      },
-      {
-        id: "nav-reservations",
-        title: "Reservations",
-        href: "/pms/reservations",
-        icon: CalendarCheck,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "Staff"],
-        badge: { label: 4, variant: "warning" },
+        id: "nav-front-desk",
+        title: "Front Desk & Reservations",
+        href: "/pms/front-desk",
+        icon: CalendarDays,
+        badgeKey: "pendingReservations",
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER, ROLES.STAFF],
+        departmentScopes: ["FrontDesk"],
         children: [
+          {
+            id: "fd-dashboard",
+            title: "Front Desk Dashboard",
+            href: "/pms/front-desk",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER, ROLES.STAFF],
+            departmentScopes: ["FrontDesk"],
+          },
           {
             id: "res-all",
             title: "All Reservations",
             href: "/pms/reservations",
-          },
-          {
-            id: "res-new",
-            title: "New Reservation",
-            href: "/pms/reservations/new",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER, ROLES.STAFF],
+            departmentScopes: ["FrontDesk"],
           },
           {
             id: "res-calendar",
             title: "Reservation Calendar",
             href: "/pms/reservations/calendar",
-          },
-          {
-            id: "res-pending",
-            title: "Pending Reservations",
-            href: "/pms/reservations/pending",
-            badge: { label: 4, variant: "warning" },
-          },
-          {
-            id: "res-confirmed",
-            title: "Confirmed Reservations",
-            href: "/pms/reservations/confirmed",
-          },
-          {
-            id: "res-checked-in",
-            title: "Checked-in Reservations",
-            href: "/pms/reservations/checked-in",
-          },
-          {
-            id: "res-checked-out",
-            title: "Checked-out Reservations",
-            href: "/pms/reservations/checked-out",
-          },
-          {
-            id: "res-cancelled",
-            title: "Cancelled Reservations",
-            href: "/pms/reservations/cancelled",
-          },
-          {
-            id: "res-no-show",
-            title: "No-show Reservations",
-            href: "/pms/reservations/no-show",
-          },
-          {
-            id: "res-sources",
-            title: "Reservation Sources",
-            href: "/pms/reservations/sources",
-          },
-        ],
-      },
-      {
-        id: "nav-front-desk",
-        title: "Front Desk",
-        href: "/pms/front-desk",
-        icon: KeyRound,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "Staff"],
-        children: [
-          {
-            id: "fd-overview",
-            title: "Front Desk Overview",
-            href: "/pms/front-desk",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER, ROLES.STAFF],
+            departmentScopes: ["FrontDesk"],
           },
           {
             id: "fd-arrivals",
-            title: "Arrivals",
+            title: "Arrivals & Check-in",
             href: "/pms/front-desk/arrivals",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER, ROLES.STAFF],
+            departmentScopes: ["FrontDesk"],
           },
           {
             id: "fd-departures",
-            title: "Departures",
+            title: "Departures & Check-out",
             href: "/pms/front-desk/departures",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER, ROLES.STAFF],
+            departmentScopes: ["FrontDesk"],
           },
           {
-            id: "fd-in-house",
-            title: "In-house Guests",
+            id: "fd-inhouse",
+            title: "In-House Guests",
             href: "/pms/front-desk/in-house",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER, ROLES.STAFF],
+            departmentScopes: ["FrontDesk"],
           },
           {
-            id: "fd-walk-in",
-            title: "Walk-in Reservations",
-            href: "/pms/front-desk/walk-in",
-          },
-          {
-            id: "fd-check-in",
-            title: "Check-in",
-            href: "/pms/front-desk/check-in",
-          },
-          {
-            id: "fd-check-out",
-            title: "Check-out",
-            href: "/pms/front-desk/check-out",
-          },
-          {
-            id: "fd-transfers",
-            title: "Room Transfers",
-            href: "/pms/front-desk/room-transfers",
-          },
-          {
-            id: "fd-assignments",
-            title: "Room Assignments",
-            href: "/pms/front-desk/room-assignments",
+            id: "res-rooms-readonly",
+            title: "Rooms Overview (View)",
+            href: "/pms/reservations/rooms",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER, ROLES.STAFF],
+            departmentScopes: ["FrontDesk"],
           },
           {
             id: "fd-cashier",
             title: "Cashier Operations",
             href: "/pms/front-desk/cashier",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER],
           },
         ],
       },
       {
         id: "nav-guests",
-        title: "Guests & Customers",
+        title: "Guests",
         href: "/pms/guests",
         icon: Users,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "Staff"],
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER],
         children: [
-          {
-            id: "gst-directory",
-            title: "Guest Directory",
-            href: "/pms/guests",
-          },
-          {
-            id: "gst-profiles",
-            title: "Guest Profiles",
-            href: "/pms/guests/profiles",
-          },
-          {
-            id: "gst-history",
-            title: "Guest History",
-            href: "/pms/guests/history",
-          },
-          {
-            id: "gst-vip",
-            title: "VIP Guests",
-            href: "/pms/guests/vip",
-          },
-          {
-            id: "gst-preferences",
-            title: "Guest Preferences",
-            href: "/pms/guests/preferences",
-          },
-          {
-            id: "gst-feedback",
-            title: "Guest Feedback & Complaints",
-            href: "/pms/guests/feedback",
-          },
-        ],
-      },
-      {
-        id: "nav-rooms",
-        title: "Rooms & Rates",
-        href: "/pms/rooms",
-        icon: BedDouble,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "HotelService", "Staff"],
-        children: [
-          {
-            id: "rm-all",
-            title: "All Physical Rooms",
-            href: "/pms/rooms",
-          },
-          {
-            id: "rm-types",
-            title: "Room Types",
-            href: "/pms/rooms/types",
-          },
-          {
-            id: "rm-categories",
-            title: "Room Categories",
-            href: "/pms/rooms/categories",
-          },
-          {
-            id: "rm-status",
-            title: "Room Status",
-            href: "/pms/rooms/status",
-          },
-          {
-            id: "rm-amenities",
-            title: "Room Amenities",
-            href: "/pms/rooms/amenities",
-          },
-          {
-            id: "rm-gallery",
-            title: "Hotel Gallery",
-            href: "/pms/gallery",
-          },
-          {
-            id: "rm-images",
-            title: "Room Images",
-            href: "/pms/rooms/images",
-          },
-          {
-            id: "rm-pricing",
-            title: "Room Pricing",
-            href: "/pms/rooms/pricing",
-          },
-          {
-            id: "rm-seasonal",
-            title: "Seasonal Rates",
-            href: "/pms/rooms/seasonal-rates",
-          },
-          {
-            id: "rm-rate-plans",
-            title: "Rate Plans",
-            href: "/pms/rooms/rate-plans",
-          },
-          {
-            id: "rm-availability",
-            title: "Availability & Restrictions",
-            href: "/pms/rooms/availability",
-          },
+          { id: "guests-all", title: "Guest Directory", href: "/pms/guests" },
+          { id: "guests-vip", title: "VIP & Loyalty", href: "/pms/guests/vip" },
+          { id: "guests-feedback", title: "Feedback & Reviews", href: "/pms/guests/feedback" },
         ],
       },
       {
         id: "nav-billing",
-        title: "Guest Billing & Payments",
+        title: "Guest Billing & Folios",
         href: "/pms/billing",
-        icon: CreditCard,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "Staff"],
+        icon: Receipt,
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FRONT_DESK_MANAGER, ROLES.FINANCE_MANAGER],
         children: [
-          {
-            id: "bil-folios",
-            title: "Guest Folios",
-            href: "/pms/billing/folios",
-          },
-          {
-            id: "bil-invoices",
-            title: "Invoices",
-            href: "/pms/billing/invoices",
-          },
-          {
-            id: "bil-transactions",
-            title: "Payment Transactions",
-            href: "/pms/billing/transactions",
-          },
-          {
-            id: "bil-history",
-            title: "Payment History",
-            href: "/pms/billing/history",
-          },
-          {
-            id: "bil-refunds",
-            title: "Refunds",
-            href: "/pms/billing/refunds",
-          },
-          {
-            id: "bil-deposits",
-            title: "Deposits",
-            href: "/pms/billing/deposits",
-          },
-          {
-            id: "bil-charges",
-            title: "Additional Charges",
-            href: "/pms/billing/charges",
-          },
-          {
-            id: "bil-outstanding",
-            title: "Outstanding Balances",
-            href: "/pms/billing/outstanding",
-          },
-        ],
-      },
-      {
-        id: "nav-night-audit",
-        title: "Night Audit",
-        href: "/pms/night-audit",
-        icon: Moon,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "Staff"],
-        children: [
-          {
-            id: "na-dashboard",
-            title: "Night Audit Dashboard",
-            href: "/pms/night-audit",
-          },
-          {
-            id: "na-revenue-posting",
-            title: "Daily Revenue Posting",
-            href: "/pms/night-audit/daily-revenue",
-          },
-          {
-            id: "na-res-reconciliation",
-            title: "Reservation Reconciliation",
-            href: "/pms/night-audit/reservation-reconciliation",
-          },
-          {
-            id: "na-pay-reconciliation",
-            title: "Payment Reconciliation",
-            href: "/pms/night-audit/payment-reconciliation",
-          },
-          {
-            id: "na-room-charges",
-            title: "Room Charge Posting",
-            href: "/pms/night-audit/room-charges",
-          },
-          {
-            id: "na-daily-closing",
-            title: "Daily Closing",
-            href: "/pms/night-audit/daily-closing",
-          },
-          {
-            id: "na-history",
-            title: "Audit History",
-            href: "/pms/night-audit/history",
-          },
+          { id: "bill-folios", title: "Guest Folios & Invoices", href: "/pms/billing" },
+          { id: "bill-txns", title: "Transactions & Refunds", href: "/pms/billing/transactions" },
+          { id: "bill-balances", title: "Outstanding Balances", href: "/pms/billing/outstanding" },
         ],
       },
     ],
   },
 
-  // =========================================================================
-  // 3. HOTEL OPERATIONS
-  // =========================================================================
+  // ==========================================
+  // GROUP 3: PROPERTY, HOUSEKEEPING & DINING
+  // ==========================================
   {
-    id: "group-operations",
-    heading: "Hotel Operations",
-    roles: [
-      "SuperAdmin",
-      "Admin",
-      "HotelService",
-      "Restaurant",
-      "FrontDesk",
-      "Staff",
-    ],
+    id: "group-property",
+    heading: "Rooms, Services & Dining",
     items: [
       {
-        id: "nav-gallery",
-        title: "Hotel Gallery",
-        href: "/pms/gallery",
-        icon: Images,
-        roles: ["SuperAdmin", "Admin", "FrontDesk", "HotelService", "Staff"],
+        id: "nav-rooms",
+        title: "Rooms & Rates",
+        href: "/pms/rooms",
+        icon: BedDouble,
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
+        children: [
+          { id: "rooms-all", title: "All Physical Rooms", href: "/pms/rooms" },
+          { id: "rooms-types", title: "Room Types & Categories", href: "/pms/rooms/types" },
+          { id: "rooms-status", title: "Room Status", href: "/pms/rooms/status" },
+          { id: "rooms-amenities", title: "Amenities", href: "/pms/rooms/amenities" },
+          { id: "rooms-gallery", title: "Hotel Gallery", href: "/pms/gallery" },
+          { id: "rooms-pricing", title: "Pricing & Rate Plans", href: "/pms/rooms/pricing" },
+        ],
       },
       {
         id: "nav-housekeeping",
         title: "Housekeeping",
         href: "/pms/housekeeping",
         icon: Sparkles,
-        roles: ["SuperAdmin", "Admin", "HotelService", "Staff"],
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.HOTEL_SERVICE_MANAGER, ROLES.STAFF],
+        departmentScopes: ["Housekeeping", "HotelService"],
         children: [
           {
             id: "hk-dashboard",
             title: "Housekeeping Dashboard",
             href: "/pms/housekeeping",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.HOTEL_SERVICE_MANAGER, ROLES.STAFF],
+            departmentScopes: ["Housekeeping", "HotelService"],
           },
           {
-            id: "hk-tasks",
-            title: "Cleaning Tasks",
-            href: "/pms/housekeeping/tasks",
-          },
-          {
-            id: "hk-schedule",
-            title: "Room Cleaning Schedule",
-            href: "/pms/housekeeping/schedule",
-          },
-          {
-            id: "hk-inspection",
-            title: "Room Inspection",
-            href: "/pms/housekeeping/inspections",
-          },
-          {
-            id: "hk-dirty",
-            title: "Dirty Rooms",
-            href: "/pms/housekeeping/dirty",
-          },
-          {
-            id: "hk-clean",
-            title: "Clean Rooms",
-            href: "/pms/housekeeping/clean",
-          },
-          {
-            id: "hk-oos",
-            title: "Out-of-Service Rooms",
-            href: "/pms/housekeeping/out-of-service",
+            id: "hk-requests",
+            title: "Guest Requests",
+            href: "/pms/housekeeping/guest-requests",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.HOTEL_SERVICE_MANAGER, ROLES.STAFF],
+            departmentScopes: ["Housekeeping", "HotelService"],
           },
           {
             id: "hk-lost-found",
             title: "Lost & Found",
             href: "/pms/housekeeping/lost-and-found",
-          },
-          {
-            id: "hk-linen",
-            title: "Linen Management",
-            href: "/pms/housekeeping/linen",
-          },
-          {
-            id: "hk-reports",
-            title: "Housekeeping Reports",
-            href: "/pms/housekeeping/reports",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.HOTEL_SERVICE_MANAGER, ROLES.STAFF],
+            departmentScopes: ["Housekeeping", "HotelService"],
           },
         ],
       },
@@ -518,629 +235,194 @@ export const PMS_NAVIGATION: NavGroup[] = [
         title: "Maintenance",
         href: "/pms/maintenance",
         icon: Wrench,
-        roles: ["SuperAdmin", "Admin", "HotelService", "Staff"],
-        badge: { label: 3, variant: "destructive" },
+        badgeKey: "openMaintenance",
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.HOTEL_SERVICE_MANAGER, ROLES.STAFF],
+        departmentScopes: ["Maintenance", "HotelService"],
         children: [
           {
             id: "mnt-dashboard",
             title: "Maintenance Dashboard",
             href: "/pms/maintenance",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.HOTEL_SERVICE_MANAGER, ROLES.STAFF],
+            departmentScopes: ["Maintenance", "HotelService"],
           },
           {
-            id: "mnt-requests",
-            title: "Maintenance Requests",
-            href: "/pms/maintenance/requests",
-            badge: { label: 3, variant: "destructive" },
-          },
-          {
-            id: "mnt-work-orders",
-            title: "Work Orders",
+            id: "mnt-orders",
+            title: "Work Orders & Requests",
             href: "/pms/maintenance/work-orders",
-          },
-          {
-            id: "mnt-preventive",
-            title: "Preventive Maintenance",
-            href: "/pms/maintenance/preventive",
-          },
-          {
-            id: "mnt-equipment",
-            title: "Equipment Management",
-            href: "/pms/maintenance/equipment",
-          },
-          {
-            id: "mnt-schedule",
-            title: "Maintenance Schedule",
-            href: "/pms/maintenance/schedule",
-          },
-          {
-            id: "mnt-history",
-            title: "Maintenance History",
-            href: "/pms/maintenance/history",
-          },
-          {
-            id: "mnt-reports",
-            title: "Maintenance Reports",
-            href: "/pms/maintenance/reports",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.HOTEL_SERVICE_MANAGER, ROLES.STAFF],
+            departmentScopes: ["Maintenance", "HotelService"],
           },
         ],
       },
       {
-        id: "nav-room-service",
-        title: "Restaurant & Room Service",
+        id: "nav-restaurant",
+        title: "Restaurant",
         href: "/pms/room-service",
-        icon: UtensilsCrossed,
-        roles: ["SuperAdmin", "Admin", "Restaurant", "Staff"],
+        icon: Utensils,
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.RESTAURANT_MANAGER, ROLES.STAFF],
+        departmentScopes: ["Restaurant"],
         children: [
           {
-            id: "rs-requests",
+            id: "rest-orders",
             title: "Room Service Requests",
-            href: "/pms/room-service/requests",
+            href: "/pms/room-service",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.RESTAURANT_MANAGER, ROLES.STAFF],
+            departmentScopes: ["Restaurant"],
           },
           {
-            id: "rs-orders",
-            title: "Service Orders",
-            href: "/pms/room-service/orders",
-          },
-          {
-            id: "rs-menu",
-            title: "Service Menu",
+            id: "rest-menu",
+            title: "Menu CRUD",
             href: "/pms/room-service/menu",
-          },
-          {
-            id: "rs-fnb",
-            title: "Food & Beverage Services",
-            href: "/pms/room-service/fnb",
-          },
-          {
-            id: "rs-status",
-            title: "Order Status",
-            href: "/pms/room-service/status",
-          },
-          {
-            id: "rs-charges",
-            title: "Service Charges",
-            href: "/pms/room-service/charges",
-          },
-          {
-            id: "rs-history",
-            title: "Service History",
-            href: "/pms/room-service/history",
-          },
-          {
-            id: "rs-reports",
-            title: "Service Reports",
-            href: "/pms/room-service/reports",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.RESTAURANT_MANAGER],
           },
         ],
       },
+    ],
+  },
+
+  // ==========================================
+  // GROUP 4: INVENTORY, FINANCE & ANALYTICS
+  // ==========================================
+  {
+    id: "group-finance",
+    heading: "Inventory, Finance & Analytics",
+    roles: [...PMS_ALL_ROLES],
+    items: [
       {
         id: "nav-inventory",
-        title: "Inventory & Procurement",
+        title: "Inventory",
         href: "/pms/inventory",
-        icon: Boxes,
-        roles: ["SuperAdmin", "Admin", "HotelService", "Staff"],
+        icon: Package,
+        badgeKey: "lowStockInventory",
+        roles: [...PMS_ALL_ROLES],
+        departmentScopes: ["FrontDesk", "HotelService", "Restaurant", "Finance"],
         children: [
           {
-            id: "inv-dashboard",
-            title: "Inventory Dashboard",
+            id: "inv-items",
+            title: "Department Inventory",
             href: "/pms/inventory",
-          },
-          {
-            id: "inv-stock",
-            title: "Stock Overview",
-            href: "/pms/inventory/stock",
-          },
-          {
-            id: "inv-products",
-            title: "Products & Items",
-            href: "/pms/inventory/products",
-          },
-          {
-            id: "inv-categories",
-            title: "Product Categories",
-            href: "/pms/inventory/categories",
-          },
-          {
-            id: "inv-uom",
-            title: "Units of Measurement",
-            href: "/pms/inventory/units",
+            badgeKey: "lowStockInventory",
+            roles: [...PMS_ALL_ROLES],
+            departmentScopes: ["FrontDesk", "HotelService", "Restaurant", "Finance"],
           },
           {
             id: "inv-movements",
             title: "Stock Movements",
             href: "/pms/inventory/movements",
-          },
-          {
-            id: "inv-adjustments",
-            title: "Stock Adjustments",
-            href: "/pms/inventory/adjustments",
-          },
-          {
-            id: "inv-transfers",
-            title: "Stock Transfers",
-            href: "/pms/inventory/transfers",
-          },
-          {
-            id: "inv-suppliers",
-            title: "Suppliers",
-            href: "/pms/inventory/suppliers",
-          },
-          {
-            id: "inv-purchase-requests",
-            title: "Purchase Requests",
-            href: "/pms/inventory/purchase-requests",
-          },
-          {
-            id: "inv-purchase-orders",
-            title: "Purchase Orders",
-            href: "/pms/inventory/purchase-orders",
-          },
-          {
-            id: "inv-receiving",
-            title: "Goods Receiving",
-            href: "/pms/inventory/goods-receiving",
-          },
-          {
-            id: "inv-requisitions",
-            title: "Stock Requisitions",
-            href: "/pms/inventory/requisitions",
-          },
-          {
-            id: "inv-low-stock",
-            title: "Low Stock Alerts",
-            href: "/pms/inventory/low-stock",
-            badge: { label: 2, variant: "warning" },
-          },
-          {
-            id: "inv-reports",
-            title: "Inventory Reports",
-            href: "/pms/inventory/reports",
+            roles: [...PMS_ALL_ROLES],
+            departmentScopes: ["FrontDesk", "HotelService", "Restaurant", "Finance"],
           },
         ],
       },
-      {
-        id: "nav-facilities",
-        title: "Facilities & Services",
-        href: "/pms/facilities",
-        icon: Building2,
-        roles: ["SuperAdmin", "Admin", "HotelService", "FrontDesk", "Staff"],
-        children: [
-          {
-            id: "fac-overview",
-            title: "Hotel Facilities",
-            href: "/pms/facilities",
-          },
-          {
-            id: "fac-catalog",
-            title: "Service Catalog",
-            href: "/pms/facilities/catalog",
-          },
-          {
-            id: "fac-requests",
-            title: "Guest Service Requests",
-            href: "/pms/facilities/requests",
-          },
-          {
-            id: "fac-reservations",
-            title: "Facility Reservations",
-            href: "/pms/facilities/reservations",
-          },
-          {
-            id: "fac-assignments",
-            title: "Service Assignments",
-            href: "/pms/facilities/assignments",
-          },
-          {
-            id: "fac-history",
-            title: "Service History",
-            href: "/pms/facilities/history",
-          },
-        ],
-      },
-    ],
-  },
-
-  // =========================================================================
-  // 4. BUSINESS & FINANCE
-  // =========================================================================
-  {
-    id: "group-finance",
-    heading: "Business & Finance",
-    roles: ["SuperAdmin", "Admin"],
-    items: [
       {
         id: "nav-finance",
-        title: "Finance & Accounting",
+        title: "Finance",
         href: "/pms/finance",
-        icon: ReceiptText,
-        roles: ["SuperAdmin", "Admin"],
+        icon: Wallet,
+        roles: [...PMS_MANAGER_ROLES],
         children: [
           {
             id: "fin-dashboard",
             title: "Finance Dashboard",
             href: "/pms/finance",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FINANCE_MANAGER],
           },
           {
-            id: "fin-coa",
-            title: "Chart of Accounts",
-            href: "/pms/finance/chart-of-accounts",
+            id: "fin-transactions",
+            title: "Income & Expenses",
+            href: "/pms/finance/transactions",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FINANCE_MANAGER],
           },
           {
-            id: "fin-gl",
-            title: "General Ledger",
-            href: "/pms/finance/general-ledger",
+            id: "fin-fund-requests",
+            title: "Fund Requests",
+            href: "/pms/finance/fund-requests",
+            badgeKey: "pendingFundRequests",
+            roles: [...PMS_MANAGER_ROLES],
           },
           {
-            id: "fin-journal",
-            title: "Journal Entries",
-            href: "/pms/finance/journal-entries",
-          },
-          {
-            id: "fin-ar",
-            title: "Accounts Receivable",
-            href: "/pms/finance/receivable",
-          },
-          {
-            id: "fin-ap",
-            title: "Accounts Payable",
-            href: "/pms/finance/payable",
-          },
-          {
-            id: "fin-income",
-            title: "Income Management",
-            href: "/pms/finance/income",
-          },
-          {
-            id: "fin-expenses",
-            title: "Expense Management",
-            href: "/pms/finance/expenses",
-          },
-          {
-            id: "fin-cash-bank",
-            title: "Cash & Bank Accounts",
-            href: "/pms/finance/cash-bank",
-          },
-          {
-            id: "fin-reconciliation",
-            title: "Bank Reconciliation",
-            href: "/pms/finance/bank-reconciliation",
-          },
-          {
-            id: "fin-tax",
-            title: "Tax Management",
-            href: "/pms/finance/tax",
-          },
-          {
-            id: "fin-periods",
-            title: "Financial Periods",
-            href: "/pms/finance/periods",
-          },
-          {
-            id: "fin-statements",
-            title: "Financial Statements",
-            href: "/pms/finance/statements",
-          },
-          {
-            id: "fin-budget",
-            title: "Budget Management",
-            href: "/pms/finance/budget",
+            id: "fin-payroll",
+            title: "Staff Payroll",
+            href: "/pms/finance/payroll",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FINANCE_MANAGER],
           },
         ],
       },
       {
         id: "nav-revenue",
-        title: "Revenue Management",
+        title: "Revenue & Reports",
         href: "/pms/revenue",
-        icon: TrendingUp,
-        roles: ["SuperAdmin", "Admin"],
-        children: [
-          {
-            id: "rev-dashboard",
-            title: "Revenue Dashboard",
-            href: "/pms/revenue",
-          },
-          {
-            id: "rev-rooms",
-            title: "Room Revenue",
-            href: "/pms/revenue/room-revenue",
-          },
-          {
-            id: "rev-service",
-            title: "Service Revenue",
-            href: "/pms/revenue/service-revenue",
-          },
-          {
-            id: "rev-department",
-            title: "Revenue by Department",
-            href: "/pms/revenue/department-revenue",
-          },
-          {
-            id: "rev-occupancy",
-            title: "Occupancy Analysis",
-            href: "/pms/revenue/occupancy",
-          },
-          {
-            id: "rev-adr",
-            title: "Average Daily Rate (ADR)",
-            href: "/pms/revenue/adr",
-          },
-          {
-            id: "rev-revpar",
-            title: "Revenue Per Available Room (RevPAR)",
-            href: "/pms/revenue/revpar",
-          },
-          {
-            id: "rev-performance",
-            title: "Rate Performance",
-            href: "/pms/revenue/rate-performance",
-          },
-          {
-            id: "rev-forecasting",
-            title: "Revenue Forecasting",
-            href: "/pms/revenue/forecasting",
-          },
-        ],
-      },
-      {
-        id: "nav-reports",
-        title: "Reports & Analytics",
-        href: "/pms/reports",
         icon: BarChart3,
-        roles: ["SuperAdmin", "Admin"],
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FINANCE_MANAGER],
         children: [
-          {
-            id: "rep-daily",
-            title: "Daily Operations Report",
-            href: "/pms/reports/daily-operations",
-          },
-          {
-            id: "rep-reservations",
-            title: "Reservation Reports",
-            href: "/pms/reports/reservations",
-          },
-          {
-            id: "rep-occupancy",
-            title: "Occupancy Reports",
-            href: "/pms/reports/occupancy",
-          },
-          {
-            id: "rep-guests",
-            title: "Guest Reports",
-            href: "/pms/reports/guests",
-          },
-          {
-            id: "rep-room-performance",
-            title: "Room Performance",
-            href: "/pms/reports/room-performance",
-          },
-          {
-            id: "rep-housekeeping",
-            title: "Housekeeping Reports",
-            href: "/pms/reports/housekeeping",
-          },
-          {
-            id: "rep-maintenance",
-            title: "Maintenance Reports",
-            href: "/pms/reports/maintenance",
-          },
-          {
-            id: "rep-inventory",
-            title: "Inventory Reports",
-            href: "/pms/reports/inventory",
-          },
-          {
-            id: "rep-financial",
-            title: "Financial Reports",
-            href: "/pms/reports/financial",
-          },
-          {
-            id: "rep-staff",
-            title: "Staff Reports",
-            href: "/pms/reports/staff",
-          },
-          {
-            id: "rep-custom",
-            title: "Custom Reports",
-            href: "/pms/reports/custom",
-          },
+          { id: "rev-summary", title: "Revenue Summary", href: "/pms/revenue" },
+          { id: "rev-reports", title: "Operations & Financial Reports", href: "/pms/reports" },
         ],
       },
     ],
   },
 
-  // =========================================================================
-  // 5. PEOPLE MANAGEMENT
-  // =========================================================================
+  // ==========================================
+  // GROUP 5: MARKETING & ADMINISTRATION (ADMIN/SUPERADMIN ONLY)
+  // ==========================================
   {
-    id: "group-people",
-    heading: "People Management",
-    roles: ["SuperAdmin", "Admin"],
+    id: "group-admin",
+    heading: "Marketing & Administration",
+    roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
     items: [
+      {
+        id: "nav-offers",
+        title: "Promotional Offers",
+        href: "/pms/offers",
+        icon: BadgePercent,
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
+      },
       {
         id: "nav-staff",
         title: "Staff & Departments",
         href: "/pms/staff",
         icon: UserCog,
-        roles: ["SuperAdmin", "Admin"],
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
         children: [
-          {
-            id: "stf-directory",
-            title: "Staff Directory",
-            href: "/pms/staff",
-          },
-          {
-            id: "stf-profiles",
-            title: "Employee Profiles",
-            href: "/pms/staff/profiles",
-          },
-          {
-            id: "stf-departments",
-            title: "Departments",
-            href: "/pms/staff/departments",
-          },
-          {
-            id: "stf-designations",
-            title: "Designations / Job Titles",
-            href: "/pms/staff/designations",
-          },
-          {
-            id: "stf-assignments",
-            title: "Staff Assignments",
-            href: "/pms/staff/assignments",
-          },
-          {
-            id: "stf-status",
-            title: "Employment Status",
-            href: "/pms/staff/employment-status",
-          },
+          { id: "staff-all", title: "All Staff Directory", href: "/pms/staff" },
+          { id: "staff-dept", title: "Departments", href: "/pms/staff/departments" },
+          { id: "staff-desig", title: "Designations", href: "/pms/staff/designations" },
+          { id: "staff-assign", title: "Department Assignments", href: "/pms/staff/assignments" },
         ],
       },
-    ],
-  },
-
-  // =========================================================================
-  // 6. SYSTEM ADMINISTRATION
-  // =========================================================================
-  {
-    id: "group-system",
-    heading: "System Administration",
-    roles: ["SuperAdmin", "Admin"],
-    items: [
       {
-        id: "nav-users-roles",
+        id: "nav-users",
         title: "Users & Roles",
         href: "/pms/users",
         icon: ShieldCheck,
-        roles: ["SuperAdmin", "Admin"],
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
         children: [
-          {
-            id: "usr-management",
-            title: "User Management",
-            href: "/pms/users",
-          },
-          {
-            id: "usr-roles",
-            title: "Role Management",
-            href: "/pms/users/roles",
-          },
-          {
-            id: "usr-departments",
-            title: "Department Assignments",
-            href: "/pms/users/departments",
-          },
-          {
-            id: "usr-role-assignments",
-            title: "User Role Assignments",
-            href: "/pms/users/assignments",
-          },
-          {
-            id: "usr-policies",
-            title: "Access Control Policies",
-            href: "/pms/users/policies",
-          },
+          { id: "usr-all", title: "All Users", href: "/pms/users" },
+          { id: "usr-roles", title: "Roles & Permissions", href: "/pms/users/roles" },
+          { id: "usr-policies", title: "Access Policies", href: "/pms/users/policies" },
         ],
       },
       {
-        id: "nav-configuration",
+        id: "nav-settings",
         title: "System Configuration",
         href: "/pms/settings",
         icon: Settings,
-        roles: ["SuperAdmin", "Admin"],
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
         children: [
-          {
-            id: "cfg-hotel-info",
-            title: "Hotel Information",
-            href: "/pms/settings/hotel-info",
-          },
-          {
-            id: "cfg-gallery",
-            title: "Gallery Management",
-            href: "/pms/gallery",
-          },
-          {
-            id: "cfg-property",
-            title: "Property Configuration",
-            href: "/pms/settings/property",
-          },
-          {
-            id: "cfg-general",
-            title: "General Settings",
-            href: "/pms/settings",
-          },
-          {
-            id: "cfg-booking",
-            title: "Booking Settings",
-            href: "/pms/settings/booking",
-          },
-          {
-            id: "cfg-payment-gateway",
-            title: "Payment Gateway Settings",
-            href: "/pms/settings/payments",
-          },
-          {
-            id: "cfg-tax-service",
-            title: "Tax & Service Charge Settings",
-            href: "/pms/settings/tax-service-charge",
-          },
-          {
-            id: "cfg-notifications",
-            title: "Notification Settings",
-            href: "/pms/settings/notifications",
-          },
-          {
-            id: "cfg-email",
-            title: "Email Settings",
-            href: "/pms/settings/email",
-          },
-          {
-            id: "cfg-documents",
-            title: "Document & Invoice Settings",
-            href: "/pms/settings/documents",
-          },
-          {
-            id: "cfg-integrations",
-            title: "Integration Settings",
-            href: "/pms/settings/integrations",
-          },
+          { id: "set-hotel", title: "Hotel Information", href: "/pms/settings/hotel-info" },
+          { id: "set-hero", title: "Hero Section Management", href: "/pms/settings/hero" },
         ],
       },
       {
-        id: "nav-audit-logs",
-        title: "Audit Logs",
+        id: "nav-audit",
+        title: "Audit & System Logs",
         href: "/pms/audit-logs",
-        icon: ShieldAlert,
-        roles: ["SuperAdmin", "Admin"],
+        icon: ClipboardList,
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
         children: [
-          {
-            id: "aud-user-activity",
-            title: "User Activity",
-            href: "/pms/audit-logs",
-          },
-          {
-            id: "aud-reservations",
-            title: "Reservations",
-            href: "/pms/audit-logs/reservations",
-          },
-          {
-            id: "aud-financial",
-            title: "Financial Logs",
-            href: "/pms/audit-logs/financial",
-          },
-          {
-            id: "aud-roles",
-            title: "Roles & Access Changes",
-            href: "/pms/audit-logs/roles",
-          },
-          {
-            id: "aud-events",
-            title: "System Events",
-            href: "/pms/audit-logs/events",
-          },
-          {
-            id: "aud-Frontend-Logs",
-            title: "Client Errors",
-            href: "/pms/audit-logs/client-errors",
-          },
+          { id: "aud-all", title: "Audit Logs", href: "/pms/audit-logs" },
+          { id: "aud-client", title: "Client Errors", href: "/pms/audit-logs/client-errors" },
         ],
       },
     ],
