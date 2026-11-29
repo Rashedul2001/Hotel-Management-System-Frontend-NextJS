@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@/providers/AuthContext";
 import { useAuthModal } from "@/providers/auth-modal-context";
-import { matchesDepartmentScopes } from "@/lib/role-utils";
+import { getDefaultPmsHomeRoute, matchesDepartmentScopes } from "@/lib/role-utils";
 
 interface RoleGuardProps {
   children: React.ReactNode;
@@ -52,7 +52,10 @@ export function RoleGuard({
               : "Sign in with an authorized account to continue."}
           </p>
           {isSignedIn ? (
-            <Link className="inline-flex rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground" href="/pms/notifications">
+            <Link
+              className="inline-flex rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground"
+              href={getDefaultPmsHomeRoute(roles, user?.department)}
+            >
               Go to My Workspace
             </Link>
           ) : (

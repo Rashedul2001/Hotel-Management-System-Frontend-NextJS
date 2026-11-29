@@ -12,6 +12,7 @@ import {
   type PayrollEmployeeRow,
 } from "@/lib/finance-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { formatBdDateTime } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -243,7 +244,7 @@ function PayrollConsole() {
                   </td>
                   <td className="py-3.5 px-4 font-bold text-emerald-600">{formatBDT(h.netAmount)}</td>
                   <td className="py-3.5 px-4">{h.paymentMethod}</td>
-                  <td className="py-3.5 px-4 text-muted-foreground">{new Date(h.paidAt).toLocaleString()}</td>
+                  <td className="py-3.5 px-4 text-muted-foreground">{formatBdDateTime(h.paidAt)}</td>
                 </tr>
               ))}
             </tbody>

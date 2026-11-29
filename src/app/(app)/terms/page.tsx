@@ -122,7 +122,7 @@ export default function TermsOfServicePage() {
           </h2>
           <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
             <p>
-              • <strong>Standard Check-In Time:</strong> 2:00 PM (14:00) local time. Early check-in is subject to room availability upon arrival.
+              • <strong>Standard Check-In Time:</strong> 2:00 PM Bangladesh Standard Time (BST). Early check-in is subject to room availability upon arrival.
             </p>
             <p>
               • <strong>Standard Check-Out Time:</strong> 12:00 PM (noon) local time. Late check-out requests must be coordinated with the Front Desk.

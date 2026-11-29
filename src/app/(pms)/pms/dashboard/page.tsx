@@ -1,4 +1,6 @@
 import { DashboardContent } from "@/components/pms/dashboard/dashboard-content";
+import { RoleGuard } from "@/providers/role-guard";
+import { ROLES } from "@/lib/roles";
 
 export const metadata = {
   title: "Dashboard · Hotel Velora PMS",
@@ -7,5 +9,9 @@ export const metadata = {
 };
 
 export default function PMSDashboardPage() {
-  return <DashboardContent />;
+  return (
+    <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+      <DashboardContent />
+    </RoleGuard>
+  );
 }

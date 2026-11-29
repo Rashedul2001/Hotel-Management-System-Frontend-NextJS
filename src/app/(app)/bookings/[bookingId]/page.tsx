@@ -31,6 +31,7 @@ async function getBooking(bookingId: string) {
 
     return {
       id: data.id,
+      roomId: data.roomId || "",
       confirmationNumber: data.confirmationNumber,
       roomName: data.roomName,
       roomCategory: data.roomCategory,
@@ -41,8 +42,10 @@ async function getBooking(bookingId: string) {
       checkOut: data.checkOutDate,
       guests: data.guestsCount,
       guestName: data.guestName,
+      guestNidNumber: data.guestNidNumber || "",
       guestEmail: data.guestEmail,
       guestPhone: data.guestPhone,
+      arrivalTime: data.arrivalTime || "",
       bookingForSomeoneElse: data.isBookingForSomeoneElse,
       total: data.totalPrice,
       paymentStatus: data.paidAt ? "Paid" : "Pending",

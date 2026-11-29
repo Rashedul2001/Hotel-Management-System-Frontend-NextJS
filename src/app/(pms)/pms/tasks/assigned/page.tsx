@@ -12,6 +12,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useAuth } from "@/providers/AuthContext";
+import { formatBdDateTime } from "@/lib/date-utils";
 import { isManagerRole } from "@/lib/role-utils";
 import {
   createStaffTask,
@@ -260,7 +261,7 @@ export default function AssignedTasksPage() {
                     <span>By: {task.assignedByName || "Manager"}</span>
                     {task.dueAt && (
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" /> Due: {new Date(task.dueAt).toLocaleString()}
+                        <Clock className="w-3.5 h-3.5" /> Due: {formatBdDateTime(task.dueAt)}
                       </span>
                     )}
                   </div>

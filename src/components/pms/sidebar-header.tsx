@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Hotel } from "lucide-react";
 import { useSidebar } from "./sidebar-context";
+import { useAuth } from "@/providers/AuthContext";
+import { getDefaultPmsHomeRoute } from "@/lib/role-utils";
 import { cn } from "@/lib/utils";
 
 export function SidebarHeader({
@@ -11,6 +13,8 @@ export function SidebarHeader({
   onCloseMobile?: () => void;
 }) {
   const { isCollapsed } = useSidebar();
+  const { user } = useAuth();
+  const homeHref = getDefaultPmsHomeRoute(user?.roles ?? [], user?.department);
 
   return (
     <div
@@ -20,7 +24,7 @@ export function SidebarHeader({
       )}
     >
       <Link
-        href="/pms/dashboard"
+        href={homeHref}
         onClick={onCloseMobile}
         className={cn(
           "group flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-full",

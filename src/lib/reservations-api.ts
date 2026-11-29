@@ -20,6 +20,7 @@ export interface Reservation {
   paymentExpiresAt?: string | null;
   isBookingForSomeoneElse: boolean;
   guestName: string;
+  guestNidNumber?: string | null;
   guestEmail: string;
   guestPhone: string;
   specialRequests?: string | null;
@@ -42,6 +43,7 @@ export interface StaffCreateBookingInput {
   checkOutDate: string; // YYYY-MM-DD
   guestsCount: number;
   guestName: string;
+  guestNidNumber?: string;
   guestEmail: string;
   guestPhone: string;
   specialRequests?: string;

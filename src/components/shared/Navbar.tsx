@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 
 import { useAuthModal } from "../../providers/auth-modal-context";
 import { useAuth } from "@/providers/AuthContext";
-import { ROLES, PMS_ALL_ROLES } from "@/lib/roles";
+import { PMS_ALL_ROLES } from "@/lib/roles";
+import { getDefaultPmsHomeRoute } from "@/lib/role-utils";
 
 import {
   FiSun,
@@ -85,6 +86,7 @@ export function Navbar() {
   const { openLogin } = useAuthModal();
   const { user, isAuthenticated, logout, isLoading, hasAnyRole } = useAuth();
   const canAccessDashboard = hasAnyRole([...PMS_ALL_ROLES]);
+  const pmsHomeRoute = getDefaultPmsHomeRoute(user?.roles ?? [], user?.department);
 
   const [activeStay, setActiveStay] = useState<{ isInHotel: boolean; roomNumber?: string } | null>(null);
 
@@ -371,7 +373,7 @@ export function Navbar() {
                         <DropdownMenuItem
                           render={
                             <Link
-                              href="/pms/dashboard"
+                              href={pmsHomeRoute}
                               className="flex items-center gap-2 w-full cursor-pointer"
                             />
                           }
@@ -555,7 +557,7 @@ export function Navbar() {
 
                   {canAccessDashboard && (
                     <Link
-                      href="/pms/dashboard"
+                      href={pmsHomeRoute}
                       onClick={closeMobileMenu}
                       className="flex items-center gap-3 hover:bg-muted px-4 py-3 rounded-xl font-medium text-sm"
                     >

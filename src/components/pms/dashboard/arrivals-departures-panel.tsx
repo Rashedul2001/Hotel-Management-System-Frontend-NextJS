@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatBDT } from "@/lib/dashboard-api";
+import { normalizeToBdAmPm } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
 import type { ArrivalItem, DepartureItem } from "@/types/dashboard";
 
@@ -157,7 +158,7 @@ export function ArrivalsDeparturesPanel({
                         <span>•</span>
                         <span className="inline-flex items-center gap-1">
                           <Clock className="size-3 text-primary" />
-                          Arrival: {item.expectedArrivalTime || "Standard (14:00)"}
+                          Arrival: {normalizeToBdAmPm(item.expectedArrivalTime, "2:00 PM (Standard)")}
                         </span>
                         <span>•</span>
                         <span className="inline-flex items-center gap-1">

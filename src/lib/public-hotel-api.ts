@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { normalizeToBdAmPm } from "@/lib/date-utils";
 import type { HotelInfoResponse } from "@/lib/settings-api";
 import type { Room, RoomSummaryCounts } from "@/types/room";
 
@@ -53,22 +54,13 @@ export const DEFAULT_HOTEL_INFO: HotelInfoResponse = {
   address: "Sobujbag, Savar Bus Stand, Savar, Dhaka, Bangladesh",
   phone: "+880 1700-000000",
   email: "concierge@hotelvelora.com",
-  checkInTime: "14:00",
-  checkOutTime: "12:00",
+  checkInTime: "2:00 PM",
+  checkOutTime: "12:00 PM",
   currency: "BDT",
 };
 
-export function formatTime12Hour(hhmm: string | undefined): string {
-  if (!hhmm) return "2:00 PM";
-  const parts = hhmm.trim().split(":");
-  const hourNum = Number.parseInt(parts[0] ?? "", 10);
-  const minuteNum = Number.parseInt(parts[1] ?? "0", 10);
-  if (Number.isNaN(hourNum)) return hhmm;
-
-  const period = hourNum >= 12 ? "PM" : "AM";
-  const displayHour = hourNum % 12 === 0 ? 12 : hourNum % 12;
-  const displayMinute = String(Number.isNaN(minuteNum) ? 0 : minuteNum).padStart(2, "0");
-  return `${displayHour}:${displayMinute} ${period}`;
+export function formatTime12Hour(value: string | undefined): string {
+  return normalizeToBdAmPm(value, "2:00 PM");
 }
 
 export async function safeLoad<T>(fetcher: () => Promise<T>, fallback: T): Promise<T> {

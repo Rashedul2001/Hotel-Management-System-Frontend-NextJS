@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api";
+import { formatBdTime } from "@/lib/date-utils";
 import { toast } from "sonner";
 
 interface FoodItem {
@@ -691,10 +692,7 @@ export default function PMSRoomServicePage() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-muted-foreground">
-                          {new Date(order.orderTime).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
+                          {formatBdTime(order.orderTime)}
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           <div className="flex items-center justify-end gap-1.5">

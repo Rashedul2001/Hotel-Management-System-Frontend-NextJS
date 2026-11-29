@@ -119,8 +119,8 @@ export default function CheckoutPage({
 
   // Guest details
   const [guest, setGuest] = useState({
-    firstName: "",
-    lastName: "",
+    fullName: "",
+    nidNumber: "",
     email: "",
     phone: "",
   });
@@ -187,15 +187,12 @@ export default function CheckoutPage({
         if (res.ok) {
           const profile = await res.json();
           if (isMounted) {
-            const fullName = profile.name || user?.fullName || "";
-            const parts = fullName.trim().split(" ");
-            const firstName = parts[0] || "";
-            const lastName = parts.slice(1).join(" ") || "";
+            const fullName = (profile.name || user?.fullName || "").trim();
 
             setGuest((prev) => ({
               ...prev,
-              firstName: prev.firstName || firstName,
-              lastName: prev.lastName || lastName,
+              fullName: prev.fullName || fullName,
+              nidNumber: prev.nidNumber || profile.nationalId || "",
               email: prev.email || profile.email || user?.email || "",
               phone: prev.phone || profile.phoneNumber || "",
             }));
@@ -236,19 +233,18 @@ export default function CheckoutPage({
     if (checked) {
       // Clear fields for new guest
       setGuest({
-        firstName: "",
-        lastName: "",
+        fullName: "",
+        nidNumber: "",
         email: "",
         phone: "",
       });
-      infoToast("Guest Details", "Booking for someone else: please enter the guest's contact details.");
+      infoToast("Guest Details", "Booking for someone else: please enter the guest's Full Name, NID Number, Email, and Phone Number.");
     } else {
       // Re-populate from current user
       if (user) {
-        const parts = (user.fullName || "").trim().split(" ");
         setGuest({
-          firstName: parts[0] || "",
-          lastName: parts.slice(1).join(" ") || "",
+          fullName: (user.fullName || "").trim(),
+          nidNumber: "",
           email: user.email || "",
           phone: "",
         });
@@ -361,16 +357,16 @@ export default function CheckoutPage({
     }
 
     if (
-      !guest.firstName.trim() ||
-      !guest.lastName.trim() ||
+      !guest.fullName.trim() ||
+      !guest.nidNumber.trim() ||
       !guest.email.trim() ||
       !guest.phone.trim()
     ) {
       errorToast(
         "Missing Info",
         bookingForSomeoneElse
-          ? "Please provide the staying guest's first name, last name, email, and phone number."
-          : "Please complete your name, email, and contact phone number."
+          ? "Please provide the staying guest's full name, NID number, email, and phone number."
+          : "Please complete your full name, NID number, email, and contact phone number."
       );
       return;
     }
@@ -383,6 +379,7 @@ export default function CheckoutPage({
     try {
       setSubmitting(true);
 
+      const nameParts = guest.fullName.trim().split(/\s+/);
       const payload = {
         roomId: room.id,
         checkInDate: formatDateToDDMMYYYY(checkInDate),
@@ -390,8 +387,10 @@ export default function CheckoutPage({
         guestsCount: guests,
         offerId: appliedOffer ? appliedOffer.id : undefined,
         bookingForSomeoneElse,
-        guestFirstName: guest.firstName.trim(),
-        guestLastName: guest.lastName.trim(),
+        guestFullName: guest.fullName.trim(),
+        guestFirstName: nameParts[0] || "",
+        guestLastName: nameParts.slice(1).join(" ") || "",
+        guestNidNumber: guest.nidNumber.trim(),
         guestEmail: guest.email.trim(),
         guestPhone: guest.phone.trim(),
         specialRequests: specialRequests.trim(),
@@ -640,8 +639,8 @@ export default function CheckoutPage({
                     <div>
                       <p className="font-medium">Guest details required</p>
                       <p className="mt-0.5">
-                        Please fill out the staying guest’s legal name, email, and
-                        contact phone number below so hotel reception can welcome them.
+                        Please fill out the staying guest’s Full Name, NID Number,
+                        Email, and Phone Number below so hotel reception can verify and welcome them.
                       </p>
                     </div>
                   </div>
@@ -652,7 +651,7 @@ export default function CheckoutPage({
                       <div>
                         <p className="font-medium">Auto-filled from your profile</p>
                         <p className="mt-0.5">
-                          We pre-filled your details from your account. You can update them if needed.
+                          We pre-filled your details from your account. Verify your Full Name, NID Number, Email, and Phone Number before checkout.
                         </p>
                       </div>
                     </div>
@@ -661,28 +660,28 @@ export default function CheckoutPage({
 
                 <div className="mt-6 grid gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium">
-                    First name <span className="text-destructive">*</span>
+                    Full Name <span className="text-destructive">*</span>
                     <input
                       type="text"
-                      value={guest.firstName}
+                      value={guest.fullName}
                       onChange={(event) =>
-                        updateGuest("firstName", event.target.value)
+                        updateGuest("fullName", event.target.value)
                       }
-                      placeholder="e.g. Rashedul"
+                      placeholder="e.g. Rashedul Hasan"
                       required
                       className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
                     />
                   </label>
 
                   <label className="text-sm font-medium">
-                    Last name <span className="text-destructive">*</span>
+                    NID Number <span className="text-destructive">*</span>
                     <input
                       type="text"
-                      value={guest.lastName}
+                      value={guest.nidNumber}
                       onChange={(event) =>
-                        updateGuest("lastName", event.target.value)
+                        updateGuest("nidNumber", event.target.value)
                       }
-                      placeholder="e.g. Hasan"
+                      placeholder="e.g. 19901234567890"
                       required
                       className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
                     />
@@ -730,7 +729,7 @@ export default function CheckoutPage({
 
                 <div className="mt-6 grid gap-5">
                   <div className="grid gap-2">
-                    <label className="text-sm font-medium">Estimated arrival time</label>
+                    <label className="text-sm font-medium">Estimated arrival time (BD AM/PM)</label>
                     <Select
                       value={arrivalTime}
                       onValueChange={(val) => setArrivalTime(val || "")}
@@ -739,12 +738,16 @@ export default function CheckoutPage({
                         <SelectValue placeholder="Select expected arrival time" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="12:00 - 14:00">12:00 PM – 2:00 PM</SelectItem>
-                        <SelectItem value="14:00 - 16:00">2:00 PM – 4:00 PM</SelectItem>
-                        <SelectItem value="16:00 - 18:00">4:00 PM – 6:00 PM</SelectItem>
-                        <SelectItem value="18:00 - 20:00">6:00 PM – 8:00 PM</SelectItem>
-                        <SelectItem value="20:00 - 22:00">8:00 PM – 10:00 PM</SelectItem>
-                        <SelectItem value="22:00+">After 10:00 PM</SelectItem>
+                        <SelectItem value="12:00 AM – 6:00 AM">12:00 AM – 6:00 AM (Early Morning)</SelectItem>
+                        <SelectItem value="6:00 AM – 8:00 AM">6:00 AM – 8:00 AM</SelectItem>
+                        <SelectItem value="8:00 AM – 10:00 AM">8:00 AM – 10:00 AM</SelectItem>
+                        <SelectItem value="10:00 AM – 12:00 PM">10:00 AM – 12:00 PM</SelectItem>
+                        <SelectItem value="12:00 PM – 2:00 PM">12:00 PM – 2:00 PM</SelectItem>
+                        <SelectItem value="2:00 PM – 4:00 PM">2:00 PM – 4:00 PM</SelectItem>
+                        <SelectItem value="4:00 PM – 6:00 PM">4:00 PM – 6:00 PM</SelectItem>
+                        <SelectItem value="6:00 PM – 8:00 PM">6:00 PM – 8:00 PM</SelectItem>
+                        <SelectItem value="8:00 PM – 10:00 PM">8:00 PM – 10:00 PM</SelectItem>
+                        <SelectItem value="10:00 PM – 12:00 AM">10:00 PM – 12:00 AM</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

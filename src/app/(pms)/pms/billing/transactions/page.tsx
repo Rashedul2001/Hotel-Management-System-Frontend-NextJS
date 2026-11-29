@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeftRight, RefreshCw } from "lucide-react";
 import { getBillingTransactions, type BillingTransactionItem } from "@/lib/billing-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { formatBdDateTime } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 
 export default function BillingTransactionsPage() {
@@ -96,7 +97,7 @@ export default function BillingTransactionsPage() {
                     {r.transactionType === "Refund" ? "-" : "+"}
                     {formatBDT(r.amount)}
                   </td>
-                  <td className="py-3.5 px-4 text-muted-foreground">{new Date(r.paidAt).toLocaleString()}</td>
+                  <td className="py-3.5 px-4 text-muted-foreground">{formatBdDateTime(r.paidAt)}</td>
                 </tr>
               ))
             )}

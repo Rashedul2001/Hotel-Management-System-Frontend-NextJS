@@ -1,4 +1,4 @@
-import { format, parse, isValid, startOfDay, isBefore, isSameDay, addDays } from "date-fns";
+import { format, parse, isValid, startOfDay, isBefore, isSameDay } from "date-fns";
 
 export function parseDateString(value: string | null | undefined): Date | undefined {
   if (!value || !value.trim()) return undefined;
@@ -130,4 +130,87 @@ export function validateStayDates(
   }
 
   return { isValid: true };
+}
+
+export const BD_TIME_ZONE = "Asia/Dhaka";
+
+export function formatBdTime(
+  dateInput: Date | string | null | undefined,
+  fallback: string = "—"
+): string {
+  if (!dateInput) return fallback;
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(d.getTime())) return fallback;
+  return d.toLocaleTimeString("en-US", {
+    timeZone: BD_TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+export function formatBdDateTime(
+  dateInput: Date | string | null | undefined,
+  fallback: string = "—"
+): string {
+  if (!dateInput) return fallback;
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(d.getTime())) return fallback;
+  return d.toLocaleString("en-US", {
+    timeZone: BD_TIME_ZONE,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+/**
+ * Converts 24-hour timestamps or time ranges (e.g., "14:00", "15:00 - 23:30")
+ * into BD 12-hour AM/PM strings while preserving already-formatted AM/PM labels.
+ */
+export function normalizeToBdAmPm(
+  raw: string | null | undefined,
+  fallback: string = "2:00 PM"
+): string {
+  if (!raw || !raw.trim()) return fallback;
+  return raw.trim().replace(
+    /\b([01]?\d|2[0-3]):([0-5]\d)\b(?!\s*(?:AM|PM))/gi,
+    (_, hourStr: string, minStr: string) => {
+      const h24 = parseInt(hourStr, 10);
+      if (isNaN(h24)) return `${hourStr}:${minStr}`;
+      const period = h24 >= 12 ? "PM" : "AM";
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${h12}:${minStr} ${period}`;
+    }
+  );
+}
+
+export function parseTimeParts(value: string | null | undefined): {
+  hour12: number;
+  minute: string;
+  period: "AM" | "PM";
+} {
+  const normalized = normalizeToBdAmPm(value, "2:00 PM");
+  const ampmMatch = normalized.match(/\b(1[0-2]|0?[1-9]):([0-5]\d)\s*(AM|PM)\b/i);
+  if (ampmMatch) {
+    return {
+      hour12: parseInt(ampmMatch[1], 10),
+      minute: ampmMatch[2].padStart(2, "0"),
+      period: ampmMatch[3].toUpperCase() === "AM" ? "AM" : "PM",
+    };
+  }
+  return { hour12: 2, minute: "00", period: "PM" };
+}
+
+export function formatTimeParts(
+  hour12: number,
+  minute: string,
+  period: "AM" | "PM"
+): string {
+  const safeHour = Math.min(12, Math.max(1, Math.round(hour12) || 12));
+  const safeMin = String(Math.min(59, Math.max(0, parseInt(minute, 10) || 0))).padStart(2, "0");
+  return `${safeHour}:${safeMin} ${period}`;
 }

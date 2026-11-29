@@ -28,6 +28,7 @@ import {
 } from "@/lib/contact-api";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Button } from "@/components/ui/button";
+import { formatBdDateTime } from "@/lib/date-utils";
 import { successToast, errorToast } from "@/components/ui/toast";
 
 export default function PMSContactMessagesPage() {
@@ -447,7 +448,7 @@ export default function PMSContactMessagesPage() {
               </div>
 
               <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>Received: {new Date(selectedMessage.createdAt).toLocaleString()}</span>
+                <span>Received: {formatBdDateTime(selectedMessage.createdAt)}</span>
                 <span>Inquiry #{selectedMessage.id}</span>
               </div>
             </div>
@@ -472,7 +473,7 @@ export default function PMSContactMessagesPage() {
                   </span>
                   {selectedMessage.repliedAt && (
                     <span className="text-[10px] opacity-75 font-normal">
-                      {new Date(selectedMessage.repliedAt).toLocaleString()}
+                      {formatBdDateTime(selectedMessage.repliedAt)}
                     </span>
                   )}
                 </div>

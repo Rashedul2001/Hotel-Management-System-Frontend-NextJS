@@ -119,12 +119,13 @@ export default function RoomDetails({
 
   const imageUrls = useMemo(() => {
     if (room.images && room.images.length > 0) {
-      return room.images.map((img) => img.imageUrl);
+      return room.images.slice(0, 3).map((img) => img.imageUrl);
     }
     return [DEFAULT_IMAGE];
   }, [room.images]);
 
   const [activeImage, setActiveImage] = useState(0);
+  const [hoveredImage, setHoveredImage] = useState<number | null>(null);
   const [lightbox, setLightbox] = useState(false);
   const [isReviewsModalOpen, setIsReviewsModalOpen] = useState(false);
   const [isAvailabilityModalOpen, setIsAvailabilityModalOpen] = useState(false);
@@ -264,16 +265,63 @@ export default function RoomDetails({
     }
   };
 
+  const expandedImage = hoveredImage !== null ? hoveredImage : activeImage;
+
   return (
     <main className="min-h-screen bg-background">
       {/* Gallery */}
       <section className="hotel-container py-6 sm:py-8">
-        <div className="grid gap-3 lg:grid-cols-[2fr_1fr]">
-          {/* Hero Image */}
+        {/* Desktop Interactive Expanding Gallery (hovered photo expands to hero size, others scale down) */}
+        <div
+          className="hidden lg:flex h-[440px] xl:h-[500px] gap-3"
+          onMouseLeave={() => setHoveredImage(null)}
+        >
+          {imageUrls.map((image, index) => {
+            const isExpanded = index === expandedImage;
+            return (
+              <button
+                key={`${image}-${index}`}
+                type="button"
+                onMouseEnter={() => setHoveredImage(index)}
+                onFocus={() => setHoveredImage(index)}
+                onClick={() => {
+                  setActiveImage(index);
+                  setLightbox(true);
+                }}
+                className={`group relative h-full overflow-hidden rounded-2xl text-left transition-all duration-500 ease-out ${
+                  isExpanded
+                    ? "flex-[2.6] min-w-0 shadow-md"
+                    : "flex-1 min-w-0 opacity-90 hover:opacity-100"
+                }`}
+              >
+                <Image
+                  src={image || DEFAULT_IMAGE}
+                  alt={`${room.name} photo ${index + 1}`}
+                  fill
+                  priority={index === 0}
+                  className="object-cover transition-transform duration-700 group-hover:scale-105"
+                  sizes={isExpanded ? "62vw" : "24vw"}
+                />
+
+                <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-black/10" />
+
+                {isExpanded && (
+                  <span className="absolute right-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/45 px-3 py-2 text-xs font-medium text-white backdrop-blur-md">
+                    <Expand className="size-3.5" />
+                    View gallery ({imageUrls.length})
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Mobile / Tablet Responsive Gallery */}
+        <div className="space-y-3 lg:hidden">
           <button
             type="button"
             onClick={() => setLightbox(true)}
-            className="group relative aspect-16/10 overflow-hidden rounded-2xl text-left"
+            className="group relative aspect-16/10 w-full overflow-hidden rounded-2xl text-left"
           >
             <Image
               src={imageUrls[activeImage] || DEFAULT_IMAGE}
@@ -281,39 +329,39 @@ export default function RoomDetails({
               fill
               priority
               className="object-cover transition duration-700 group-hover:scale-105"
-              sizes="(max-width: 1024px) 100vw, 66vw"
+              sizes="100vw"
             />
-
             <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-black/10" />
-
             <span className="absolute right-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/45 px-3 py-2 text-xs font-medium text-white backdrop-blur-md">
               <Expand className="size-3.5" />
               View gallery ({imageUrls.length})
             </span>
           </button>
 
-          {/* Thumbnails grid */}
-          <div className="hidden grid-cols-2 gap-3 lg:grid">
-            {imageUrls.slice(1, 5).map((image, index) => (
-              <button
-                key={`${image}-${index}`}
-                type="button"
-                onClick={() => {
-                  setActiveImage(index + 1);
-                  setLightbox(true);
-                }}
-                className="group relative min-h-[140px] overflow-hidden rounded-2xl"
-              >
-                <Image
-                  src={image}
-                  alt={`${room.name} photo ${index + 2}`}
-                  fill
-                  className="object-cover transition duration-500 group-hover:scale-110"
-                  sizes="25vw"
-                />
-              </button>
-            ))}
-          </div>
+          {imageUrls.length > 1 && (
+            <div className="grid grid-cols-3 gap-2.5">
+              {imageUrls.map((image, index) => (
+                <button
+                  key={`${image}-mobile-${index}`}
+                  type="button"
+                  onClick={() => setActiveImage(index)}
+                  className={`relative aspect-16/10 overflow-hidden rounded-xl border-2 transition ${
+                    index === activeImage
+                      ? "border-primary"
+                      : "border-transparent opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <Image
+                    src={image}
+                    alt={`${room.name} preview ${index + 1}`}
+                    fill
+                    className="object-cover"
+                    sizes="33vw"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

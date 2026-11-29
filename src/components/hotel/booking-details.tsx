@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useReactToPrint } from "react-to-print";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -17,27 +18,42 @@ import {
   Download,
   ExternalLink,
   FileText,
+  IdCard,
   Loader2,
   Mail,
   MapPin,
   Phone,
+  Printer,
   Receipt,
+  RotateCcw,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   UserRound,
   Users,
   Wifi,
+  X,
   XCircle,
 } from "lucide-react";
 import { errorToast, infoToast, successToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
-import { formatDisplayDate, calculateNights } from "@/lib/date-utils";
+import { calculateNights, formatDisplayDate, normalizeToBdAmPm } from "@/lib/date-utils";
+import { DEFAULT_HOTEL_INFO, safeLoad } from "@/lib/public-hotel-api";
+import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
+import {
+  BookingConfirmationSheet,
+  DEFAULT_PRINT_TEMPLATE,
+  loadSavedPrintTemplate,
+  savePrintTemplate,
+  type PrintTemplateConfig,
+} from "@/components/hotel/booking-confirmation-template";
 
 const DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1600&q=85";
 
 type Booking = {
   id: string;
+  roomId: string;
   confirmationNumber: string;
   roomName: string;
   roomCategory: string;
@@ -46,8 +62,10 @@ type Booking = {
   checkOut: string;
   guests: number;
   guestName: string;
+  guestNidNumber?: string;
   guestEmail: string;
   guestPhone: string;
+  arrivalTime?: string;
   bookingForSomeoneElse: boolean;
   total: number;
   paymentStatus: string;
@@ -141,6 +159,7 @@ export default function BookingDetails({
           if (active) {
             setCurrentBooking({
               id: data.id,
+              roomId: data.roomId || "",
               confirmationNumber: data.confirmationNumber,
               roomName: data.roomName,
               roomCategory: data.roomCategory,
@@ -149,8 +168,10 @@ export default function BookingDetails({
               checkOut: data.checkOutDate,
               guests: data.guestsCount,
               guestName: data.guestName,
+              guestNidNumber: data.guestNidNumber || "",
               guestEmail: data.guestEmail,
               guestPhone: data.guestPhone,
+              arrivalTime: data.arrivalTime || "",
               bookingForSomeoneElse: data.isBookingForSomeoneElse,
               total: data.totalPrice,
               paymentStatus: data.paidAt ? "Paid" : "Pending",
@@ -188,6 +209,38 @@ export default function BookingDetails({
     refundPercentage: number;
     policyNote: string;
   } | null>(null);
+  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
+  const [printTemplate, setPrintTemplate] = useState<PrintTemplateConfig>(DEFAULT_PRINT_TEMPLATE);
+  const [draftTemplate, setDraftTemplate] = useState<PrintTemplateConfig>(DEFAULT_PRINT_TEMPLATE);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const printSheetRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      const saved = loadSavedPrintTemplate();
+      if (active) {
+        setPrintTemplate(saved);
+        setDraftTemplate(saved);
+      }
+    }, 0);
+
+    void safeLoad(() => getHotelInfo(), DEFAULT_HOTEL_INFO).then((info) => {
+      if (active) setHotelInfo(info);
+    });
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const triggerPrintConfirmation = useReactToPrint({
+    contentRef: printSheetRef,
+    documentTitle: currentBooking
+      ? `${currentBooking.confirmationNumber}-${hotelInfo.hotelName.replace(/\s+/g, "-")}`
+      : "Hotel-Velora-Confirmation",
+  });
 
   // Dynamic cancellation policy calculation (7 days full, 3-6 days 50%, < 3 days 0%)
   const checkInDate = currentBooking ? new Date(currentBooking.checkIn) : new Date();
@@ -317,11 +370,16 @@ export default function BookingDetails({
     }
   }
 
-  async function shareBooking() {
+  async function shareRoom() {
+    const origin = window.location.origin;
+    const roomUrl = booking.roomId
+      ? `${origin}/rooms/${booking.roomId}`
+      : `${origin}/rooms`;
+
     const shareData = {
-      title: `${booking.roomName} — Velora Hotels`,
-      text: `Booking ${booking.confirmationNumber}`,
-      url: window.location.href,
+      title: `${booking.roomName} — ${hotelInfo.hotelName}`,
+      text: `Explore ${booking.roomName} (${booking.roomCategory}) at ${hotelInfo.hotelName}.`,
+      url: roomUrl,
     };
 
     try {
@@ -330,15 +388,25 @@ export default function BookingDetails({
         return;
       }
 
-      await navigator.clipboard.writeText(window.location.href);
-      successToast("Copied", "Booking link copied to clipboard.");
+      await navigator.clipboard.writeText(roomUrl);
+      successToast("Copied", "Room link copied to clipboard.");
     } catch {
       // User cancelled native share.
     }
   }
 
   function downloadConfirmation() {
-    window.print();
+    triggerPrintConfirmation();
+  }
+
+  function handleSavePrintTemplate(shouldPrintAfter: boolean) {
+    savePrintTemplate(draftTemplate);
+    setPrintTemplate(draftTemplate);
+    setTemplateModalOpen(false);
+    successToast("Template Saved", "Your custom confirmation print template has been saved.");
+    if (shouldPrintAfter) {
+      window.setTimeout(() => triggerPrintConfirmation(), 120);
+    }
   }
 
   return (
@@ -357,11 +425,11 @@ export default function BookingDetails({
 
             <button
               type="button"
-              onClick={shareBooking}
+              onClick={shareRoom}
               className="inline-flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
             >
               <Share2 className="size-4" />
-              Share
+              Share Room
             </button>
           </div>
         </div>
@@ -498,7 +566,8 @@ export default function BookingDetails({
                   </p>
 
                   <p className="mt-1 text-sm text-muted-foreground">
-                    From 3:00 PM
+                    From {normalizeToBdAmPm(hotelInfo.checkInTime, "2:00 PM")}
+                    {booking.arrivalTime ? ` · Est. arrival ${normalizeToBdAmPm(booking.arrivalTime)}` : ""}
                   </p>
                 </div>
 
@@ -515,7 +584,7 @@ export default function BookingDetails({
                   </p>
 
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Before 11:00 AM
+                    Before {normalizeToBdAmPm(hotelInfo.checkOutTime, "12:00 PM")}
                   </p>
                 </div>
               </div>
@@ -646,6 +715,15 @@ export default function BookingDetails({
                     <p className="font-semibold">{booking.guestName}</p>
 
                     <div className="mt-2 space-y-2 text-sm text-muted-foreground">
+                      {booking.guestNidNumber && (
+                        <div className="flex items-center gap-2">
+                          <IdCard className="size-4" />
+                          <span className="font-mono">
+                            NID: {booking.guestNidNumber}
+                          </span>
+                        </div>
+                      )}
+
                       <div className="flex items-center gap-2">
                         <Mail className="size-4" />
                         <span className="break-all">
@@ -726,9 +804,9 @@ export default function BookingDetails({
                   </div>
 
                   <div>
-                    <p className="font-medium">Velora Hotels</p>
+                    <p className="font-medium">{hotelInfo.hotelName}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Dhaka, Bangladesh
+                      {hotelInfo.address}
                     </p>
                   </div>
                 </div>
@@ -855,12 +933,15 @@ export default function BookingDetails({
 
                 <button
                   type="button"
-                  onClick={shareBooking}
+                  onClick={() => {
+                    setDraftTemplate(printTemplate);
+                    setTemplateModalOpen(true);
+                  }}
                   className="flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-sm font-medium transition-colors hover:bg-muted"
                 >
                   <span className="flex items-center gap-3">
-                    <Share2 className="size-4" />
-                    Share booking
+                    <SlidersHorizontal className="size-4" />
+                    Customize print template
                   </span>
 
                   <ChevronRight className="size-4 text-muted-foreground" />
@@ -909,13 +990,13 @@ export default function BookingDetails({
                     with your reservation.
                   </p>
 
-                  <button
-                    type="button"
+                  <Link
+                    href="/contact"
                     className="mt-4 inline-flex items-center gap-2 rounded-full bg-background px-4 py-2 text-sm font-medium text-foreground transition-opacity hover:opacity-90"
                   >
                     Contact Guest Services
                     <ChevronRight className="size-4" />
-                  </button>
+                  </Link>
                 </div>
               </div>
             </section>
@@ -1084,6 +1165,190 @@ export default function BookingDetails({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Hidden Printable Confirmation Sheet rendered via react-to-print */}
+      <div className="sr-only" aria-hidden="true">
+        <BookingConfirmationSheet
+          ref={printSheetRef}
+          booking={{
+            ...booking,
+            nights,
+          }}
+          hotelInfo={hotelInfo}
+          template={printTemplate}
+        />
+      </div>
+
+      {/* Customize Confirmation Print Template Modal */}
+      {templateModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
+            <div className="flex items-center justify-between border-b border-border px-6 py-4">
+              <div>
+                <h3 className="text-lg font-bold text-foreground">
+                  Customize Print Confirmation Template
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Save your preferred layout, headers, and visible sections for Download Confirmation.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTemplateModalOpen(false)}
+                className="rounded-full p-1.5 text-muted-foreground hover:bg-muted"
+                aria-label="Close template customizer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto p-6 text-xs">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block font-semibold text-foreground mb-1.5">
+                    Document Title
+                  </label>
+                  <input
+                    type="text"
+                    value={draftTemplate.documentTitle}
+                    onChange={(e) =>
+                      setDraftTemplate((p) => ({ ...p, documentTitle: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-foreground mb-1.5">
+                    Billing / Company Header Note (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Acme Ltd. Business Travel"
+                    value={draftTemplate.headerSubnote}
+                    onChange={(e) =>
+                      setDraftTemplate((p) => ({ ...p, headerSubnote: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-foreground mb-1.5">
+                    Layout Style
+                  </label>
+                  <select
+                    value={draftTemplate.layoutStyle}
+                    onChange={(e) =>
+                      setDraftTemplate((p) => ({
+                        ...p,
+                        layoutStyle: e.target.value as PrintTemplateConfig["layoutStyle"],
+                      }))
+                    }
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                    <option value="editorial">Editorial Standard</option>
+                    <option value="executive">Executive Framed Folio</option>
+                    <option value="compact">Compact Receipt</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-foreground mb-1.5">
+                    Accent Color
+                  </label>
+                  <select
+                    value={draftTemplate.accentTone}
+                    onChange={(e) =>
+                      setDraftTemplate((p) => ({
+                        ...p,
+                        accentTone: e.target.value as PrintTemplateConfig["accentTone"],
+                      }))
+                    }
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                    <option value="slate">Classic Charcoal</option>
+                    <option value="emerald">Velora Emerald</option>
+                    <option value="amber">Warm Gold</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-foreground mb-1.5">
+                  Footer Note
+                </label>
+                <textarea
+                  rows={2}
+                  value={draftTemplate.footerMessage}
+                  onChange={(e) =>
+                    setDraftTemplate((p) => ({ ...p, footerMessage: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-input bg-background p-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+
+              <div className="rounded-2xl border border-border bg-muted/30 p-4 space-y-2.5">
+                <p className="font-bold uppercase tracking-wider text-[11px] text-muted-foreground">
+                  Included Print Sections
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {(
+                    [
+                      { key: "showHotelContact", label: "Hotel Address & Desk Contact" },
+                      { key: "showGuestNid", label: "Guest NID Number" },
+                      { key: "showPriceBreakdown", label: "Price & Settlement Summary" },
+                      { key: "showSpecialRequests", label: "Special Requests Notes" },
+                      { key: "showCancellationPolicy", label: "Cancellation Policy Summary" },
+                    ] as const
+                  ).map((item) => (
+                    <label key={item.key} className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={draftTemplate[item.key]}
+                        onChange={(e) =>
+                          setDraftTemplate((p) => ({ ...p, [item.key]: e.target.checked }))
+                        }
+                        className="size-4 rounded accent-primary"
+                      />
+                      <span className="text-foreground font-medium">{item.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setDraftTemplate(DEFAULT_PRINT_TEMPLATE)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcw className="size-3.5" />
+                Reset Default
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSavePrintTemplate(false)}
+                  className="rounded-xl border border-border bg-background px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+                >
+                  Save Template
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSavePrintTemplate(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                >
+                  <Printer className="size-3.5" />
+                  Save &amp; Print
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </main>

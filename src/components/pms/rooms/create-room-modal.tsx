@@ -93,7 +93,7 @@ type NewImagePreview = {
   url: string;
 };
 
-const MAX_IMAGES = 10;
+const MAX_IMAGES = 3;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB matching backend MaxRoomImageSize
 const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
 

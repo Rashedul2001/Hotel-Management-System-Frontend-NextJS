@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { History, RefreshCw } from "lucide-react";
 import { getInventoryMovements, type InventoryMovementDto } from "@/lib/inventory-api";
+import { formatBdDateTime } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 
 export default function InventoryMovementsPage() {
@@ -68,7 +69,7 @@ export default function InventoryMovementsPage() {
                   {m.stockBefore} &rarr; <strong className="text-foreground">{m.stockAfter}</strong>
                 </td>
                 <td className="py-3.5 px-4">{m.reason || "—"}</td>
-                <td className="py-3.5 px-4 text-muted-foreground">{new Date(m.createdAt).toLocaleString()}</td>
+                <td className="py-3.5 px-4 text-muted-foreground">{formatBdDateTime(m.createdAt)}</td>
               </tr>
             ))}
           </tbody>

@@ -28,6 +28,7 @@ import {
   type CashierTransaction,
 } from "@/lib/reservations-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { formatBdDateTime } from "@/lib/date-utils";
 import { toast } from "sonner";
 
 export default function FrontDeskCashierPage() {
@@ -342,7 +343,7 @@ function FrontDeskCashierConsole() {
                     </td>
 
                     <td className="py-3.5 px-4 text-muted-foreground">
-                      {tx.paidAt ? new Date(tx.paidAt).toLocaleString() : "—"}
+                      {tx.paidAt ? formatBdDateTime(tx.paidAt) : "—"}
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
@@ -560,7 +561,7 @@ function FrontDeskCashierConsole() {
               </div>
               <div className="flex justify-between border-b border-slate-200 pb-2">
                 <span className="text-slate-500">Timestamp</span>
-                <span>{printingTx.paidAt ? new Date(printingTx.paidAt).toLocaleString() : new Date().toLocaleString()}</span>
+                <span>{formatBdDateTime(printingTx.paidAt || new Date().toISOString())}</span>
               </div>
               <div className="flex justify-between items-center pt-3 border-t-2 border-slate-900 text-base font-black">
                 <span>TOTAL {printingTx.amount < 0 ? "REFUNDED" : "PAID"}</span>

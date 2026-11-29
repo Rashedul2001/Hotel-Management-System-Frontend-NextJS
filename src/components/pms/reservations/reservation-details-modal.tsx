@@ -28,6 +28,7 @@ import {
   cancelReservation,
 } from "@/lib/reservations-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { normalizeToBdAmPm } from "@/lib/date-utils";
 import { toast } from "sonner";
 
 interface ReservationDetailsModalProps {
@@ -229,9 +230,18 @@ export function ReservationDetailsModal({
                 <span className="text-muted-foreground">Expected Arrival Time</span>
                 <p className="font-semibold text-foreground mt-0.5 flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                  {reservation.arrivalTime || "14:00 (Standard Check-in)"}
+                  {normalizeToBdAmPm(reservation.arrivalTime, "2:00 PM (Standard Check-in)")}
                 </p>
               </div>
+
+              {reservation.guestNidNumber && (
+                <div>
+                  <span className="text-muted-foreground">NID Number</span>
+                  <p className="font-semibold text-foreground mt-0.5 font-mono">
+                    {reservation.guestNidNumber}
+                  </p>
+                </div>
+              )}
             </div>
 
             {reservation.specialRequests && (

@@ -33,6 +33,7 @@ import {
   type FrontDeskSummary,
 } from "@/lib/reservations-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { normalizeToBdAmPm } from "@/lib/date-utils";
 import { ReservationDetailsModal } from "@/components/pms/reservations/reservation-details-modal";
 import { CreateReservationModal } from "@/components/pms/reservations/create-reservation-modal";
 import { ReassignRoomModal } from "@/components/pms/reservations/reassign-room-modal";
@@ -394,7 +395,7 @@ export default function FrontDeskPage() {
                       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mt-1">
                         <span>Room: <strong className="text-foreground">{item.roomName}</strong> ({item.roomCategory})</span>
                         <span>•</span>
-                        <span>Arrival: <strong>{item.arrivalTime || "14:00"}</strong></span>
+                        <span>Arrival: <strong>{normalizeToBdAmPm(item.arrivalTime, "2:00 PM")}</strong></span>
                         <span>•</span>
                         <span>Stay: <strong>{item.nights} Nights</strong> ({item.guestsCount} Guests)</span>
                         <span>•</span>

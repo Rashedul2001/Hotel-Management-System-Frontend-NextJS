@@ -348,10 +348,10 @@ export function StaffFormModal({
                   onChange={(e) => setFormData({ ...formData, shift: e.target.value })}
                   className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
                 >
-                  <option value="Morning (07:00 - 15:30)">Morning (07:00 - 15:30)</option>
-                  <option value="Evening (15:00 - 23:30)">Evening (15:00 - 23:30)</option>
-                  <option value="Night (23:00 - 07:30)">Night (23:00 - 07:30)</option>
-                  <option value="General (09:00 - 18:00)">General (09:00 - 18:00)</option>
+                  <option value="Morning (7:00 AM - 3:30 PM)">Morning (7:00 AM - 3:30 PM)</option>
+                  <option value="Evening (3:00 PM - 11:30 PM)">Evening (3:00 PM - 11:30 PM)</option>
+                  <option value="Night (11:00 PM - 7:30 AM)">Night (11:00 PM - 7:30 AM)</option>
+                  <option value="General (9:00 AM - 6:00 PM)">General (9:00 AM - 6:00 PM)</option>
                   <option value="Flexible">Flexible / On-Call</option>
                 </select>
               </div>

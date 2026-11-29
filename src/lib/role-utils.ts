@@ -9,6 +9,52 @@ export function isManagerRole(userRoles: string[]): boolean {
   return PMS_MANAGER_ROLES.some((r) => userRoles.includes(r));
 }
 
+export function getDefaultPmsHomeRoute(
+  userRoles: string[],
+  userDepartment?: string | null
+): string {
+  if (isAdminRole(userRoles)) {
+    return "/pms/dashboard";
+  }
+
+  if (userRoles.includes(ROLES.FINANCE_MANAGER)) {
+    return "/pms/finance";
+  }
+
+  if (userRoles.includes(ROLES.RESTAURANT_MANAGER)) {
+    return "/pms/room-service";
+  }
+
+  if (userRoles.includes(ROLES.FRONT_DESK_MANAGER)) {
+    return "/pms/front-desk";
+  }
+
+  if (userRoles.includes(ROLES.HOTEL_SERVICE_MANAGER)) {
+    return "/pms/housekeeping";
+  }
+
+  const dept = (userDepartment ?? "").trim().toLowerCase();
+  if (dept) {
+    if (dept.includes("front") || dept.includes("concierge") || dept.includes("reception")) {
+      return "/pms/front-desk";
+    }
+    if (dept.includes("maintenance") || dept.includes("engineering")) {
+      return "/pms/maintenance";
+    }
+    if (dept.includes("housekeeping") || dept.includes("hotel service") || dept.includes("hotelservice")) {
+      return "/pms/housekeeping";
+    }
+    if (dept.includes("restaurant") || dept.includes("food") || dept.includes("kitchen") || dept.includes("beverage") || dept.includes("f&b")) {
+      return "/pms/room-service";
+    }
+    if (dept.includes("finance") || dept.includes("account")) {
+      return "/pms/finance";
+    }
+  }
+
+  return "/pms/notifications";
+}
+
 export function matchesDepartmentScopes(
   userRoles: string[],
   userDepartment?: string | null,

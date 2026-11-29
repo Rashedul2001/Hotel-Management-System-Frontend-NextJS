@@ -29,6 +29,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BdTimePicker } from "@/components/ui/bd-time-picker";
+import { normalizeToBdAmPm } from "@/lib/date-utils";
 import { toast } from "sonner";
 import {
   getHousekeepingDashboard,
@@ -663,7 +665,7 @@ export default function PMSHousekeepingPage() {
                         </td>
 
                         <td className="py-3.5 px-4 font-mono text-muted-foreground">
-                          {t.dueTime || "14:00"}
+                          {normalizeToBdAmPm(t.dueTime, "2:00 PM")}
                           {t.isOverdue && (
                             <span className="ml-1 text-[10px] text-rose-600 font-bold">
                               (Overdue)
@@ -836,7 +838,7 @@ function CreateTaskModal({
   const [roomId, setRoomId] = useState("");
   const [priority, setPriority] = useState("Normal");
   const [attendant, setAttendant] = useState("");
-  const [dueTime, setDueTime] = useState("14:00");
+  const [dueTime, setDueTime] = useState("2:00 PM");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -915,13 +917,12 @@ function CreateTaskModal({
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-                Target Due Time
+                Target Due Time (BD AM/PM)
               </label>
-              <input
-                type="time"
+              <BdTimePicker
                 value={dueTime}
-                onChange={(e) => setDueTime(e.target.value)}
-                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
+                onChange={setDueTime}
+                selectClassName="h-10 text-xs font-semibold"
               />
             </div>
           </div>

@@ -50,7 +50,7 @@ import {
   X,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
-import { formatDisplayDate } from "@/lib/date-utils";
+import { formatBdDateTime, formatDisplayDate } from "@/lib/date-utils";
 import { DatePicker } from "@/components/ui/date-picker";
 import { UserReviewsModal } from "@/components/profile/user-reviews-modal";
 import { submitGuestRoomRequest } from "@/lib/housekeeping-api";
@@ -121,11 +121,8 @@ function formatDate(value?: string) {
 
 function formatDateTime(value?: string) {
   if (!value) return EMPTY_VALUE;
-  try {
-    return format(parseISO(value), "MMM d, yyyy 'at' h:mm a");
-  } catch {
-    return value;
-  }
+  const formatted = formatBdDateTime(value);
+  return formatted === "—" ? value : formatted;
 }
 
 function bookingStatusClass(status: GuestBooking["status"]) {
@@ -518,6 +515,12 @@ export default function ProfilePage({
 
   async function toggleTwoFactor() {
     const nextValue = !profile.twoFactorEnabled;
+
+    if (nextValue && !isEmailVerified) {
+      infoToast("Email verification required", "Verify your email address first before enabling two-factor authentication.");
+      setEmailModalOpen(true);
+      return;
+    }
 
     try {
       await onTwoFactorToggle?.(nextValue);
@@ -1227,7 +1230,9 @@ export default function ProfilePage({
                     <p>
                       {profile.twoFactorEnabled
                         ? "Extra protection is active."
-                        : "Add an additional verification step when signing in."}
+                        : isEmailVerified
+                        ? "Add an additional verification step when signing in."
+                        : "Verify your email address first to enable two-factor authentication."}
                     </p>
                   </div>
                   <button
@@ -1235,7 +1240,11 @@ export default function ProfilePage({
                     className="profile-link-button"
                     onClick={toggleTwoFactor}
                   >
-                    {profile.twoFactorEnabled ? "Disable" : "Enable"}
+                    {profile.twoFactorEnabled
+                      ? "Disable"
+                      : isEmailVerified
+                      ? "Enable"
+                      : "Verify email"}
                   </button>
                 </div>
               </div>

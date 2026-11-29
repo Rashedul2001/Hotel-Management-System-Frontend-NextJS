@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { BdTimePicker } from "@/components/ui/bd-time-picker";
 import { getRooms, type Room } from "@/lib/admin-rooms-api";
 import { createStaffReservation, type StaffCreateBookingInput } from "@/lib/reservations-api";
 import { formatBDT } from "@/lib/dashboard-api";
@@ -49,10 +50,11 @@ export function CreateReservationModal({
   const [checkOutDate, setCheckOutDate] = useState<string>(() => getInitialDates().tomorrow);
   const [guestsCount, setGuestsCount] = useState<number>(1);
   const [guestName, setGuestName] = useState<string>("");
+  const [guestNidNumber, setGuestNidNumber] = useState<string>("");
   const [guestEmail, setGuestEmail] = useState<string>("");
   const [guestPhone, setGuestPhone] = useState<string>("");
   const [specialRequests, setSpecialRequests] = useState<string>("");
-  const [arrivalTime, setArrivalTime] = useState<string>("14:00");
+  const [arrivalTime, setArrivalTime] = useState<string>("2:00 PM");
   const [paymentMethod, setPaymentMethod] = useState<string>("Cash");
   const [paymentStatus, setPaymentStatus] = useState<"Paid" | "Pending">("Paid");
   const [status, setStatus] = useState<"Confirmed" | "CheckedIn">(defaultStatus);
@@ -121,6 +123,7 @@ export function CreateReservationModal({
         checkOutDate,
         guestsCount: Number(guestsCount),
         guestName: guestName.trim(),
+        guestNidNumber: guestNidNumber.trim() || undefined,
         guestEmail: cleanEmail,
         guestPhone: guestPhone.trim() || "+880 1700-000000",
         specialRequests: specialRequests.trim(),
@@ -210,6 +213,16 @@ export function CreateReservationModal({
               </div>
 
               <div>
+                <label className="font-semibold text-foreground mb-1 block">NID Number</label>
+                <Input
+                  placeholder="e.g. 19901234567890"
+                  value={guestNidNumber}
+                  onChange={(e) => setGuestNidNumber(e.target.value)}
+                  className="rounded-xl h-9 text-xs"
+                />
+              </div>
+
+              <div>
                 <label className="font-semibold text-foreground mb-1 block">Email Address (Recommended for Guest Portal & Pay Later)</label>
                 <Input
                   type="email"
@@ -220,13 +233,12 @@ export function CreateReservationModal({
                 />
               </div>
 
-              <div>
-                <label className="font-semibold text-foreground mb-1 block">Expected Arrival Time</label>
-                <Input
-                  placeholder="14:00 (Standard)"
+              <div className="sm:col-span-2">
+                <label className="font-semibold text-foreground mb-1 block">Expected Arrival Time (BD AM/PM)</label>
+                <BdTimePicker
                   value={arrivalTime}
-                  onChange={(e) => setArrivalTime(e.target.value)}
-                  className="rounded-xl h-9 text-xs"
+                  onChange={setArrivalTime}
+                  selectClassName="h-9 rounded-xl text-xs"
                 />
               </div>
             </div>

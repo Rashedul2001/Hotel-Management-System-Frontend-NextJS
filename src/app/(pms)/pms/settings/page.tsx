@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { BdTimePicker } from "@/components/ui/bd-time-picker";
+import { normalizeToBdAmPm } from "@/lib/date-utils";
 import {
   getHeroSetting,
   updateHeroImage,
@@ -49,8 +51,8 @@ export default function SystemConfigurationPage() {
     address: "Sobujbag, Savar Bus Stand, Savar, Dhaka, Bangladesh",
     phone: "+880 1700-000000",
     email: "concierge@hotelvelora.com",
-    checkInTime: "14:00",
-    checkOutTime: "12:00",
+    checkInTime: "2:00 PM",
+    checkOutTime: "12:00 PM",
     currency: "BDT",
   });
   const [hotelLoading, setHotelLoading] = useState(true);
@@ -74,7 +76,11 @@ export default function SystemConfigurationPage() {
     try {
       setHotelLoading(true);
       const data = await getHotelInfo();
-      setHotelInfo(data);
+      setHotelInfo({
+        ...data,
+        checkInTime: normalizeToBdAmPm(data.checkInTime, "2:00 PM"),
+        checkOutTime: normalizeToBdAmPm(data.checkOutTime, "12:00 PM"),
+      });
     } catch {
       // Keep defaults if error
     } finally {
@@ -548,25 +554,21 @@ export default function SystemConfigurationPage() {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-                Check-in Time (24h)
+                Check-in Time (BD AM/PM)
               </label>
-              <input
-                type="text"
+              <BdTimePicker
                 value={hotelInfo.checkInTime}
-                onChange={(e) => setHotelInfo({ ...hotelInfo, checkInTime: e.target.value })}
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                onChange={(val) => setHotelInfo({ ...hotelInfo, checkInTime: val })}
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-                Check-out Time (24h)
+                Check-out Time (BD AM/PM)
               </label>
-              <input
-                type="text"
+              <BdTimePicker
                 value={hotelInfo.checkOutTime}
-                onChange={(e) => setHotelInfo({ ...hotelInfo, checkOutTime: e.target.value })}
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                onChange={(val) => setHotelInfo({ ...hotelInfo, checkOutTime: val })}
               />
             </div>
           </div>

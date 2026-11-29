@@ -33,7 +33,7 @@ export const PMS_NAVIGATION: NavGroup[] = [
         title: "Dashboard",
         href: "/pms/dashboard",
         icon: LayoutDashboard,
-        roles: [...PMS_MANAGER_ROLES],
+        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
       },
       {
         id: "nav-notifications",

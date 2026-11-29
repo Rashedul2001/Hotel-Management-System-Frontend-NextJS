@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/providers/AuthContext";
 import { apiFetch } from "@/lib/api";
+import { formatBdTime } from "@/lib/date-utils";
 import { formatCurrency } from "@/lib/utils";
 import { successToast, errorToast } from "@/components/ui/toast";
 
@@ -405,7 +406,7 @@ export default function InRoomDiningPage() {
                     </div>
                     <p className="text-muted-foreground">{o.itemsSummary}</p>
                     <time className="text-[10px] text-muted-foreground block">
-                      Placed at: {new Date(o.orderTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      Placed at: {formatBdTime(o.orderTime)}
                     </time>
                   </div>
 

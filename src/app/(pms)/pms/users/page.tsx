@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { formatBdDateTime } from "@/lib/date-utils";
 import {
   getManagedUsers,
   getRoles,
@@ -437,7 +438,7 @@ export default function UsersManagementPage() {
 
                     {/* Last Login */}
                     <td className="px-4 py-3.5 text-xs text-muted-foreground">
-                      {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "Never"}
+                      {user.lastLoginAt ? formatBdDateTime(user.lastLoginAt) : "Never"}
                     </td>
 
                     {/* Actions */}

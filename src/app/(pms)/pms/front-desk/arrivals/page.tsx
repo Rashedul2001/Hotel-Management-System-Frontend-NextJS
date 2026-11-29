@@ -23,6 +23,7 @@ import {
   type Reservation,
 } from "@/lib/reservations-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { normalizeToBdAmPm } from "@/lib/date-utils";
 import { ReservationDetailsModal } from "@/components/pms/reservations/reservation-details-modal";
 import { ReassignRoomModal } from "@/components/pms/reservations/reassign-room-modal";
 import { CreateReservationModal } from "@/components/pms/reservations/create-reservation-modal";
@@ -192,7 +193,7 @@ export default function ArrivalsPage() {
                   </div>
                   <div>
                     <span className="text-muted-foreground block text-[10px]">Expected Arrival</span>
-                    <span className="font-semibold text-foreground">{item.arrivalTime || "14:00 (Standard)"}</span>
+                    <span className="font-semibold text-foreground">{normalizeToBdAmPm(item.arrivalTime, "2:00 PM (Standard)")}</span>
                   </div>
                   <div>
                     <span className="text-muted-foreground block text-[10px]">Stay</span>
