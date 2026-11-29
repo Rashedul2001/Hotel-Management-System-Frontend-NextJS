@@ -34,11 +34,19 @@ export interface AssignableStaffUser {
   shift?: string | null;
 }
 
+function extractArray<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+  if (data && typeof data === "object" && "items" in data && Array.isArray((data as { items: unknown }).items)) {
+    return (data as { items: T[] }).items;
+  }
+  return [];
+}
+
 export async function getAssignedTasks(status?: string): Promise<StaffTaskItem[]> {
   const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
   const res = await apiFetch(`/api/tasks/assigned${qs}`, { cache: "no-store" });
   if (!res.ok) return [];
-  return res.json();
+  return extractArray<StaffTaskItem>(await res.json());
 }
 
 export async function getManagedTasks(status?: string, category?: string): Promise<StaffTaskItem[]> {
@@ -48,13 +56,13 @@ export async function getManagedTasks(status?: string, category?: string): Promi
   const qs = params.toString() ? `?${params.toString()}` : "";
   const res = await apiFetch(`/api/tasks/manage${qs}`, { cache: "no-store" });
   if (!res.ok) return [];
-  return res.json();
+  return extractArray<StaffTaskItem>(await res.json());
 }
 
 export async function getAssignableStaff(): Promise<AssignableStaffUser[]> {
   const res = await apiFetch("/api/tasks/assignable-staff", { cache: "no-store" });
   if (!res.ok) return [];
-  return res.json();
+  return extractArray<AssignableStaffUser>(await res.json());
 }
 
 export async function createStaffTask(input: {

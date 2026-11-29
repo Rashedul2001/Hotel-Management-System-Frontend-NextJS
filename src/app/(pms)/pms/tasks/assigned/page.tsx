@@ -57,9 +57,9 @@ export default function AssignedTasksPage() {
         canManageTasks ? getManagedTasks(statusFilter) : Promise.resolve([]),
         canManageTasks ? getAssignableStaff() : Promise.resolve([]),
       ]);
-      setMyTasks(mine);
-      setTeamTasks(managed);
-      setStaffOptions(staff);
+      setMyTasks(Array.isArray(mine) ? mine : []);
+      setTeamTasks(Array.isArray(managed) ? managed : []);
+      setStaffOptions(Array.isArray(staff) ? staff : []);
       if (staff.length > 0 && !assignedToUserId) {
         setAssignedToUserId(staff[0].userId);
       }
@@ -126,8 +126,10 @@ export default function AssignedTasksPage() {
     }
   };
 
-  const displayed = tab === "mine" ? myTasks : teamTasks;
-  const openCount = myTasks.filter((t) => t.status !== "Done" && t.status !== "Cancelled").length;
+  const safeMyTasks = Array.isArray(myTasks) ? myTasks : [];
+  const safeTeamTasks = Array.isArray(teamTasks) ? teamTasks : [];
+  const displayed = tab === "mine" ? safeMyTasks : safeTeamTasks;
+  const openCount = safeMyTasks.filter((t) => t.status !== "Done" && t.status !== "Cancelled").length;
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto">
