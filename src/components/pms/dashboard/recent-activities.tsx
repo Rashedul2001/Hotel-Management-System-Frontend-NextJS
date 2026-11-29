@@ -9,8 +9,8 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
-  ExternalLink,
   Layers,
+  Shield,
   Sparkles,
   UtensilsCrossed,
   Wrench,
@@ -63,6 +63,11 @@ const TYPE_ICONS: Record<string, { icon: React.ElementType; color: string; bg: s
     color: "text-indigo-600 dark:text-indigo-400",
     bg: "bg-indigo-500/10",
   },
+  security: {
+    icon: Shield,
+    color: "text-violet-600 dark:text-violet-400",
+    bg: "bg-violet-500/10",
+  },
 };
 
 export function RecentActivities({ activities }: RecentActivitiesProps) {
@@ -71,145 +76,116 @@ export function RecentActivities({ activities }: RecentActivitiesProps) {
   const filtered =
     filterType === "all"
       ? activities
+      : filterType === "ops"
+      ? activities.filter((a) =>
+          ["housekeeping", "maintenance", "room_status", "order"].includes(a.type)
+        )
       : activities.filter((a) => a.type === filterType);
 
   return (
-    <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-xs space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+    <div className="rounded-3xl border border-border/70 bg-card p-5 md:p-6 shadow-xs flex flex-col justify-between space-y-4 h-full">
+      <div className="space-y-4">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Activity className="size-4" />
             </div>
-            <h3 className="text-base md:text-lg font-bold tracking-tight text-foreground">
-              Recent Operational Activities
-            </h3>
+            <div>
+              <h3 className="text-base font-bold tracking-tight text-foreground">
+                Live Operations Audit Feed
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Latest front desk, payment, room, and security actions
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Audit feed of transactions, check-ins, work orders, and front office events
-          </p>
+
+          <div className="flex flex-wrap items-center gap-1 text-[11px]">
+            {[
+              { key: "all", label: "All" },
+              { key: "checkin", label: "Desk" },
+              { key: "payment", label: "Pay" },
+              { key: "ops", label: "Ops" },
+              { key: "security", label: "Admin" },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setFilterType(tab.key)}
+                className={cn(
+                  "rounded-lg px-2 py-1 font-medium transition-colors",
+                  filterType === tab.key
+                    ? "bg-primary text-primary-foreground font-semibold"
+                    : "text-muted-foreground hover:bg-muted"
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Filter buttons */}
-        <div className="flex flex-wrap items-center gap-1 text-xs">
-          <button
-            type="button"
-            onClick={() => setFilterType("all")}
-            className={cn(
-              "rounded-lg px-2.5 py-1 font-medium transition-colors",
-              filterType === "all"
-                ? "bg-primary text-primary-foreground font-semibold"
-                : "text-muted-foreground hover:bg-muted"
-            )}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterType("checkin")}
-            className={cn(
-              "rounded-lg px-2.5 py-1 font-medium transition-colors",
-              filterType === "checkin"
-                ? "bg-primary text-primary-foreground font-semibold"
-                : "text-muted-foreground hover:bg-muted"
-            )}
-          >
-            Check-Ins
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterType("payment")}
-            className={cn(
-              "rounded-lg px-2.5 py-1 font-medium transition-colors",
-              filterType === "payment"
-                ? "bg-primary text-primary-foreground font-semibold"
-                : "text-muted-foreground hover:bg-muted"
-            )}
-          >
-            Payments
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterType("housekeeping")}
-            className={cn(
-              "rounded-lg px-2.5 py-1 font-medium transition-colors",
-              filterType === "housekeeping"
-                ? "bg-primary text-primary-foreground font-semibold"
-                : "text-muted-foreground hover:bg-muted"
-            )}
-          >
-            Turnover
-          </button>
+        {/* Feed Items (max 6 rows) */}
+        <div className="space-y-2">
+          {filtered.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border/70 p-6 text-center text-xs text-muted-foreground">
+              No recent activity matching this filter.
+            </div>
+          ) : (
+            filtered.slice(0, 6).map((item) => {
+              const cfg = TYPE_ICONS[item.type] || TYPE_ICONS.reservation;
+              const Icon = cfg.icon;
+
+              return (
+                <Link
+                  key={item.id}
+                  href={item.navigationHref || "/pms/audit-logs"}
+                  className="group flex items-start justify-between gap-3 rounded-2xl border border-border/50 bg-background/50 p-3 text-xs transition-colors hover:bg-muted/40"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div
+                      className={cn(
+                        "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg",
+                        cfg.bg,
+                        cfg.color
+                      )}
+                    >
+                      <Icon className="size-3.5" />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground line-clamp-1">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0 space-y-0.5">
+                    <span className="block text-[10px] font-semibold text-foreground">
+                      {item.timeAgo}
+                    </span>
+                    <span className="block text-[10px] text-muted-foreground truncate max-w-[96px]">
+                      {item.staffOrGuestName}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })
+          )}
         </div>
       </div>
 
-      {/* Activity Timeline */}
-      <div className="space-y-3">
-        {filtered.map((item) => {
-          const config = TYPE_ICONS[item.type] || {
-            icon: Activity,
-            color: "text-primary",
-            bg: "bg-primary/10",
-          };
-          const Icon = config.icon;
-
-          return (
-            <div
-              key={item.id}
-              className="group flex items-start gap-3.5 rounded-2xl border border-border/50 bg-background/50 p-3.5 transition-all hover:bg-muted/40 hover:border-border/80"
-            >
-              <div
-                className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-xl",
-                  config.bg,
-                  config.color
-                )}
-              >
-                <Icon className="size-4" />
-              </div>
-
-              <div className="flex-1 space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-foreground text-xs">
-                      {item.title}
-                    </span>
-                    {item.entityReference && (
-                      <span className="font-mono text-[10px] text-muted-foreground bg-muted px-1.5 py-0.2 rounded border border-border/40">
-                        {item.entityReference}
-                      </span>
-                    )}
-                  </div>
-
-                  <span className="text-[11px] font-mono text-muted-foreground shrink-0">
-                    {item.timeAgo}
-                  </span>
-                </div>
-
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {item.description}
-                </p>
-
-                <div className="flex items-center justify-between pt-1 text-[11px]">
-                  <span className="text-muted-foreground font-medium">
-                    By: <strong className="text-foreground">{item.staffOrGuestName}</strong>
-                  </span>
-
-                  {item.navigationHref && (
-                    <Link
-                      href={item.navigationHref}
-                      className="inline-flex items-center gap-1 font-semibold text-primary opacity-0 group-hover:opacity-100 transition-opacity hover:underline"
-                    >
-                      View
-                      <ExternalLink className="size-3" />
-                    </Link>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+      <div className="pt-2 border-t border-border/50">
+        <Link
+          href="/pms/audit-logs"
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent/60 py-2 text-xs font-semibold text-foreground hover:bg-accent transition-colors"
+        >
+          <span>View Complete Audit Log</span>
+          <ArrowRight className="size-3.5 text-muted-foreground" />
+        </Link>
       </div>
     </div>
   );

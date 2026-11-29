@@ -23,28 +23,26 @@ import {
   Mail,
   MapPin,
   Phone,
-  Printer,
   Receipt,
-  RotateCcw,
   Share2,
-  SlidersHorizontal,
   Sparkles,
   UserRound,
   Users,
   Wifi,
-  X,
   XCircle,
 } from "lucide-react";
 import { errorToast, infoToast, successToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
 import { calculateNights, formatDisplayDate, normalizeToBdAmPm } from "@/lib/date-utils";
 import { DEFAULT_HOTEL_INFO, safeLoad } from "@/lib/public-hotel-api";
-import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
+import {
+  getConfirmationPrintTemplate,
+  getHotelInfo,
+  type HotelInfoResponse,
+} from "@/lib/settings-api";
 import {
   BookingConfirmationSheet,
   DEFAULT_PRINT_TEMPLATE,
-  loadSavedPrintTemplate,
-  savePrintTemplate,
   type PrintTemplateConfig,
 } from "@/components/hotel/booking-confirmation-template";
 
@@ -211,27 +209,22 @@ export default function BookingDetails({
   } | null>(null);
   const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
   const [printTemplate, setPrintTemplate] = useState<PrintTemplateConfig>(DEFAULT_PRINT_TEMPLATE);
-  const [draftTemplate, setDraftTemplate] = useState<PrintTemplateConfig>(DEFAULT_PRINT_TEMPLATE);
-  const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const printSheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
-    const timer = window.setTimeout(() => {
-      const saved = loadSavedPrintTemplate();
-      if (active) {
-        setPrintTemplate(saved);
-        setDraftTemplate(saved);
-      }
-    }, 0);
 
-    void safeLoad(() => getHotelInfo(), DEFAULT_HOTEL_INFO).then((info) => {
-      if (active) setHotelInfo(info);
+    void Promise.all([
+      safeLoad(() => getHotelInfo(), DEFAULT_HOTEL_INFO),
+      safeLoad(() => getConfirmationPrintTemplate(), DEFAULT_PRINT_TEMPLATE),
+    ]).then(([info, template]) => {
+      if (!active) return;
+      setHotelInfo(info);
+      setPrintTemplate(template);
     });
 
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
   }, []);
 
@@ -397,16 +390,6 @@ export default function BookingDetails({
 
   function downloadConfirmation() {
     triggerPrintConfirmation();
-  }
-
-  function handleSavePrintTemplate(shouldPrintAfter: boolean) {
-    savePrintTemplate(draftTemplate);
-    setPrintTemplate(draftTemplate);
-    setTemplateModalOpen(false);
-    successToast("Template Saved", "Your custom confirmation print template has been saved.");
-    if (shouldPrintAfter) {
-      window.setTimeout(() => triggerPrintConfirmation(), 120);
-    }
   }
 
   return (
@@ -931,21 +914,6 @@ export default function BookingDetails({
                   <ChevronRight className="size-4 text-muted-foreground" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftTemplate(printTemplate);
-                    setTemplateModalOpen(true);
-                  }}
-                  className="flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-sm font-medium transition-colors hover:bg-muted"
-                >
-                  <span className="flex items-center gap-3">
-                    <SlidersHorizontal className="size-4" />
-                    Customize print template
-                  </span>
-
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </button>
 
                 <Link
                   href="/rooms"
@@ -1180,177 +1148,6 @@ export default function BookingDetails({
           template={printTemplate}
         />
       </div>
-
-      {/* Customize Confirmation Print Template Modal */}
-      {templateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border px-6 py-4">
-              <div>
-                <h3 className="text-lg font-bold text-foreground">
-                  Customize Print Confirmation Template
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Save your preferred layout, headers, and visible sections for Download Confirmation.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTemplateModalOpen(false)}
-                className="rounded-full p-1.5 text-muted-foreground hover:bg-muted"
-                aria-label="Close template customizer"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-5 overflow-y-auto p-6 text-xs">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block font-semibold text-foreground mb-1.5">
-                    Document Title
-                  </label>
-                  <input
-                    type="text"
-                    value={draftTemplate.documentTitle}
-                    onChange={(e) =>
-                      setDraftTemplate((p) => ({ ...p, documentTitle: e.target.value }))
-                    }
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-foreground mb-1.5">
-                    Billing / Company Header Note (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Acme Ltd. Business Travel"
-                    value={draftTemplate.headerSubnote}
-                    onChange={(e) =>
-                      setDraftTemplate((p) => ({ ...p, headerSubnote: e.target.value }))
-                    }
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-foreground mb-1.5">
-                    Layout Style
-                  </label>
-                  <select
-                    value={draftTemplate.layoutStyle}
-                    onChange={(e) =>
-                      setDraftTemplate((p) => ({
-                        ...p,
-                        layoutStyle: e.target.value as PrintTemplateConfig["layoutStyle"],
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  >
-                    <option value="editorial">Editorial Standard</option>
-                    <option value="executive">Executive Framed Folio</option>
-                    <option value="compact">Compact Receipt</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-foreground mb-1.5">
-                    Accent Color
-                  </label>
-                  <select
-                    value={draftTemplate.accentTone}
-                    onChange={(e) =>
-                      setDraftTemplate((p) => ({
-                        ...p,
-                        accentTone: e.target.value as PrintTemplateConfig["accentTone"],
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  >
-                    <option value="slate">Classic Charcoal</option>
-                    <option value="emerald">Velora Emerald</option>
-                    <option value="amber">Warm Gold</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-foreground mb-1.5">
-                  Footer Note
-                </label>
-                <textarea
-                  rows={2}
-                  value={draftTemplate.footerMessage}
-                  onChange={(e) =>
-                    setDraftTemplate((p) => ({ ...p, footerMessage: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-input bg-background p-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-
-              <div className="rounded-2xl border border-border bg-muted/30 p-4 space-y-2.5">
-                <p className="font-bold uppercase tracking-wider text-[11px] text-muted-foreground">
-                  Included Print Sections
-                </p>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {(
-                    [
-                      { key: "showHotelContact", label: "Hotel Address & Desk Contact" },
-                      { key: "showGuestNid", label: "Guest NID Number" },
-                      { key: "showPriceBreakdown", label: "Price & Settlement Summary" },
-                      { key: "showSpecialRequests", label: "Special Requests Notes" },
-                      { key: "showCancellationPolicy", label: "Cancellation Policy Summary" },
-                    ] as const
-                  ).map((item) => (
-                    <label key={item.key} className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={draftTemplate[item.key]}
-                        onChange={(e) =>
-                          setDraftTemplate((p) => ({ ...p, [item.key]: e.target.checked }))
-                        }
-                        className="size-4 rounded accent-primary"
-                      />
-                      <span className="text-foreground font-medium">{item.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-6 py-4">
-              <button
-                type="button"
-                onClick={() => setDraftTemplate(DEFAULT_PRINT_TEMPLATE)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <RotateCcw className="size-3.5" />
-                Reset Default
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleSavePrintTemplate(false)}
-                  className="rounded-xl border border-border bg-background px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
-                >
-                  Save Template
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSavePrintTemplate(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90"
-                >
-                  <Printer className="size-3.5" />
-                  Save &amp; Print
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </main>
   );
 }

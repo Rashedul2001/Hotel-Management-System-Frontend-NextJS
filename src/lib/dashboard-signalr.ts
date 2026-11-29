@@ -39,6 +39,10 @@ export function createDashboardHubConnection(
     onUpdate(payload);
   });
 
+  connection.on("RoomStatusChanged", (payload: DashboardUpdatePayload) => {
+    onUpdate(payload);
+  });
+
   connection.onreconnecting(() => {
     onConnectionChange?.(false);
   });

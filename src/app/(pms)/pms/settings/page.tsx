@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { usePathname } from "next/navigation";
 import Image from "next/image";
 import {
   UploadCloud,
@@ -10,6 +11,7 @@ import {
   AlertCircle,
   Loader2,
   Building,
+  FileText,
   Settings,
   Sparkles,
   ExternalLink,
@@ -19,6 +21,7 @@ import {
 import { errorToast, successToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { BdTimePicker } from "@/components/ui/bd-time-picker";
+import { ConfirmationTemplateTab } from "@/components/pms/settings/confirmation-template-tab";
 import { normalizeToBdAmPm } from "@/lib/date-utils";
 import {
   getHeroSetting,
@@ -30,8 +33,17 @@ import {
   type HotelInfoResponse,
 } from "@/lib/settings-api";
 
+type SettingsTab = "hero" | "hotel" | "template";
+
+function resolveSettingsTab(pathname: string | null): SettingsTab {
+  if (pathname?.endsWith("/hotel-info")) return "hotel";
+  if (pathname?.endsWith("/print-template")) return "template";
+  return "hero";
+}
+
 export default function SystemConfigurationPage() {
-  const [activeTab, setActiveTab] = useState<"hero" | "hotel">("hero");
+  const pathname = usePathname();
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() => resolveSettingsTab(pathname));
 
   // Hero Section State
   const [heroData, setHeroData] = useState<HeroSettingResponse | null>(null);
@@ -198,31 +210,31 @@ export default function SystemConfigurationPage() {
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex rounded-xl bg-muted/70 p-1 border border-border shrink-0 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab("hero")}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
-              activeTab === "hero"
-                ? "bg-background text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <ImageIcon className="size-3.5" />
-            Hero Section Image
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("hotel")}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
-              activeTab === "hotel"
-                ? "bg-background text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Building className="size-3.5" />
-            Hotel Information
-          </button>
+        <div className="flex flex-wrap rounded-xl bg-muted/70 p-1 border border-border shrink-0 self-start sm:self-auto">
+          {(
+            [
+              { id: "hero", label: "Hero Section Image", icon: ImageIcon },
+              { id: "hotel", label: "Hotel Information", icon: Building },
+              { id: "template", label: "Print Template", icon: FileText },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                  activeTab === tab.id
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon className="size-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
           <a
             href="/pms/gallery"
             className="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition"
@@ -593,6 +605,11 @@ export default function SystemConfigurationPage() {
             </button>
           </div>
         </form>
+      )}
+
+      {/* TAB 3: CONFIRMATION PRINT TEMPLATE CONFIGURATION */}
+      {activeTab === "template" && (
+        <ConfirmationTemplateTab hotelInfo={hotelInfo} />
       )}
 
       {/* Hero Image Reset Confirmation Modal */}

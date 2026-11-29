@@ -124,13 +124,16 @@ export interface RevenueTrendPoint {
 
 export interface FinancialOverview {
   canAccess: boolean;
+  periodLabel?: string;
   todaysRevenue: number;
   monthlyRevenue: number;
   roomRevenue: number;
   serviceRevenue: number;
+  otherIncome?: number;
   totalPaymentsCollected: number;
   outstandingGuestBalances: number;
   refunds: number;
+  refundsCount?: number;
   expenses: number;
   netOperatingProfit: number;
   dailyTrends: RevenueTrendPoint[];
@@ -250,6 +253,85 @@ export interface PendingActionAlert {
   actionHref: string;
 }
 
+export interface HourlyWeatherPoint {
+  timeLabel: string;
+  tempC: number;
+  weatherCode: number;
+  condition: string;
+  weatherKind: "clear" | "partly-cloudy" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | "snow" | string;
+  precipitationProbability: number;
+}
+
+export interface DailyWeatherPoint {
+  dayLabel: string;
+  dateIso: string;
+  minTempC: number;
+  maxTempC: number;
+  weatherCode: number;
+  condition: string;
+  weatherKind: "clear" | "partly-cloudy" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | "snow" | string;
+  precipitationProbabilityMax: number;
+}
+
+export interface HotelWeather {
+  locationName: string;
+  configuredAddress: string;
+  latitude: number;
+  longitude: number;
+  currentTempC: number;
+  feelsLikeC: number;
+  humidityPercent: number;
+  windSpeedKmh: number;
+  weatherCode: number;
+  condition: string;
+  weatherKind: "clear" | "partly-cloudy" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | "snow" | string;
+  isDay: boolean;
+  changeSummary: string;
+  upcomingHours: HourlyWeatherPoint[];
+  dailyForecast: DailyWeatherPoint[];
+  fetchedAtUtc: string;
+}
+
+export interface FundRequestSummary {
+  id: string;
+  requestCode: string;
+  title: string;
+  departmentName: string;
+  category: string;
+  amount: number;
+  status: string;
+  createdAtLabel: string;
+}
+
+export interface ExecutivePulse {
+  pendingFundRequestsCount: number;
+  pendingFundRequestsAmount: number;
+  recentPendingFundRequests: FundRequestSummary[];
+  unreadInquiriesCount: number;
+  totalInquiriesInPeriod: number;
+  averageGuestRating: number;
+  totalReviewsCount: number;
+  recentLowRatingCount: number;
+  totalStaffCount: number;
+  activeStaffCount: number;
+  onLeaveStaffCount: number;
+  unpaidPayrollCountThisMonth: number;
+  activeOffersCount: number;
+}
+
+export interface SystemGovernance {
+  serverErrors24h: number;
+  serverWarnings24h: number;
+  totalClientErrors: number;
+  unhandledClientErrors24h: number;
+  totalUsersCount: number;
+  privilegedUsersCount: number;
+  lockedOutUsersCount: number;
+  failedLogins24h: number;
+  sensitiveAuditCount24h: number;
+  recentSecurityEvents: RecentActivityItem[];
+}
+
 export interface DashboardOverviewResponse {
   propertyName: string;
   propertyTagline: string;
@@ -263,6 +345,8 @@ export interface DashboardOverviewResponse {
   periodTitlePrefix?: string;
   comparisonPeriodLabel?: string;
   periodSubtitle?: string;
+  hotelAddress?: string;
+  weather?: HotelWeather | null;
   userContext: UserContext;
   kpis: HotelOverviewKpis;
   roomStatuses: RoomStatusDistribution[];
@@ -271,6 +355,8 @@ export interface DashboardOverviewResponse {
   upcomingReservations: UpcomingReservation[];
   financials: FinancialOverview | null;
   departments: DepartmentOverviews;
+  executive?: ExecutivePulse;
+  governance?: SystemGovernance | null;
   recentActivities: RecentActivityItem[];
   pendingActions: PendingActionAlert[];
 }

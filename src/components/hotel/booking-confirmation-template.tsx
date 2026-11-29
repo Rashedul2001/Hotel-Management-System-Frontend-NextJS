@@ -2,60 +2,14 @@
 
 import React, { forwardRef } from "react";
 import { formatDisplayDate, formatBdDateTime, normalizeToBdAmPm } from "@/lib/date-utils";
-import type { HotelInfoResponse } from "@/lib/settings-api";
+import {
+  DEFAULT_CONFIRMATION_PRINT_TEMPLATE,
+  type ConfirmationPrintTemplateConfig,
+  type HotelInfoResponse,
+} from "@/lib/settings-api";
 
-export interface PrintTemplateConfig {
-  layoutStyle: "editorial" | "compact" | "executive";
-  documentTitle: string;
-  headerSubnote: string;
-  accentTone: "slate" | "emerald" | "amber";
-  footerMessage: string;
-  showHotelContact: boolean;
-  showGuestNid: boolean;
-  showPriceBreakdown: boolean;
-  showSpecialRequests: boolean;
-  showCancellationPolicy: boolean;
-}
-
-export const PRINT_TEMPLATE_STORAGE_KEY = "velora_booking_print_template_v1";
-
-export const DEFAULT_PRINT_TEMPLATE: PrintTemplateConfig = {
-  layoutStyle: "editorial",
-  documentTitle: "Official Reservation Confirmation",
-  headerSubnote: "",
-  accentTone: "slate",
-  footerMessage:
-    "Thank you for choosing Hotel Velora. Please present a valid government photo ID (NID or Passport) during check-in.",
-  showHotelContact: true,
-  showGuestNid: true,
-  showPriceBreakdown: true,
-  showSpecialRequests: true,
-  showCancellationPolicy: true,
-};
-
-export function loadSavedPrintTemplate(): PrintTemplateConfig {
-  if (typeof window === "undefined") return DEFAULT_PRINT_TEMPLATE;
-  try {
-    const raw = window.localStorage.getItem(PRINT_TEMPLATE_STORAGE_KEY);
-    if (!raw) return DEFAULT_PRINT_TEMPLATE;
-    const parsed = JSON.parse(raw) as Partial<PrintTemplateConfig>;
-    return {
-      ...DEFAULT_PRINT_TEMPLATE,
-      ...parsed,
-    };
-  } catch {
-    return DEFAULT_PRINT_TEMPLATE;
-  }
-}
-
-export function savePrintTemplate(config: PrintTemplateConfig): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(PRINT_TEMPLATE_STORAGE_KEY, JSON.stringify(config));
-  } catch {
-    // Ignore storage quota issues gracefully
-  }
-}
+export type PrintTemplateConfig = ConfirmationPrintTemplateConfig;
+export const DEFAULT_PRINT_TEMPLATE = DEFAULT_CONFIRMATION_PRINT_TEMPLATE;
 
 export interface PrintableBookingData {
   id: string;

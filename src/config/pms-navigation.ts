@@ -412,6 +412,7 @@ export const PMS_NAVIGATION: NavGroup[] = [
         children: [
           { id: "set-hotel", title: "Hotel Information", href: "/pms/settings/hotel-info" },
           { id: "set-hero", title: "Hero Section Management", href: "/pms/settings/hero" },
+          { id: "set-print-template", title: "Confirmation Print Template", href: "/pms/settings/print-template" },
         ],
       },
       {

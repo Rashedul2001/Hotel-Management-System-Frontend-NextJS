@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AlertCircle, RefreshCw, WifiOff } from "lucide-react";
 import { DashboardHeader } from "./dashboard-header";
 import { DashboardKpiGrid } from "./dashboard-kpi-grid";
-import { RoomStatusOverview } from "./room-status-overview";
 import { ArrivalsDeparturesPanel } from "./arrivals-departures-panel";
-import { UpcomingReservations } from "./upcoming-reservations";
 import { RevenueOverview } from "./revenue-overview";
 import { DepartmentOverviewGrid } from "./department-overview-grid";
+import { ExecutiveApprovalsCard } from "./executive-approvals-card";
+import { SystemGovernancePanel } from "./system-governance-panel";
 import { RecentActivities } from "./recent-activities";
 import { PendingActions } from "./pending-actions";
 import { DashboardSkeleton } from "./dashboard-skeleton";
@@ -26,21 +26,23 @@ export function DashboardContent() {
   const [isLive, setIsLive] = useState<boolean>(true);
   const [isWsConnected, setIsWsConnected] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [dateFilter, setDateFilter] = useState<"today" | "week" | "month">("today");
 
+  const dateFilterRef = useRef(dateFilter);
+  useEffect(() => {
+    dateFilterRef.current = dateFilter;
+  }, [dateFilter]);
+
   const loadDashboardData = useCallback(
-    async (isManualRefresh = false, currentFilter: "today" | "week" | "month" = dateFilter) => {
-      if (isManualRefresh) {
-        setIsRefreshing(true);
-      } else {
+    async (silentRefresh = false, targetFilter: "today" | "week" | "month" = dateFilterRef.current) => {
+      if (!silentRefresh) {
         setIsLoading(true);
       }
       setError(null);
 
       try {
-        const result = await getDashboardOverview(currentFilter);
+        const result = await getDashboardOverview(targetFilter);
         setData(result.data);
         setIsLive(result.isLive);
       } catch (err: unknown) {
@@ -48,22 +50,22 @@ export function DashboardContent() {
         setError(msg);
       } finally {
         setIsLoading(false);
-        setIsRefreshing(false);
       }
     },
-    [dateFilter]
+    []
   );
 
+  // Initial load & period changes
   useEffect(() => {
-    loadDashboardData(false, dateFilter);
-  }, [loadDashboardData, dateFilter]);
+    void loadDashboardData(Boolean(data), dateFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateFilter, loadDashboardData]);
 
-  // Setup real-time SignalR WebSocket connection with fallback auto-refresh
+  // Persistent SignalR WebSocket connection + 60s heartbeat fallback
   useEffect(() => {
     const hubConnection = createDashboardHubConnection(
       () => {
-        // Live server event pushed (new booking, check-in, checkout, room status change)
-        loadDashboardData(true, dateFilter);
+        void loadDashboardData(true, dateFilterRef.current);
       },
       (connected) => {
         setIsWsConnected(connected);
@@ -81,30 +83,29 @@ export function DashboardContent() {
         });
     }
 
-    // 60-second background heartbeat polling fallback
     const interval = setInterval(() => {
-      loadDashboardData(true, dateFilter);
+      void loadDashboardData(true, dateFilterRef.current);
     }, 60000);
 
     return () => {
       clearInterval(interval);
       if (hubConnection) {
-        hubConnection.stop();
+        void hubConnection.stop();
       }
     };
-  }, [dateFilter, loadDashboardData]);
+  }, [loadDashboardData]);
 
-  // Derive authenticated user display name
   const displayName =
-    user?.fullName ||
-    data?.userContext.fullName ||
-    "Hotel Manager";
+    user?.fullName || data?.userContext.fullName || "Hotel Manager";
 
-  // Derive financial access based on roles: SuperAdmin, Admin, or FinanceManager
+  const isSuperAdmin =
+    Boolean(user?.roles?.includes(ROLES.SUPER_ADMIN)) ||
+    Boolean(data?.userContext.isSuperAdmin);
+
   const canViewFinancials =
-    user?.roles?.includes(ROLES.SUPER_ADMIN) ||
-    user?.roles?.includes(ROLES.ADMIN) ||
-    user?.roles?.includes(ROLES.FINANCE_MANAGER) ||
+    isSuperAdmin ||
+    Boolean(user?.roles?.includes(ROLES.ADMIN)) ||
+    Boolean(user?.roles?.includes(ROLES.FINANCE_MANAGER)) ||
     Boolean(data?.kpis.canViewFinancials);
 
   if (isLoading && !data) {
@@ -121,13 +122,11 @@ export function DashboardContent() {
           <h2 className="text-lg font-bold text-foreground">
             Unable to Load PMS Dashboard
           </h2>
-          <p className="text-xs text-muted-foreground mt-1 max-w-md">
-            {error}
-          </p>
+          <p className="text-xs text-muted-foreground mt-1 max-w-md">{error}</p>
         </div>
         <Button
           type="button"
-          onClick={() => loadDashboardData(false)}
+          onClick={() => void loadDashboardData(false, dateFilter)}
           className="gap-2 rounded-xl"
         >
           <RefreshCw className="size-3.5" />
@@ -140,58 +139,92 @@ export function DashboardContent() {
   if (!data) return null;
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto py-2">
-      {/* 1. Dashboard Header */}
-      <DashboardHeader
-        displayName={displayName}
-        propertyTagline={data.propertyTagline}
-        isLive={isLive || isWsConnected}
-        dateFilter={dateFilter}
-        onDateFilterChange={(filter) => {
-          setDateFilter(filter);
-          loadDashboardData(true, filter);
-        }}
-      />
-
-      {/* 2. Hotel Overview / Primary KPI Cards (8 KPI Cards) */}
-      <DashboardKpiGrid
-        kpis={data.kpis}
-        canViewFinancials={canViewFinancials}
-        dateFilter={dateFilter}
-      />
-
-      {/* 3. Attention Required / Pending Actions */}
-      {data.pendingActions.length > 0 && (
-        <PendingActions actions={data.pendingActions} />
+    <div className="space-y-6 max-w-7xl mx-auto py-1">
+      {!isLive && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+          <div className="flex items-center gap-2">
+            <WifiOff className="size-4 shrink-0" />
+            <span>
+              Could not reach live PMS API (authentication expired or backend offline). Showing cached fallback snapshot.
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void loadDashboardData(false, dateFilter)}
+            className="h-7 rounded-lg text-xs"
+          >
+            Reconnect
+          </Button>
+        </div>
       )}
 
-      {/* 4. Room Status Overview (Segmented bar + category cards) */}
-      <RoomStatusOverview
-        roomStatuses={data.roomStatuses}
-        totalRooms={data.kpis.totalPhysicalRooms}
+      {/* BAND 1: Executive Greeting, Configured Location Weather & Period Selector */}
+      <DashboardHeader
+        displayName={displayName}
+        propertyName={data.propertyName}
+        propertyTagline={data.propertyTagline}
+        totalPhysicalRooms={data.kpis.totalPhysicalRooms}
+        isSuperAdmin={isSuperAdmin}
+        isLive={isLive || isWsConnected}
+        periodSubtitle={data.periodSubtitle || data.currentDateFormatted}
+        hotelAddress={data.hotelAddress || data.weather?.configuredAddress}
+        weather={data.weather}
+        dateFilter={dateFilter}
+        onDateFilterChange={(filter) => setDateFilter(filter)}
       />
 
-      {/* 5. Front Desk Operations: Today's Arrivals & Departures */}
-      <ArrivalsDeparturesPanel
-        arrivals={data.todaysArrivals}
-        departures={data.todaysDepartures}
+      {/* Compact Priority Action Alert Strip */}
+      <PendingActions actions={data.pendingActions} />
+
+      {/* BAND 2: 4 Core Executive KPI Cards (with embedded 5-segment Room Status Bar) */}
+      <DashboardKpiGrid
+        kpis={data.kpis}
+        roomStatuses={data.roomStatuses}
+        financials={data.financials}
+        canViewFinancials={canViewFinancials}
         dateFilter={dateFilter}
       />
 
-      {/* 6. Upcoming Reservations Pipeline */}
-      <UpcomingReservations reservations={data.upcomingReservations} />
+      {/* BAND 3: Analytics (Left 7/12) + Unified Front Desk & Pipeline Queue (Right 5/12) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+        <div className="lg:col-span-7">
+          <RevenueOverview
+            financials={data.financials}
+            canViewFinancials={canViewFinancials}
+          />
+        </div>
+        <div className="lg:col-span-5">
+          <ArrivalsDeparturesPanel
+            arrivals={data.todaysArrivals}
+            departures={data.todaysDepartures}
+            upcoming={data.upcomingReservations}
+            dateFilter={dateFilter}
+          />
+        </div>
+      </div>
 
-      {/* 7. Financial Overview & Revenue Trend Visualizer */}
-      <RevenueOverview
-        financials={data.financials}
-        canViewFinancials={canViewFinancials}
+      {/* BAND 4: Slim 4-Card Department & Guest Pulse Strip */}
+      <DepartmentOverviewGrid
+        departments={data.departments}
+        executive={data.executive}
       />
 
-      {/* 8. Operational Department Overview (Housekeeping, Maintenance, F&B, Inventory) */}
-      <DepartmentOverviewGrid departments={data.departments} />
+      {/* BAND 5A (SuperAdmin Exclusive): Platform Errors, Security & RBAC Governance */}
+      {isSuperAdmin && data.governance && (
+        <SystemGovernancePanel governance={data.governance} />
+      )}
 
-      {/* 9. Recent Operational Activities Audit Feed */}
-      <RecentActivities activities={data.recentActivities} />
+      {/* BAND 5B: Management Approvals / Workforce + Live Operations Audit Feed */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+        <div className="lg:col-span-5">
+          <ExecutiveApprovalsCard executive={data.executive} />
+        </div>
+        <div className="lg:col-span-7">
+          <RecentActivities activities={data.recentActivities} />
+        </div>
+      </div>
     </div>
   );
 }
