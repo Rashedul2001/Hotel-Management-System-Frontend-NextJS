@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useForm, Controller } from "react-hook-form";
 import Link from "next/link";
 import { useReactToPrint } from "react-to-print";
 import { RoleGuard } from "@/providers/role-guard";
@@ -21,6 +22,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   getCashierTransactions,
   settlePayment,
@@ -53,11 +62,25 @@ function FrontDeskCashierConsole() {
   });
 
   // Payment settle modal
-  const [settlingFolio, setSettlingFolio] = useState<{ id: string; guestName: string; amount: number; roomNumber: number } | null>(null);
-  const [settleAmountInput, setSettleAmountInput] = useState<string>("");
-  const [paymentMethod, setPaymentMethod] = useState("Cash");
-  const [paymentNote, setPaymentNote] = useState("");
+  const [settlingFolio, setSettlingFolio] = useState<{
+    id: string;
+    guestName: string;
+    amount: number;
+    roomNumber: number;
+  } | null>(null);
   const [submittingPayment, setSubmittingPayment] = useState(false);
+
+  const settleForm = useForm<{
+    amount: string;
+    paymentMethod: string;
+    note: string;
+  }>({
+    defaultValues: {
+      amount: "",
+      paymentMethod: "Cash",
+      note: "",
+    },
+  });
 
   const fetchCashierData = useCallback(async () => {
     try {
@@ -76,11 +99,14 @@ function FrontDeskCashierConsole() {
     return () => window.clearTimeout(t);
   }, [fetchCashierData]);
 
-  const handleSettle = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSettle = async (values: {
+    amount: string;
+    paymentMethod: string;
+    note: string;
+  }) => {
     if (!settlingFolio) return;
 
-    const numericAmount = Number(settleAmountInput) || settlingFolio.amount;
+    const numericAmount = Number(values.amount) || settlingFolio.amount;
     if (numericAmount <= 0) {
       toast.error("Settlement amount must be positive.");
       return;
@@ -88,10 +114,17 @@ function FrontDeskCashierConsole() {
 
     try {
       setSubmittingPayment(true);
-      await settlePayment(settlingFolio.id, paymentMethod, numericAmount, paymentNote);
-      toast.success(`Payment of ${formatBDT(numericAmount)} recorded for ${settlingFolio.guestName} (Room #${settlingFolio.roomNumber})!`);
+      await settlePayment(
+        settlingFolio.id,
+        values.paymentMethod,
+        numericAmount,
+        values.note
+      );
+      toast.success(
+        `Payment of ${formatBDT(numericAmount)} recorded for ${settlingFolio.guestName} (Room #${settlingFolio.roomNumber})!`
+      );
       setSettlingFolio(null);
-      setPaymentNote("");
+      settleForm.reset({ amount: "", paymentMethod: "Cash", note: "" });
       fetchCashierData();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Payment settlement failed");
@@ -236,37 +269,34 @@ function FrontDeskCashierConsole() {
 
       {/* Tabs & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-2xl bg-card border border-border">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setActiveTab("settled")}
-            className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-              activeTab === "settled"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted"
-            }`}
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            Settled Transactions
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
-              {transactions.length}
-            </span>
-          </button>
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as "settled" | "pending")}
+        >
+          <TabsList className="h-auto bg-transparent p-0 flex items-center gap-2">
+            <TabsTrigger
+              value="settled"
+              className="h-auto flex-none px-4 py-1.5 rounded-xl text-xs font-bold gap-1.5 text-muted-foreground hover:text-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Settled Transactions
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
+                {transactions.length}
+              </span>
+            </TabsTrigger>
 
-          <button
-            onClick={() => setActiveTab("pending")}
-            className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-              activeTab === "pending"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted"
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            Pending Folios (Balance Due)
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
-              {pendingFolios.length}
-            </span>
-          </button>
-        </div>
+            <TabsTrigger
+              value="pending"
+              className="h-auto flex-none px-4 py-1.5 rounded-xl text-xs font-bold gap-1.5 text-muted-foreground hover:text-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              Pending Folios (Balance Due)
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
+                {pendingFolios.length}
+              </span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         <div className="relative w-full sm:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -422,7 +452,11 @@ function FrontDeskCashierConsole() {
                             amount: due,
                             roomNumber: p.roomNumber,
                           });
-                          setSettleAmountInput(String(due));
+                          settleForm.reset({
+                            amount: String(due),
+                            paymentMethod: "Cash",
+                            note: "",
+                          });
                         }}
                         className="rounded-xl text-xs font-bold gap-1 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs h-8 px-3"
                       >
@@ -438,93 +472,100 @@ function FrontDeskCashierConsole() {
       )}
 
       {/* Settle Bill Modal */}
-      {settlingFolio && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm animate-in fade-in">
-          <div className="fixed inset-0" onClick={() => setSettlingFolio(null)} />
-
-          <div className="relative w-full max-w-md bg-card text-card-foreground rounded-3xl shadow-2xl border border-border overflow-hidden z-10 flex flex-col">
-            <div className="p-5 border-b border-border flex items-center justify-between bg-muted/40">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                  <DollarSign className="w-5 h-5" />
+      <Dialog open={Boolean(settlingFolio)} onOpenChange={(open) => !open && setSettlingFolio(null)}>
+        <DialogContent className="sm:max-w-md rounded-3xl p-0 overflow-hidden gap-0">
+          {settlingFolio && (
+            <>
+              <div className="p-5 border-b border-border flex items-center justify-between bg-muted/40">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                    <DollarSign className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-base font-bold text-foreground">Settle Guest Folio</DialogTitle>
+                    <DialogDescription className="text-xs text-muted-foreground">
+                      Room #{settlingFolio.roomNumber} • {settlingFolio.guestName}
+                    </DialogDescription>
+                  </div>
                 </div>
+              </div>
+
+              <form onSubmit={settleForm.handleSubmit(handleSettle)} className="p-5 sm:p-6 space-y-4 text-xs">
+                <div className="p-4 rounded-2xl bg-muted/30 border border-border text-center">
+                  <span className="text-xs text-muted-foreground block font-medium">Outstanding Balance Due</span>
+                  <p className="text-2xl font-black text-primary mt-1">{formatBDT(settlingFolio.amount)}</p>
+                </div>
+
                 <div>
-                  <h3 className="text-base font-bold text-foreground">Settle Guest Folio</h3>
-                  <p className="text-xs text-muted-foreground">Room #{settlingFolio.roomNumber} • {settlingFolio.guestName}</p>
+                  <label className="font-semibold text-foreground mb-1 block">Amount Collected (BDT) *</label>
+                  <Input
+                    type="number"
+                    min={1}
+                    step="any"
+                    {...settleForm.register("amount", { required: true })}
+                    className="rounded-xl h-9 text-xs font-bold"
+                  />
                 </div>
-              </div>
-            </div>
 
-            <form onSubmit={handleSettle} className="p-5 sm:p-6 space-y-4 text-xs">
-              <div className="p-4 rounded-2xl bg-muted/30 border border-border text-center">
-                <span className="text-xs text-muted-foreground block font-medium">Outstanding Balance Due</span>
-                <p className="text-2xl font-black text-primary mt-1">{formatBDT(settlingFolio.amount)}</p>
-              </div>
+                <div>
+                  <label className="font-semibold text-foreground mb-1 block">Payment Tender Method *</label>
+                  <Controller
+                    control={settleForm.control}
+                    name="paymentMethod"
+                    render={({ field }) => (
+                      <AppSelect
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        options={[
+                          { value: "Cash", label: "Cash (Front Desk Drawer)" },
+                          { value: "Credit Card", label: "Credit Card (POS Terminal)" },
+                          { value: "Debit Card", label: "Debit Card" },
+                          { value: "Bank Wire", label: "Bank Wire Transfer" },
+                        ]}
+                        className="h-10 rounded-xl px-3 text-xs"
+                      />
+                    )}
+                  />
+                </div>
 
-              <div>
-                <label className="font-semibold text-foreground mb-1 block">Amount Collected (BDT) *</label>
-                <Input
-                  type="number"
-                  min={1}
-                  step="any"
-                  value={settleAmountInput}
-                  onChange={(e) => setSettleAmountInput(e.target.value)}
-                  className="rounded-xl h-9 text-xs font-bold"
-                />
-              </div>
+                <div>
+                  <label className="font-semibold text-foreground mb-1 block">Receipt Remarks / Authorization</label>
+                  <Input
+                    placeholder="e.g. Paid in cash at desk, Auth Code 449210..."
+                    {...settleForm.register("note")}
+                    className="rounded-xl h-9 text-xs"
+                  />
+                </div>
 
-              <div>
-                <label className="font-semibold text-foreground mb-1 block">Payment Tender Method *</label>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full h-10 rounded-xl border border-input bg-background px-3 py-1 text-xs shadow-xs"
-                >
-                  <option value="Cash">Cash (Front Desk Drawer)</option>
-                  <option value="Credit Card">Credit Card (POS Terminal)</option>
-                  <option value="Debit Card">Debit Card</option>
-                  <option value="Bank Wire">Bank Wire Transfer</option>
-                </select>
-              </div>
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSettlingFolio(null)}
+                    disabled={submittingPayment}
+                    className="rounded-xl text-xs"
+                  >
+                    Cancel
+                  </Button>
 
-              <div>
-                <label className="font-semibold text-foreground mb-1 block">Receipt Remarks / Authorization</label>
-                <Input
-                  placeholder="e.g. Paid in cash at desk, Auth Code 449210..."
-                  value={paymentNote}
-                  onChange={(e) => setPaymentNote(e.target.value)}
-                  className="rounded-xl h-9 text-xs"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setSettlingFolio(null)}
-                  disabled={submittingPayment}
-                  className="rounded-xl text-xs"
-                >
-                  Cancel
-                </Button>
-
-                <Button
-                  type="submit"
-                  disabled={submittingPayment}
-                  className="rounded-xl text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
-                >
-                  {submittingPayment ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Check className="w-3.5 h-3.5" />
-                  )}
-                  Confirm Payment
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                  <Button
+                    type="submit"
+                    disabled={submittingPayment}
+                    className="rounded-xl text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                  >
+                    {submittingPayment ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Check className="w-3.5 h-3.5" />
+                    )}
+                    Confirm Payment
+                  </Button>
+                </div>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Hidden Official Receipt Print Layout (captured cleanly via react-to-print) */}
       <div className="hidden">

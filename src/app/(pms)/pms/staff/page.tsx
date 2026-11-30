@@ -6,23 +6,20 @@ import {
   Users,
   UserPlus,
   Search,
-  Filter,
   RefreshCw,
   Building2,
-  Calendar,
   Clock,
-  MoreVertical,
   Edit,
   Trash2,
-  Shield,
   Eye,
   CheckCircle2,
   AlertCircle,
   Clock4,
-  DollarSign,
+  Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppSelect } from "@/components/ui/app-select";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
   getStaffList,
@@ -30,7 +27,6 @@ import {
   getDepartments,
   getDesignations,
   deleteStaff,
-  updateStaffStatus,
   type StaffMember,
   type StaffSummary,
   type Department,
@@ -40,8 +36,25 @@ import { StaffFormModal } from "@/components/pms/staff/staff-form-modal";
 import { formatBDT } from "@/lib/dashboard-api";
 import { useAuth } from "@/providers/AuthContext";
 import { ROLES } from "@/lib/roles";
-import { Lock } from "lucide-react";
 import { toast } from "sonner";
+
+const STATUS_FILTER_OPTIONS = [
+  { value: "all", label: "All Employment Statuses" },
+  { value: "Active", label: "Active" },
+  { value: "On Leave", label: "On Leave" },
+  { value: "Probation", label: "Probation" },
+  { value: "Suspended", label: "Suspended" },
+  { value: "Terminated", label: "Terminated" },
+];
+
+const SHIFT_FILTER_OPTIONS = [
+  { value: "all", label: "All Shifts" },
+  { value: "Morning", label: "Morning Shift" },
+  { value: "Evening", label: "Evening Shift" },
+  { value: "Night", label: "Night Shift" },
+  { value: "General", label: "General (09:00 - 18:00)" },
+  { value: "Flexible", label: "Flexible / On-Call" },
+];
 
 export default function StaffDirectoryPage() {
   const { user: currentUser } = useAuth();
@@ -115,16 +128,6 @@ export default function StaffDirectoryPage() {
     }
   };
 
-  const handleQuickStatus = async (staff: StaffMember, nextStatus: string) => {
-    try {
-      await updateStaffStatus(staff.id, nextStatus);
-      toast.success(`${staff.fullName} status updated to ${nextStatus}.`);
-      loadData();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to update status.");
-    }
-  };
-
   const getStatusBadge = (st: string) => {
     switch (st.toLowerCase()) {
       case "active":
@@ -140,9 +143,13 @@ export default function StaffDirectoryPage() {
     }
   };
 
+  const departmentOptions = [
+    { value: "", label: "All Departments" },
+    ...departments.map((d) => ({ value: d.id, label: `${d.name} (${d.code})` })),
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -174,7 +181,6 @@ export default function StaffDirectoryPage() {
         </div>
       </div>
 
-      {/* KPI Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-card border border-border shadow-sm">
           <div className="flex items-center justify-between">
@@ -241,48 +247,30 @@ export default function StaffDirectoryPage() {
           </div>
 
           <div>
-            <select
+            <AppSelect
               value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-            >
-              <option value="">All Departments</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.code})
-                </option>
-              ))}
-            </select>
+              onValueChange={setDepartmentId}
+              options={departmentOptions}
+              className="h-9 rounded-md px-3 text-sm"
+            />
           </div>
 
           <div>
-            <select
+            <AppSelect
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-            >
-              <option value="all">All Employment Statuses</option>
-              <option value="Active">Active</option>
-              <option value="On Leave">On Leave</option>
-              <option value="Probation">Probation</option>
-              <option value="Suspended">Suspended</option>
-              <option value="Terminated">Terminated</option>
-            </select>
+              onValueChange={setStatus}
+              options={STATUS_FILTER_OPTIONS}
+              className="h-9 rounded-md px-3 text-sm"
+            />
           </div>
 
           <div>
-            <select
+            <AppSelect
               value={shift}
-              onChange={(e) => setShift(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-            >
-              <option value="all">All Shifts</option>
-              <option value="Morning">Morning Shift</option>
-              <option value="Evening">Evening Shift</option>
-              <option value="Night">Night Shift</option>
-              <option value="General">General (09:00 - 18:00)</option>
-              <option value="Flexible">Flexible / On-Call</option>
-            </select>
+              onValueChange={setShift}
+              options={SHIFT_FILTER_OPTIONS}
+              className="h-9 rounded-md px-3 text-sm"
+            />
           </div>
         </div>
       </div>
@@ -320,7 +308,6 @@ export default function StaffDirectoryPage() {
               ) : (
                 staffList.map((member) => (
                   <tr key={member.id} className="hover:bg-muted/30 transition-colors">
-                    {/* Name & Code */}
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full bg-primary/10 text-primary font-semibold flex items-center justify-center text-xs shrink-0">
@@ -341,7 +328,6 @@ export default function StaffDirectoryPage() {
                       </div>
                     </td>
 
-                    {/* Department */}
                     <td className="px-4 py-3.5">
                       {member.departmentName ? (
                         <div className="flex items-center gap-1.5 text-foreground">
@@ -356,14 +342,12 @@ export default function StaffDirectoryPage() {
                       )}
                     </td>
 
-                    {/* Designation */}
                     <td className="px-4 py-3.5">
                       <span className="font-medium text-foreground">
                         {member.designationTitle || "Staff"}
                       </span>
                     </td>
 
-                    {/* Shift & Type */}
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-1.5 text-xs text-foreground">
                         <Clock className="w-3.5 h-3.5 text-muted-foreground" />
@@ -374,12 +358,10 @@ export default function StaffDirectoryPage() {
                       </span>
                     </td>
 
-                    {/* Salary */}
                     <td className="px-4 py-3.5 font-medium text-foreground">
                       {member.salary ? formatBDT(member.salary) : "—"}
                     </td>
 
-                    {/* Status */}
                     <td className="px-4 py-3.5">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${getStatusBadge(
@@ -390,7 +372,6 @@ export default function StaffDirectoryPage() {
                       </span>
                     </td>
 
-                    {/* Actions */}
                     <td className="px-5 py-3.5 text-right">
                       {member.isProtectedSuperAdmin && !callerIsSuperAdmin ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 border border-purple-500/20 px-2.5 py-1 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
@@ -441,7 +422,6 @@ export default function StaffDirectoryPage() {
         </div>
       </div>
 
-      {/* Staff Form Modal */}
       <StaffFormModal
         open={formOpen}
         onClose={() => setFormOpen(false)}
@@ -451,7 +431,6 @@ export default function StaffDirectoryPage() {
         onSuccess={loadData}
       />
 
-      {/* Confirm Delete Modal */}
       <ConfirmModal
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}

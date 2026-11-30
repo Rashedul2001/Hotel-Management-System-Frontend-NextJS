@@ -6,14 +6,13 @@ import {
   Plus,
   RefreshCw,
   Building2,
-  Users,
-  DollarSign,
   Edit,
   Trash2,
   Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppSelect } from "@/components/ui/app-select";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
   getDesignations,
@@ -31,15 +30,12 @@ export default function DesignationsPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Filters
   const [search, setSearch] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
 
-  // Modals
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedDesignation, setSelectedDesignation] = useState<Designation | null>(null);
 
-  // Delete Confirm
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteTitle, setDeleteTitle] = useState("");
@@ -107,9 +103,13 @@ export default function DesignationsPage() {
     }
   };
 
+  const departmentOptions = [
+    { value: "", label: "All Departments" },
+    ...departments.map((d) => ({ value: d.id, label: `${d.name} (${d.code})` })),
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -154,22 +154,15 @@ export default function DesignationsPage() {
         </div>
 
         <div className="sm:w-64">
-          <select
+          <AppSelect
             value={deptFilter}
-            onChange={(e) => setDeptFilter(e.target.value)}
-            className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-          >
-            <option value="">All Departments</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ({d.code})
-              </option>
-            ))}
-          </select>
+            onValueChange={setDeptFilter}
+            options={departmentOptions}
+            className="h-9 rounded-md px-3 text-sm"
+          />
         </div>
       </div>
 
-      {/* Designations Table */}
       <div className="rounded-2xl bg-card border border-border shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -277,7 +270,6 @@ export default function DesignationsPage() {
         </div>
       </div>
 
-      {/* Designation Modal */}
       <DesignationFormModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -286,7 +278,6 @@ export default function DesignationsPage() {
         onSuccess={loadData}
       />
 
-      {/* Delete Confirm */}
       <ConfirmModal
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}

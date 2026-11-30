@@ -21,6 +21,7 @@ import {
   CarouselPrevious,
 } from "@/components/ui/carousel";
 import { getRoomReviews, type ReviewItem } from "@/lib/settings-api";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 interface RoomReviewsModalProps {
   open: boolean;
@@ -72,13 +73,22 @@ export function RoomReviewsModal({
     };
   }, [open, roomId]);
 
-  if (!open) return null;
-
   const displayRating = averageRating ? averageRating.toFixed(1) : "5.0";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="relative w-full max-w-5xl rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl space-y-6 my-8 animate-in fade-in zoom-in-95 duration-200">
+    <Dialog
+      open={open}
+      onOpenChange={(val) => {
+        if (!val) onClose();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="w-full max-w-5xl sm:max-w-5xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl space-y-6 block"
+      >
+        <DialogTitle className="sr-only">
+          Verified Guest Reviews - {roomName}
+        </DialogTitle>
         {/* Close Button */}
         <button
           type="button"
@@ -229,10 +239,10 @@ export function RoomReviewsModal({
         {/* Modal Footer Note */}
         <div className="border-t border-border pt-4 text-center">
           <p className="text-[11px] text-muted-foreground">
-            Guests can review their stay from the "Past Bookings" section after completing their stay at Hotel Velora.
+            Guests can review their stay from the &ldquo;Past Bookings&rdquo; section after completing their stay at Hotel Velora.
           </p>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

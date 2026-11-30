@@ -26,6 +26,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppSelect } from "@/components/ui/app-select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   getAuditLogs,
   getAuditLogSummary,
@@ -526,63 +534,72 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
           </div>
 
           {activeTab === "user-activity" ? (
-            <select
-              value={categoryFilter}
-              onChange={(e) => {
-                setCategoryFilter(e.target.value);
-                setPage(1);
-              }}
-              className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="All">All Categories</option>
-              <option value="Authentication">Authentication</option>
-              <option value="Users">Users</option>
-              <option value="Staff">Staff</option>
-              <option value="Departments">Departments</option>
-              <option value="Reservations">Reservations</option>
-              <option value="FrontDesk">Front Desk</option>
-              <option value="Payments">Payments</option>
-              <option value="RoomService">Room Service</option>
-              <option value="Roles">Roles & Access</option>
-              <option value="Security">Security</option>
-              <option value="Rooms">Rooms</option>
-              <option value="SystemSettings">System Settings</option>
-              <option value="Gallery">Gallery</option>
-              <option value="Communications">Communications</option>
-            </select>
+            <div className="w-44">
+              <AppSelect
+                value={categoryFilter}
+                onValueChange={(v) => {
+                  setCategoryFilter(v);
+                  setPage(1);
+                }}
+                options={[
+                  { value: "All", label: "All Categories" },
+                  { value: "Authentication", label: "Authentication" },
+                  { value: "Users", label: "Users" },
+                  { value: "Staff", label: "Staff" },
+                  { value: "Departments", label: "Departments" },
+                  { value: "Reservations", label: "Reservations" },
+                  { value: "FrontDesk", label: "Front Desk" },
+                  { value: "Payments", label: "Payments" },
+                  { value: "RoomService", label: "Room Service" },
+                  { value: "Roles", label: "Roles & Access" },
+                  { value: "Security", label: "Security" },
+                  { value: "Rooms", label: "Rooms" },
+                  { value: "SystemSettings", label: "System Settings" },
+                  { value: "Gallery", label: "Gallery" },
+                  { value: "Communications", label: "Communications" },
+                ]}
+                className="h-9 rounded-md px-3 text-sm"
+              />
+            </div>
           ) : null}
 
           {activeTab === "events" ? (
-            <select
-              value={levelFilter}
-              onChange={(e) => {
-                setLevelFilter(e.target.value);
-                setPage(1);
-              }}
-              className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="All">All Levels</option>
-              <option value="Information">Information</option>
-              <option value="Warning">Warning</option>
-              <option value="Error">Error</option>
-              <option value="Fatal">Fatal</option>
-            </select>
+            <div className="w-40">
+              <AppSelect
+                value={levelFilter}
+                onValueChange={(v) => {
+                  setLevelFilter(v);
+                  setPage(1);
+                }}
+                options={[
+                  { value: "All", label: "All Levels" },
+                  { value: "Information", label: "Information" },
+                  { value: "Warning", label: "Warning" },
+                  { value: "Error", label: "Error" },
+                  { value: "Fatal", label: "Fatal" },
+                ]}
+                className="h-9 rounded-md px-3 text-sm"
+              />
+            </div>
           ) : null}
 
           {activeTab === "client-errors" ? (
-            <select
-              value={levelFilter}
-              onChange={(e) => {
-                setLevelFilter(e.target.value);
-                setPage(1);
-              }}
-              className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="All">All Severities</option>
-              <option value="Error">Error</option>
-              <option value="Warning">Warning</option>
-              <option value="Critical">Critical</option>
-            </select>
+            <div className="w-40">
+              <AppSelect
+                value={levelFilter}
+                onValueChange={(v) => {
+                  setLevelFilter(v);
+                  setPage(1);
+                }}
+                options={[
+                  { value: "All", label: "All Severities" },
+                  { value: "Error", label: "Error" },
+                  { value: "Warning", label: "Warning" },
+                  { value: "Critical", label: "Critical" },
+                ]}
+                className="h-9 rounded-md px-3 text-sm"
+              />
+            </div>
           ) : null}
         </div>
 
@@ -916,262 +933,238 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
       {/* ========================================================= */}
       {/* AUDIT LOG DETAILS / DIFF MODAL                            */}
       {/* ========================================================= */}
-      {selectedAuditLog ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-2xl rounded-2xl border bg-card p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-foreground">Audit Log Inspection</h3>
-                <p className="text-xs text-muted-foreground">ID: {selectedAuditLog.id}</p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelectedAuditLog(null)}
-                className="h-8 w-8 p-0"
-              >
-                ✕
-              </Button>
-            </div>
+      <Dialog open={Boolean(selectedAuditLog)} onOpenChange={(open) => !open && setSelectedAuditLog(null)}>
+        <DialogContent className="sm:max-w-2xl rounded-2xl p-6 max-h-[90vh] overflow-y-auto gap-0">
+          {selectedAuditLog ? (
+            <>
+              <DialogHeader className="border-b pb-4 text-left">
+                <DialogTitle className="text-lg font-bold text-foreground">Audit Log Inspection</DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">ID: {selectedAuditLog.id}</DialogDescription>
+              </DialogHeader>
 
-            <div className="mt-4 space-y-4 text-sm">
-              <div className="grid grid-cols-2 gap-3 rounded-xl bg-muted/40 p-3 text-xs">
-                <div>
-                  <span className="text-muted-foreground">Category:</span>{" "}
-                  <strong className="text-foreground">{selectedAuditLog.category}</strong>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Action:</span>{" "}
-                  <strong className="text-foreground">{selectedAuditLog.action}</strong>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Actor:</span>{" "}
-                  <strong className="text-foreground">
-                    {selectedAuditLog.userName} ({selectedAuditLog.userEmail ?? "System"})
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Timestamp:</span>{" "}
-                  <span className="font-mono">{formatDate(selectedAuditLog.timestamp)}</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Entity:</span>{" "}
-                  <span className="font-mono">
-                    {selectedAuditLog.entityName} {selectedAuditLog.entityId ? `#${selectedAuditLog.entityId}` : ""}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">IP Address:</span>{" "}
-                  <span className="font-mono">{selectedAuditLog.ipAddress ?? "—"}</span>
-                </div>
-              </div>
-
-              {selectedAuditLog.details ? (
-                <div>
-                  <label className="text-xs font-semibold uppercase text-muted-foreground">Activity Summary</label>
-                  <p className="mt-1 rounded-lg border bg-muted/20 p-2.5 text-sm font-medium">{selectedAuditLog.details}</p>
-                </div>
-              ) : null}
-
-              {selectedAuditLog.oldValues || selectedAuditLog.newValues ? (
-                <div className="space-y-3">
-                  <label className="text-xs font-semibold uppercase text-muted-foreground">State Changes (Diff)</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {selectedAuditLog.oldValues ? (
-                      <div>
-                        <div className="mb-1 text-xs font-semibold text-rose-500">Previous Values (Before)</div>
-                        <pre className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs font-mono text-foreground overflow-x-auto max-h-48">
-                          {(() => {
-                            try {
-                              return JSON.stringify(JSON.parse(selectedAuditLog.oldValues), null, 2);
-                            } catch {
-                              return selectedAuditLog.oldValues;
-                            }
-                          })()}
-                        </pre>
-                      </div>
-                    ) : null}
-
-                    {selectedAuditLog.newValues ? (
-                      <div className={selectedAuditLog.oldValues ? "" : "sm:col-span-2"}>
-                        <div className="mb-1 text-xs font-semibold text-emerald-500">Updated Values (After)</div>
-                        <pre className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs font-mono text-foreground overflow-x-auto max-h-48">
-                          {(() => {
-                            try {
-                              return JSON.stringify(JSON.parse(selectedAuditLog.newValues), null, 2);
-                            } catch {
-                              return selectedAuditLog.newValues;
-                            }
-                          })()}
-                        </pre>
-                      </div>
-                    ) : null}
+              <div className="mt-4 space-y-4 text-sm">
+                <div className="grid grid-cols-2 gap-3 rounded-xl bg-muted/40 p-3 text-xs">
+                  <div>
+                    <span className="text-muted-foreground">Category:</span>{" "}
+                    <strong className="text-foreground">{selectedAuditLog.category}</strong>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Action:</span>{" "}
+                    <strong className="text-foreground">{selectedAuditLog.action}</strong>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Actor:</span>{" "}
+                    <strong className="text-foreground">
+                      {selectedAuditLog.userName} ({selectedAuditLog.userEmail ?? "System"})
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Timestamp:</span>{" "}
+                    <span className="font-mono">{formatDate(selectedAuditLog.timestamp)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Entity:</span>{" "}
+                    <span className="font-mono">
+                      {selectedAuditLog.entityName} {selectedAuditLog.entityId ? `#${selectedAuditLog.entityId}` : ""}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">IP Address:</span>{" "}
+                    <span className="font-mono">{selectedAuditLog.ipAddress ?? "—"}</span>
                   </div>
                 </div>
-              ) : null}
 
-              {selectedAuditLog.userAgent ? (
-                <div>
-                  <label className="text-xs font-semibold uppercase text-muted-foreground">Client User Agent</label>
-                  <p className="mt-1 font-mono text-xs text-muted-foreground break-all rounded-lg border bg-muted/20 p-2">
-                    {selectedAuditLog.userAgent}
-                  </p>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="mt-6 flex justify-end">
-              <Button onClick={() => setSelectedAuditLog(null)}>Close</Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* ========================================================= */}
-      {/* SERILOG SYSTEM LOG INSPECTION MODAL                      */}
-      {/* ========================================================= */}
-      {selectedSystemLog ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-2xl rounded-2xl border bg-card p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-foreground">Serilog System Event</h3>
-                <p className="text-xs text-muted-foreground">Level: {selectedSystemLog.logLevel}</p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelectedSystemLog(null)}
-                className="h-8 w-8 p-0"
-              >
-                ✕
-              </Button>
-            </div>
-
-            <div className="mt-4 space-y-4 text-sm">
-              <div className="rounded-xl bg-muted/40 p-3 text-xs space-y-2">
-                <div>
-                  <span className="text-muted-foreground">Timestamp:</span>{" "}
-                  <span className="font-mono">{formatDate(selectedSystemLog.timestamp)}</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Source Context:</span>{" "}
-                  <span className="font-mono">{selectedSystemLog.sourceContext || "System"}</span>
-                </div>
-                {selectedSystemLog.traceId ? (
+                {selectedAuditLog.details ? (
                   <div>
-                    <span className="text-muted-foreground">Trace ID:</span>{" "}
-                    <span className="font-mono">{selectedSystemLog.traceId}</span>
+                    <label className="text-xs font-semibold uppercase text-muted-foreground">Activity Summary</label>
+                    <p className="mt-1 rounded-lg border bg-muted/20 p-2.5 text-sm font-medium">{selectedAuditLog.details}</p>
+                  </div>
+                ) : null}
+
+                {selectedAuditLog.oldValues || selectedAuditLog.newValues ? (
+                  <div className="space-y-3">
+                    <label className="text-xs font-semibold uppercase text-muted-foreground">State Changes (Diff)</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {selectedAuditLog.oldValues ? (
+                        <div>
+                          <div className="mb-1 text-xs font-semibold text-rose-500">Previous Values (Before)</div>
+                          <pre className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs font-mono text-foreground overflow-x-auto max-h-48">
+                            {(() => {
+                              try {
+                                return JSON.stringify(JSON.parse(selectedAuditLog.oldValues), null, 2);
+                              } catch {
+                                return selectedAuditLog.oldValues;
+                              }
+                            })()}
+                          </pre>
+                        </div>
+                      ) : null}
+
+                      {selectedAuditLog.newValues ? (
+                        <div className={selectedAuditLog.oldValues ? "" : "sm:col-span-2"}>
+                          <div className="mb-1 text-xs font-semibold text-emerald-500">Updated Values (After)</div>
+                          <pre className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs font-mono text-foreground overflow-x-auto max-h-48">
+                            {(() => {
+                              try {
+                                return JSON.stringify(JSON.parse(selectedAuditLog.newValues), null, 2);
+                              } catch {
+                                return selectedAuditLog.newValues;
+                              }
+                            })()}
+                          </pre>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+
+                {selectedAuditLog.userAgent ? (
+                  <div>
+                    <label className="text-xs font-semibold uppercase text-muted-foreground">Client User Agent</label>
+                    <p className="mt-1 font-mono text-xs text-muted-foreground break-all rounded-lg border bg-muted/20 p-2">
+                      {selectedAuditLog.userAgent}
+                    </p>
                   </div>
                 ) : null}
               </div>
 
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Event Message</label>
-                <p className="mt-1 rounded-lg border bg-muted/20 p-3 font-mono text-sm break-words">
-                  {selectedSystemLog.message}
-                </p>
+              <div className="mt-6 flex justify-end">
+                <Button onClick={() => setSelectedAuditLog(null)}>Close</Button>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================= */}
+      {/* SERILOG SYSTEM LOG INSPECTION MODAL                      */}
+      {/* ========================================================= */}
+      <Dialog open={Boolean(selectedSystemLog)} onOpenChange={(open) => !open && setSelectedSystemLog(null)}>
+        <DialogContent className="sm:max-w-2xl rounded-2xl p-6 max-h-[90vh] overflow-y-auto gap-0">
+          {selectedSystemLog ? (
+            <>
+              <DialogHeader className="border-b pb-4 text-left">
+                <DialogTitle className="text-lg font-bold text-foreground">Serilog System Event</DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">Level: {selectedSystemLog.logLevel}</DialogDescription>
+              </DialogHeader>
+
+              <div className="mt-4 space-y-4 text-sm">
+                <div className="rounded-xl bg-muted/40 p-3 text-xs space-y-2">
+                  <div>
+                    <span className="text-muted-foreground">Timestamp:</span>{" "}
+                    <span className="font-mono">{formatDate(selectedSystemLog.timestamp)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Source Context:</span>{" "}
+                    <span className="font-mono">{selectedSystemLog.sourceContext || "System"}</span>
+                  </div>
+                  {selectedSystemLog.traceId ? (
+                    <div>
+                      <span className="text-muted-foreground">Trace ID:</span>{" "}
+                      <span className="font-mono">{selectedSystemLog.traceId}</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">Event Message</label>
+                  <p className="mt-1 rounded-lg border bg-muted/20 p-3 font-mono text-sm break-words">
+                    {selectedSystemLog.message}
+                  </p>
+                </div>
+
+                {selectedSystemLog.exception ? (
+                  <div>
+                    <label className="text-xs font-semibold uppercase text-rose-500">Exception Stack Trace</label>
+                    <pre className="mt-1 rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs font-mono text-rose-600 dark:text-rose-400 overflow-x-auto max-h-64">
+                      {selectedSystemLog.exception}
+                    </pre>
+                  </div>
+                ) : null}
+
+                {selectedSystemLog.properties ? (
+                  <div>
+                    <label className="text-xs font-semibold uppercase text-muted-foreground">Log Properties</label>
+                    <pre className="mt-1 rounded-lg border bg-muted/30 p-3 text-xs font-mono overflow-x-auto max-h-48">
+                      {selectedSystemLog.properties}
+                    </pre>
+                  </div>
+                ) : null}
               </div>
 
-              {selectedSystemLog.exception ? (
-                <div>
-                  <label className="text-xs font-semibold uppercase text-rose-500">Exception Stack Trace</label>
-                  <pre className="mt-1 rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs font-mono text-rose-600 dark:text-rose-400 overflow-x-auto max-h-64">
-                    {selectedSystemLog.exception}
-                  </pre>
-                </div>
-              ) : null}
-
-              {selectedSystemLog.properties ? (
-                <div>
-                  <label className="text-xs font-semibold uppercase text-muted-foreground">Log Properties</label>
-                  <pre className="mt-1 rounded-lg border bg-muted/30 p-3 text-xs font-mono overflow-x-auto max-h-48">
-                    {selectedSystemLog.properties}
-                  </pre>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="mt-6 flex justify-end">
-              <Button onClick={() => setSelectedSystemLog(null)}>Close</Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+              <div className="mt-6 flex justify-end">
+                <Button onClick={() => setSelectedSystemLog(null)}>Close</Button>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {/* ========================================================= */}
       {/* CLIENT ERROR INSPECTION MODAL                             */}
       {/* ========================================================= */}
-      {selectedClientError ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-2xl rounded-2xl border bg-card p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-foreground">Client Error Inspection</h3>
-                <p className="text-xs text-muted-foreground">Severity: {selectedClientError.severity}</p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelectedClientError(null)}
-                className="h-8 w-8 p-0"
-              >
-                ✕
-              </Button>
-            </div>
+      <Dialog open={Boolean(selectedClientError)} onOpenChange={(open) => !open && setSelectedClientError(null)}>
+        <DialogContent className="sm:max-w-2xl rounded-2xl p-6 max-h-[90vh] overflow-y-auto gap-0">
+          {selectedClientError ? (
+            <>
+              <DialogHeader className="border-b pb-4 text-left">
+                <DialogTitle className="text-lg font-bold text-foreground">Client Error Inspection</DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">Severity: {selectedClientError.severity}</DialogDescription>
+              </DialogHeader>
 
-            <div className="mt-4 space-y-4 text-sm">
-              <div className="rounded-xl bg-muted/40 p-3 text-xs space-y-2">
-                <div>
-                  <span className="text-muted-foreground">Timestamp:</span>{" "}
-                  <span className="font-mono">{formatDate(selectedClientError.timestamp)}</span>
+              <div className="mt-4 space-y-4 text-sm">
+                <div className="rounded-xl bg-muted/40 p-3 text-xs space-y-2">
+                  <div>
+                    <span className="text-muted-foreground">Timestamp:</span>{" "}
+                    <span className="font-mono">{formatDate(selectedClientError.timestamp)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">URL:</span>{" "}
+                    <span className="font-mono break-all">{selectedClientError.url || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Component / Source:</span>{" "}
+                    <span className="font-mono">{selectedClientError.component || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">User / IP:</span>{" "}
+                    <span>{selectedClientError.userEmail || selectedClientError.ipAddress || "Guest"}</span>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-muted-foreground">URL:</span>{" "}
-                  <span className="font-mono break-all">{selectedClientError.url || "—"}</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Component / Source:</span>{" "}
-                  <span className="font-mono">{selectedClientError.component || "—"}</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">User / IP:</span>{" "}
-                  <span>{selectedClientError.userEmail || selectedClientError.ipAddress || "Guest"}</span>
-                </div>
-              </div>
 
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Error Message</label>
-                <p className="mt-1 rounded-lg border bg-muted/20 p-3 font-mono text-sm break-words">
-                  {selectedClientError.message}
-                </p>
-              </div>
-
-              {selectedClientError.stack ? (
                 <div>
-                  <label className="text-xs font-semibold uppercase text-rose-500">Client Stack Trace</label>
-                  <pre className="mt-1 rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs font-mono text-rose-600 dark:text-rose-400 overflow-x-auto max-h-64">
-                    {selectedClientError.stack}
-                  </pre>
-                </div>
-              ) : null}
-
-              {selectedClientError.userAgent ? (
-                <div>
-                  <label className="text-xs font-semibold uppercase text-muted-foreground">Browser / User Agent</label>
-                  <p className="mt-1 font-mono text-xs text-muted-foreground break-all rounded-lg border bg-muted/20 p-2">
-                    {selectedClientError.userAgent}
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">Error Message</label>
+                  <p className="mt-1 rounded-lg border bg-muted/20 p-3 font-mono text-sm break-words">
+                    {selectedClientError.message}
                   </p>
                 </div>
-              ) : null}
-            </div>
 
-            <div className="mt-6 flex justify-end">
-              <Button onClick={() => setSelectedClientError(null)}>Close</Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+                {selectedClientError.stack ? (
+                  <div>
+                    <label className="text-xs font-semibold uppercase text-rose-500">Client Stack Trace</label>
+                    <pre className="mt-1 rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs font-mono text-rose-600 dark:text-rose-400 overflow-x-auto max-h-64">
+                      {selectedClientError.stack}
+                    </pre>
+                  </div>
+                ) : null}
+
+                {selectedClientError.userAgent ? (
+                  <div>
+                    <label className="text-xs font-semibold uppercase text-muted-foreground">Browser / User Agent</label>
+                    <p className="mt-1 font-mono text-xs text-muted-foreground break-all rounded-lg border bg-muted/20 p-2">
+                      {selectedClientError.userAgent}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="mt-6 flex justify-end">
+                <Button onClick={() => setSelectedClientError(null)}>Close</Button>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {/* ========================================================= */}
       {/* MANUAL RETENTION CLEANUP CONFIRMATION MODAL               */}

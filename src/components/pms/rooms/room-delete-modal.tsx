@@ -1,7 +1,14 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React from "react";
 import { FaTrash } from "react-icons/fa6";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { Room } from "@/types/room";
 
 interface RoomDeleteModalProps {
@@ -17,64 +24,62 @@ export function RoomDeleteModal({
   onClose,
   onConfirm,
 }: RoomDeleteModalProps) {
-  useEffect(() => {
-    if (!room) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !loading) onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [room, loading, onClose]);
-
-  if (!room) return null;
-
   return (
-    <div
-      className="z-50 fixed inset-0 flex justify-center items-center bg-black/50 backdrop-blur-sm p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !loading) onClose();
+    <Dialog
+      open={Boolean(room)}
+      onOpenChange={(open) => {
+        if (!open && !loading) onClose();
       }}
-      role="dialog"
-      aria-modal="true"
     >
-      <div className="bg-card shadow-2xl p-6 border border-border rounded-2xl w-full max-w-md text-card-foreground">
-        <div className="flex justify-center items-center bg-destructive/10 rounded-xl w-12 h-12 text-destructive">
-          <FaTrash />
-        </div>
+      <DialogContent
+        showCloseButton={false}
+        className="sm:max-w-md rounded-2xl p-6 gap-0"
+      >
+        {room && (
+          <>
+            <div className="flex justify-center items-center bg-destructive/10 rounded-xl w-12 h-12 text-destructive">
+              <FaTrash />
+            </div>
 
-        <h2 className="mt-5 font-bold text-foreground text-lg">Delete Room?</h2>
+            <DialogTitle className="mt-5 font-bold text-foreground text-lg">
+              Delete Room?
+            </DialogTitle>
 
-        <p className="mt-2 text-muted-foreground text-sm leading-6">
-          You are about to delete{" "}
-          <span className="font-semibold text-foreground">
-            Room {room.roomNumber} ({room.name})
-          </span>
-          . This action cannot be undone and will permanently remove room details and photos.
-        </p>
+            <DialogDescription className="mt-2 text-muted-foreground text-sm leading-6">
+              You are about to delete{" "}
+              <span className="font-semibold text-foreground">
+                Room {room.roomNumber} ({room.name})
+              </span>
+              . This action cannot be undone and will permanently remove room details and photos.
+            </DialogDescription>
 
-        <div className="flex sm:flex-row flex-col-reverse sm:justify-end gap-2 mt-6">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={onClose}
-            className="hover:bg-accent disabled:opacity-50 px-5 border border-border rounded-xl h-10 font-medium text-foreground text-sm transition"
-          >
-            Cancel
-          </button>
+            <div className="flex sm:flex-row flex-col-reverse sm:justify-end gap-2 mt-6">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading}
+                onClick={onClose}
+                className="px-5 rounded-xl h-10 font-medium text-sm"
+              >
+                Cancel
+              </Button>
 
-          <button
-            type="button"
-            disabled={loading}
-            onClick={onConfirm}
-            className="inline-flex justify-center items-center gap-2 bg-destructive hover:bg-destructive/90 disabled:opacity-60 px-5 rounded-xl h-10 font-semibold text-destructive-foreground text-sm transition"
-          >
-            {loading && (
-              <span className="border-2 border-white border-t-transparent rounded-full w-4 h-4 animate-spin" />
-            )}
-            Delete Room
-          </button>
-        </div>
-      </div>
-    </div>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={loading}
+                onClick={onConfirm}
+                className="px-5 rounded-xl h-10 font-semibold text-sm gap-2"
+              >
+                {loading && (
+                  <span className="border-2 border-white border-t-transparent rounded-full w-4 h-4 animate-spin" />
+                )}
+                Delete Room
+              </Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

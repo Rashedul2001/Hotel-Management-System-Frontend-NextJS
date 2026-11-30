@@ -6,6 +6,7 @@ import { BedDouble, CalendarCheck, Loader2, Search, Users, X } from "lucide-reac
 import { useDebouncedCallback } from "use-debounce";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
 
 interface GuestSearchResult {
   id: string;
@@ -207,7 +208,7 @@ export function PMSTopbarSearch() {
     <div ref={containerRef} className="relative flex flex-1 max-w-md mx-2 sm:mx-6">
       <div className="relative w-full">
         <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-        <input
+        <Input
           ref={inputRef}
           type="text"
           value={query}
@@ -233,7 +234,7 @@ export function PMSTopbarSearch() {
           aria-expanded={open}
           role="combobox"
           aria-controls="pms-global-search-results"
-          className="w-full h-9 rounded-xl border border-border/60 bg-accent/30 pl-9 pr-16 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors"
+          className="w-full h-9 rounded-xl border border-border/60 bg-accent/30 pl-9 pr-16 text-xs md:text-xs text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring transition-colors"
         />
 
         {hasQuery ? (

@@ -5,16 +5,15 @@ import {
   Banknote,
   TrendingUp,
   Search,
-  Filter,
   Save,
   RotateCcw,
   Loader2,
-  CheckCircle2,
-  ArrowUpDown,
-  Sparkles,
   SlidersHorizontal,
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
+import { Input } from "@/components/ui/input";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getRooms, updateRoomPrice } from "@/lib/admin-rooms-api";
 import { formatCurrency } from "@/lib/utils";
 import type { Room } from "@/types/room";
@@ -40,8 +39,8 @@ export default function RoomPricingPage() {
       setLoading(true);
       const data = await getRooms({ pageSize: 100 });
       setRooms(data.rooms);
-    } catch (err: any) {
-      errorToast("Error", err.message || "Failed to load room pricing data.");
+    } catch (err: unknown) {
+      errorToast("Error", err instanceof Error ? err.message : "Failed to load room pricing data.");
     } finally {
       setLoading(false);
     }
@@ -52,6 +51,9 @@ export default function RoomPricingPage() {
   }, []);
 
   const categories = ["All", ...Array.from(new Set(rooms.map((r) => r.category)))];
+  const bulkCategoryOptions = categories
+    .filter((c) => c !== "All")
+    .map((c) => ({ value: c, label: c }));
 
   const handlePriceChange = (roomId: string, val: string) => {
     const num = parseInt(val, 10);
@@ -80,8 +82,8 @@ export default function RoomPricingPage() {
         return next;
       });
       successToast("Price Updated", `Room ${room.roomNumber} price updated to ${formatCurrency(newPrice)}.`);
-    } catch (err: any) {
-      errorToast("Update Failed", err.message);
+    } catch (err: unknown) {
+      errorToast("Update Failed", err instanceof Error ? err.message : "Failed to update price.");
     } finally {
       setSavingId(null);
     }
@@ -114,8 +116,8 @@ export default function RoomPricingPage() {
       successToast("Bulk Pricing Applied", `Updated rates for ${matchingRooms.length} rooms.`);
       await loadRooms();
       setEditedPrices({});
-    } catch (err: any) {
-      errorToast("Bulk Update Error", err.message);
+    } catch (err: unknown) {
+      errorToast("Bulk Update Error", err instanceof Error ? err.message : "Failed to apply bulk rates.");
     } finally {
       setBulkApplying(false);
     }
@@ -169,43 +171,40 @@ export default function RoomPricingPage() {
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
               Room Category
             </label>
-            <select
+            <AppSelect
               value={bulkCategory}
-              onChange={(e) => setBulkCategory(e.target.value)}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-            >
-              {categories.filter((c) => c !== "All").map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onValueChange={setBulkCategory}
+              options={bulkCategoryOptions}
+              placeholder="Select category"
+              className="w-full rounded-xl border border-border bg-background px-3 h-9 text-xs text-foreground"
+            />
           </div>
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
               Adjustment Type
             </label>
-            <select
+            <AppSelect
               value={bulkAdjustmentType}
-              onChange={(e) => setBulkAdjustmentType(e.target.value as any)}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-            >
-              <option value="percent">Percentage Change (%)</option>
-              <option value="fixed">Fixed Amount (৳ BDT)</option>
-            </select>
+              onValueChange={(v) => setBulkAdjustmentType(v as "percent" | "fixed")}
+              options={[
+                { value: "percent", label: "Percentage Change (%)" },
+                { value: "fixed", label: "Fixed Amount (৳ BDT)" },
+              ]}
+              className="w-full rounded-xl border border-border bg-background px-3 h-9 text-xs text-foreground"
+            />
           </div>
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
               Adjustment Value ({bulkAdjustmentType === "percent" ? "+/- %" : "+/- ৳"})
             </label>
-            <input
+            <Input
               type="number"
               value={bulkValue}
               onChange={(e) => setBulkValue(Number(e.target.value))}
               placeholder="e.g. 10 or -5"
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full rounded-xl border border-border bg-background px-3 h-9 text-xs text-foreground shadow-none"
             />
           </div>
 
@@ -234,31 +233,28 @@ export default function RoomPricingPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <input
+          <Input
             type="text"
             placeholder="Search room number or name..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-border bg-background pl-10 pr-4 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-xl border border-border bg-background pl-10 pr-4 h-9 text-xs text-foreground placeholder:text-muted-foreground shadow-none"
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition shrink-0 ${
-                selectedCategory === cat
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+        <Tabs value={selectedCategory} onValueChange={setSelectedCategory}>
+          <TabsList className="h-auto bg-transparent p-0 flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+            {categories.map((cat) => (
+              <TabsTrigger
+                key={cat}
+                value={cat}
+                className="h-auto flex-none rounded-lg px-3 py-1.5 text-xs font-medium bg-muted text-muted-foreground hover:text-foreground shrink-0 data-active:bg-primary data-active:text-primary-foreground dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+              >
+                {cat}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* Pricing Table */}
@@ -319,16 +315,16 @@ export default function RoomPricingPage() {
 
                       <td className="px-6 py-4">
                         <div className="relative max-w-[150px]">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground z-10">
                             ৳
                           </span>
-                          <input
+                          <Input
                             type="number"
                             min={100}
                             max={50000}
                             value={draftPrice}
                             onChange={(e) => handlePriceChange(room.id, e.target.value)}
-                            className={`w-full rounded-xl border pl-7 pr-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary ${
+                            className={`w-full rounded-xl border pl-7 pr-3 py-1.5 h-8 text-xs text-foreground shadow-none ${
                               hasChanged
                                 ? "border-amber-500 bg-amber-500/10 font-bold"
                                 : "border-border bg-background"

@@ -10,6 +10,7 @@ import {
   type HousekeepingTask,
 } from "@/lib/housekeeping-api";
 import { Button } from "@/components/ui/button";
+import { AppSelect } from "@/components/ui/app-select";
 import { toast } from "sonner";
 
 export default function HousekeepingGuestRequestsPage() {
@@ -55,6 +56,11 @@ export default function HousekeepingGuestRequestsPage() {
       toast.error("Failed to update status.");
     }
   };
+
+  const staffOptions = [
+    { value: "", label: "Assign Staff..." },
+    ...staff.map((s) => ({ value: s.userId || s.fullName, label: s.fullName })),
+  ];
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto">
@@ -106,18 +112,16 @@ export default function HousekeepingGuestRequestsPage() {
                 {staff.length > 0 && r.status !== "Clean" && (
                   <div className="flex items-center gap-1.5">
                     <UserCheck className="w-3.5 h-3.5 text-muted-foreground" />
-                    <select
-                      value={r.assignedUserId || ""}
-                      onChange={(e) => e.target.value && handleAssign(r.id, e.target.value)}
-                      className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
-                    >
-                      <option value="">Assign Staff...</option>
-                      {staff.map((s) => (
-                        <option key={s.id} value={s.userId || s.fullName}>
-                          {s.fullName}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-40">
+                      <AppSelect
+                        value={r.assignedUserId || ""}
+                        onValueChange={(v) => {
+                          if (v) void handleAssign(r.id, v);
+                        }}
+                        options={staffOptions}
+                        className="h-8 rounded-lg px-2 text-xs"
+                      />
+                    </div>
                   </div>
                 )}
 

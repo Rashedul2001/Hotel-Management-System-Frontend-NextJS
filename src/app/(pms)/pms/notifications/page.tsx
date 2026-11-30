@@ -28,6 +28,8 @@ import {
   type NotificationItem,
 } from "@/lib/notifications-api";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { successToast, errorToast } from "@/components/ui/toast";
 
 export default function PMSNotificationsPage() {
@@ -179,41 +181,35 @@ export default function PMSNotificationsPage() {
 
       {/* Tabs & Search */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {[
-            { id: "all", label: "All" },
-            { id: "unread", label: `Unread (${unreadCount})` },
-            { id: "contact", label: "Inquiries" },
-            { id: "booking", label: "Bookings" },
-            { id: "warning", label: "Alerts" },
-            { id: "system", label: "System" },
-          ].map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0">
+          <TabsList className="h-auto bg-transparent p-0 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            {[
+              { id: "all", label: "All" },
+              { id: "unread", label: `Unread (${unreadCount})` },
+              { id: "contact", label: "Inquiries" },
+              { id: "booking", label: "Bookings" },
+              { id: "warning", label: "Alerts" },
+              { id: "system", label: "System" },
+            ].map((tab) => (
+              <TabsTrigger
                 key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
-                  active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/40"
-                }`}
+                value={tab.id}
+                className="h-auto flex-none shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold border border-border! bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 data-active:bg-primary data-active:text-primary-foreground data-active:border-primary! data-active:shadow-xs dark:data-active:bg-primary dark:data-active:text-primary-foreground"
               >
                 {tab.label}
-              </button>
-            );
-          })}
-        </div>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
         <div className="relative min-w-[240px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input
+          <Input
             type="text"
             placeholder="Search notifications..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full pl-9 pr-3 py-1.5 h-8 text-xs rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground shadow-none"
           />
         </div>
       </div>

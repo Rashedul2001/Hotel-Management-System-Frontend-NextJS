@@ -1,16 +1,23 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, Loader2, Award, Save } from "lucide-react";
+import React, { useEffect } from "react";
+import { useForm, Controller } from "react-hook-form";
+import { Loader2, Award, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { AppSelect } from "@/components/ui/app-select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   createDesignation,
   updateDesignation,
   type Designation,
   type Department,
-  type CreateDesignationInput,
 } from "@/lib/staff-api";
 import { toast } from "sonner";
 
@@ -22,6 +29,23 @@ interface DesignationFormModalProps {
   onSuccess: () => void;
 }
 
+type DesignationFormValues = {
+  title: string;
+  departmentId: string;
+  level: string;
+  description: string;
+  baseSalary: string;
+};
+
+const HIERARCHY_LEVEL_OPTIONS = [
+  { value: "Executive", label: "Executive" },
+  { value: "Management", label: "Management" },
+  { value: "Senior", label: "Senior" },
+  { value: "Mid-Level", label: "Mid-Level" },
+  { value: "Junior", label: "Junior" },
+  { value: "Entry", label: "Entry" },
+];
+
 export function DesignationFormModal({
   open,
   onClose,
@@ -31,138 +55,136 @@ export function DesignationFormModal({
 }: DesignationFormModalProps) {
   const isEdit = Boolean(designation);
 
-  const [formData, setFormData] = useState<CreateDesignationInput>({
-    title: "",
-    departmentId: "",
-    level: "Mid-Level",
-    description: "",
-    baseSalary: undefined,
+  const form = useForm<DesignationFormValues>({
+    defaultValues: {
+      title: "",
+      departmentId: "",
+      level: "Mid-Level",
+      description: "",
+      baseSalary: "",
+    },
   });
 
-  const [saving, setSaving] = useState(false);
-
   useEffect(() => {
+    if (!open) return;
     if (designation) {
-      setFormData({
+      form.reset({
         title: designation.title || "",
         departmentId: designation.departmentId || "",
         level: designation.level || "Mid-Level",
         description: designation.description || "",
-        baseSalary: designation.baseSalary ?? undefined,
+        baseSalary: designation.baseSalary !== undefined && designation.baseSalary !== null
+          ? String(designation.baseSalary)
+          : "",
       });
     } else {
-      setFormData({
+      form.reset({
         title: "",
         departmentId: departments[0]?.id || "",
         level: "Mid-Level",
         description: "",
-        baseSalary: undefined,
+        baseSalary: "",
       });
     }
-  }, [designation, open, departments]);
+  }, [designation, open, departments, form]);
 
-  if (!open) return null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.title.trim()) {
+  const handleSubmit = async (values: DesignationFormValues) => {
+    if (!values.title.trim()) {
       toast.error("Designation Title is required.");
       return;
     }
 
     try {
-      setSaving(true);
       const payload = {
-        title: formData.title.trim(),
-        departmentId: formData.departmentId || undefined,
-        level: formData.level,
-        description: formData.description?.trim() || undefined,
-        baseSalary: formData.baseSalary,
+        title: values.title.trim(),
+        departmentId: values.departmentId || undefined,
+        level: values.level,
+        description: values.description.trim() || undefined,
+        baseSalary: values.baseSalary ? parseFloat(values.baseSalary) : undefined,
       };
 
       if (isEdit && designation) {
         await updateDesignation(designation.id, payload);
-        toast.success(`Designation '${formData.title}' updated successfully.`);
+        toast.success(`Designation '${values.title}' updated successfully.`);
       } else {
         await createDesignation(payload);
-        toast.success(`Designation '${formData.title}' created successfully.`);
+        toast.success(`Designation '${values.title}' created successfully.`);
       }
       onSuccess();
       onClose();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to save designation.");
-    } finally {
-      setSaving(false);
     }
   };
 
+  const departmentOptions = [
+    { value: "", label: "Cross-department / General" },
+    ...departments.map((d) => ({ value: d.id, label: `${d.name} (${d.code})` })),
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md rounded-2xl bg-card border border-border shadow-2xl p-6">
-        <div className="flex items-center justify-between pb-4 border-b border-border">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <Award className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold text-foreground">
-                {isEdit ? "Edit Job Designation" : "Add New Designation"}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Define organizational title, hierarchy level, and base salary.
-              </p>
-            </div>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !form.formState.isSubmitting) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-md rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
+        <div className="flex items-center gap-3 pb-4 border-b border-border pr-8">
+          <div className="p-2 rounded-xl bg-primary/10 text-primary">
+            <Award className="w-5 h-5" />
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div>
+            <DialogTitle className="text-lg font-semibold text-foreground">
+              {isEdit ? "Edit Job Designation" : "Add New Designation"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Define organizational title, hierarchy level, and base salary.
+            </DialogDescription>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="mt-5 space-y-4">
           <div>
             <label className="text-xs font-medium text-foreground mb-1 block">Job Title *</label>
             <Input
               required
               placeholder="e.g. Senior Receptionist"
-              value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              {...form.register("title", { required: true })}
             />
           </div>
 
           <div>
             <label className="text-xs font-medium text-foreground mb-1 block">Assigned Department</label>
-            <select
-              value={formData.departmentId || ""}
-              onChange={(e) => setFormData({ ...formData, departmentId: e.target.value })}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-            >
-              <option value="">Cross-department / General</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.code})
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={form.control}
+              name="departmentId"
+              render={({ field }) => (
+                <AppSelect
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  options={departmentOptions}
+                  className="h-9 rounded-md px-3 text-sm"
+                />
+              )}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-medium text-foreground mb-1 block">Hierarchy Level</label>
-              <select
-                value={formData.level || "Mid-Level"}
-                onChange={(e) => setFormData({ ...formData, level: e.target.value })}
-                className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-              >
-                <option value="Executive">Executive</option>
-                <option value="Management">Management</option>
-                <option value="Senior">Senior</option>
-                <option value="Mid-Level">Mid-Level</option>
-                <option value="Junior">Junior</option>
-                <option value="Entry">Entry</option>
-              </select>
+              <Controller
+                control={form.control}
+                name="level"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={HIERARCHY_LEVEL_OPTIONS}
+                    className="h-9 rounded-md px-3 text-sm"
+                  />
+                )}
+              />
             </div>
 
             <div>
@@ -170,13 +192,7 @@ export function DesignationFormModal({
               <Input
                 type="number"
                 placeholder="e.g. 45000"
-                value={formData.baseSalary !== undefined ? formData.baseSalary.toString() : ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    baseSalary: e.target.value ? parseFloat(e.target.value) : undefined,
-                  })
-                }
+                {...form.register("baseSalary")}
               />
             </div>
           </div>
@@ -186,17 +202,16 @@ export function DesignationFormModal({
             <Textarea
               rows={2}
               placeholder="Summary of daily responsibilities..."
-              value={formData.description || ""}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              {...form.register("description")}
             />
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={form.formState.isSubmitting}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className="gap-2">
-              {saving ? (
+            <Button type="submit" disabled={form.formState.isSubmitting} className="gap-2">
+              {form.formState.isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Saving...
@@ -210,7 +225,7 @@ export function DesignationFormModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

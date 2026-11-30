@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useForm, Controller } from "react-hook-form";
 import {
   Award,
   BedDouble,
@@ -25,8 +26,26 @@ import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
+type GuestMetaValues = {
+  loyaltyTier: string;
+  loyaltyPoints: string;
+  preferredRoomType: string;
+  preferredBedType: string;
+  about: string;
+};
+
+const LOYALTY_TIER_OPTIONS = [
+  { value: "Guest", label: "Standard Guest" },
+  { value: "Silver", label: "Silver Member" },
+  { value: "Gold", label: "Gold Member" },
+  { value: "Platinum", label: "Platinum Elite" },
+  { value: "VIP", label: "VIP Recognition" },
+];
 
 export default function GuestsDirectoryPage() {
   const [guests, setGuests] = useState<GuestDirectoryItem[]>([]);
@@ -35,12 +54,17 @@ export default function GuestsDirectoryPage() {
   const [tierFilter, setTierFilter] = useState("all");
 
   const [selectedDetail, setSelectedDetail] = useState<GuestDetailResponse | null>(null);
-  const [loyaltyTier, setLoyaltyTier] = useState("Guest");
-  const [loyaltyPoints, setLoyaltyPoints] = useState("0");
-  const [prefRoomType, setPrefRoomType] = useState("");
-  const [prefBedType, setPrefBedType] = useState("");
-  const [prefNotes, setPrefNotes] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const metaForm = useForm<GuestMetaValues>({
+    defaultValues: {
+      loyaltyTier: "Guest",
+      loyaltyPoints: "0",
+      preferredRoomType: "",
+      preferredBedType: "",
+      about: "",
+    },
+  });
 
   const loadGuests = useCallback(async () => {
     try {
@@ -66,26 +90,28 @@ export default function GuestsDirectoryPage() {
     try {
       const detail = await getGuestDetails(userId);
       setSelectedDetail(detail);
-      setLoyaltyTier(detail.profile?.loyaltyTier || "Guest");
-      setLoyaltyPoints(String(detail.profile?.loyaltyPoints ?? 0));
-      setPrefRoomType(detail.profile?.preferredRoomType || "");
-      setPrefBedType(detail.profile?.preferredBedType || "");
-      setPrefNotes(detail.profile?.about || "");
+      metaForm.reset({
+        loyaltyTier: detail.profile?.loyaltyTier || "Guest",
+        loyaltyPoints: String(detail.profile?.loyaltyPoints ?? 0),
+        preferredRoomType: detail.profile?.preferredRoomType || "",
+        preferredBedType: detail.profile?.preferredBedType || "",
+        about: detail.profile?.about || "",
+      });
     } catch {
       toast.error("Unable to load guest stay profile.");
     }
   };
 
-  const handleSaveGuestMeta = async () => {
+  const handleSaveGuestMeta = async (values: GuestMetaValues) => {
     if (!selectedDetail) return;
     try {
       setSaving(true);
       await Promise.all([
-        updateGuestLoyalty(selectedDetail.id, loyaltyTier, Number(loyaltyPoints) || 0),
+        updateGuestLoyalty(selectedDetail.id, values.loyaltyTier, Number(values.loyaltyPoints) || 0),
         updateGuestPreferences(selectedDetail.id, {
-          preferredRoomType: prefRoomType,
-          preferredBedType: prefBedType,
-          about: prefNotes,
+          preferredRoomType: values.preferredRoomType,
+          preferredBedType: values.preferredBedType,
+          about: values.about,
         }),
       ]);
       toast.success("Guest loyalty & stay preferences updated.");
@@ -129,20 +155,19 @@ export default function GuestsDirectoryPage() {
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {["all", "Guest", "Silver", "Gold", "Platinum", "VIP"].map((tier) => (
-            <button
-              key={tier}
-              type="button"
-              onClick={() => setTierFilter(tier)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
-                tierFilter === tier ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {tier === "all" ? "All Tiers" : tier}
-            </button>
-          ))}
-        </div>
+        <Tabs value={tierFilter} onValueChange={setTierFilter}>
+          <TabsList className="h-auto bg-transparent p-0 flex flex-wrap gap-1.5">
+            {["all", "Guest", "Silver", "Gold", "Platinum", "VIP"].map((tier) => (
+              <TabsTrigger
+                key={tier}
+                value={tier}
+                className="h-auto flex-none px-3 py-1.5 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+              >
+                {tier === "all" ? "All Tiers" : tier}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-2xs">
@@ -224,47 +249,50 @@ export default function GuestsDirectoryPage() {
           </DialogHeader>
           {selectedDetail && (
             <div className="space-y-5 text-xs pt-2">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-muted/40 border border-border">
-                <div>
-                  <label className="font-semibold text-foreground mb-1 block">Loyalty Tier</label>
-                  <select
-                    value={loyaltyTier}
-                    onChange={(e) => setLoyaltyTier(e.target.value)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-                  >
-                    <option value="Guest">Standard Guest</option>
-                    <option value="Silver">Silver Member</option>
-                    <option value="Gold">Gold Member</option>
-                    <option value="Platinum">Platinum Elite</option>
-                    <option value="VIP">VIP Recognition</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-semibold text-foreground mb-1 block">Loyalty Points</label>
-                  <Input type="number" value={loyaltyPoints} onChange={(e) => setLoyaltyPoints(e.target.value)} />
-                </div>
-                <div>
-                  <label className="font-semibold text-foreground mb-1 block">Preferred Room Type</label>
-                  <Input
-                    placeholder="e.g. Executive Suite"
-                    value={prefRoomType}
-                    onChange={(e) => setPrefRoomType(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-foreground mb-1 block">Preferred Bed Type</label>
-                  <Input placeholder="e.g. King" value={prefBedType} onChange={(e) => setPrefBedType(e.target.value)} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="font-semibold text-foreground mb-1 block">Guest Notes / Special Assistance</label>
-                  <Textarea rows={2} value={prefNotes} onChange={(e) => setPrefNotes(e.target.value)} />
-                </div>
-                <div className="sm:col-span-2 flex justify-end">
-                  <Button size="sm" onClick={handleSaveGuestMeta} disabled={saving}>
-                    {saving ? "Saving..." : "Save Loyalty & Preferences"}
-                  </Button>
-                </div>
+            <form
+              onSubmit={metaForm.handleSubmit(handleSaveGuestMeta)}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-muted/40 border border-border"
+            >
+              <div>
+                <label className="font-semibold text-foreground mb-1 block">Loyalty Tier</label>
+                <Controller
+                  control={metaForm.control}
+                  name="loyaltyTier"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={LOYALTY_TIER_OPTIONS}
+                      className="h-9 rounded-md px-3 text-xs"
+                    />
+                  )}
+                />
               </div>
+              <div>
+                <label className="font-semibold text-foreground mb-1 block">Loyalty Points</label>
+                <Input type="number" {...metaForm.register("loyaltyPoints")} />
+              </div>
+              <div>
+                <label className="font-semibold text-foreground mb-1 block">Preferred Room Type</label>
+                <Input
+                  placeholder="e.g. Executive Suite"
+                  {...metaForm.register("preferredRoomType")}
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-foreground mb-1 block">Preferred Bed Type</label>
+                <Input placeholder="e.g. King" {...metaForm.register("preferredBedType")} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-semibold text-foreground mb-1 block">Guest Notes / Special Assistance</label>
+                <Textarea rows={2} {...metaForm.register("about")} />
+              </div>
+              <div className="sm:col-span-2 flex justify-end">
+                <Button type="submit" size="sm" disabled={saving}>
+                  {saving ? "Saving..." : "Save Loyalty & Preferences"}
+                </Button>
+              </div>
+            </form>
 
               <div>
                 <h4 className="font-bold text-foreground mb-2 flex items-center gap-1.5">

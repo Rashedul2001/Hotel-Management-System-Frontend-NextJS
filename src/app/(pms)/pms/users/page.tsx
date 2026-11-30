@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppSelect } from "@/components/ui/app-select";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { formatBdDateTime } from "@/lib/date-utils";
 import {
@@ -242,33 +243,32 @@ export default function UsersManagementPage() {
         </div>
 
         <div>
-          <select
+          <AppSelect
             value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value)}
-            className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-          >
-            <option value="all">All Security Roles</option>
-            {roles.map((r) => (
-              <option key={r.id} value={r.name}>
-                {r.name}
-              </option>
-            ))}
-          </select>
+            onValueChange={setSelectedRole}
+            options={[
+              { value: "all", label: "All Security Roles" },
+              ...roles.map((r) => ({ value: r.name, label: r.name })),
+            ]}
+            placeholder="All Security Roles"
+            className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+          />
         </div>
 
         <div>
-          <select
+          <AppSelect
             value={selectedDept}
-            onChange={(e) => setSelectedDept(e.target.value)}
-            className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-          >
-            <option value="">All Departments</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ({d.code})
-              </option>
-            ))}
-          </select>
+            onValueChange={setSelectedDept}
+            options={[
+              { value: "", label: "All Departments" },
+              ...departments.map((d) => ({
+                value: String(d.id),
+                label: `${d.name} (${d.code})`,
+              })),
+            ]}
+            placeholder="All Departments"
+            className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+          />
         </div>
       </div>
 

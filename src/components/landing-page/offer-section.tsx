@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight, Sparkles, Tag, Calendar, BedDouble } from "lucide-react";
@@ -93,10 +94,12 @@ export function OffersSection() {
                   transition={{ duration: 0.6, delay: index * 0.1 }}
                   className="group relative min-h-[410px] overflow-hidden rounded-[2rem] border border-border shadow-sm flex flex-col justify-between"
                 >
-                  <img
+                  <Image
                     src={offer.imageUrl || "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80"}
                     alt={offer.title}
-                    className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover transition duration-700 group-hover:scale-105"
                   />
 
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/20" />

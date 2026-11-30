@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useForm, Controller } from "react-hook-form";
 import { Banknote, CheckCircle2, RefreshCw, Send, Users } from "lucide-react";
 import { RoleGuard } from "@/providers/role-guard";
 import { ROLES } from "@/lib/roles";
@@ -15,8 +16,25 @@ import { formatBDT } from "@/lib/dashboard-api";
 import { formatBdDateTime } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AppSelect } from "@/components/ui/app-select";
+import { IsoMonthPicker } from "@/components/ui/date-picker";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
+type PaySalaryFormValues = {
+  bonus: string;
+  deductions: string;
+  paymentMethod: string;
+  notes: string;
+};
+
+const PAYROLL_METHOD_OPTIONS = [
+  { value: "BankTransfer", label: "Bank Transfer" },
+  { value: "Cash", label: "Cash" },
+  { value: "MobileBanking", label: "Mobile Banking" },
+];
 
 export default function PayrollPage() {
   return (
@@ -35,10 +53,15 @@ function PayrollConsole() {
   const [runningBulk, setRunningBulk] = useState(false);
 
   const [payingEmp, setPayingEmp] = useState<PayrollEmployeeRow | null>(null);
-  const [bonusInput, setBonusInput] = useState("0");
-  const [deductionsInput, setDeductionsInput] = useState("0");
-  const [methodInput, setMethodInput] = useState("BankTransfer");
-  const [notesInput, setNotesInput] = useState("");
+
+  const payForm = useForm<PaySalaryFormValues>({
+    defaultValues: {
+      bonus: "0",
+      deductions: "0",
+      paymentMethod: "BankTransfer",
+      notes: "",
+    },
+  });
 
   const loadPayroll = useCallback(async () => {
     try {
@@ -59,23 +82,24 @@ function PayrollConsole() {
 
   const openIndividualPay = (emp: PayrollEmployeeRow) => {
     setPayingEmp(emp);
-    setBonusInput(String(emp.bonusAllowance || 0));
-    setDeductionsInput(String(emp.deductions || 0));
-    setMethodInput(emp.paymentMethod || "BankTransfer");
-    setNotesInput("");
+    payForm.reset({
+      bonus: String(emp.bonusAllowance || 0),
+      deductions: String(emp.deductions || 0),
+      paymentMethod: emp.paymentMethod || "BankTransfer",
+      notes: "",
+    });
   };
 
-  const handlePayIndividual = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePayIndividual = async (values: PaySalaryFormValues) => {
     if (!payingEmp) return;
     try {
       await payIndividualSalary({
         staffMemberId: payingEmp.id,
         payPeriod,
-        bonus: Number(bonusInput) || 0,
-        deductions: Number(deductionsInput) || 0,
-        paymentMethod: methodInput,
-        notes: notesInput || undefined,
+        bonus: Number(values.bonus) || 0,
+        deductions: Number(values.deductions) || 0,
+        paymentMethod: values.paymentMethod,
+        notes: values.notes || undefined,
       });
       toast.success(`Salary paid to ${payingEmp.fullName}!`);
       setPayingEmp(null);
@@ -123,12 +147,13 @@ function PayrollConsole() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Input
-            type="month"
-            value={payPeriod}
-            onChange={(e) => setPayPeriod(e.target.value)}
-            className="w-40 h-9 rounded-xl text-xs"
-          />
+          <div className="w-40">
+            <IsoMonthPicker
+              value={payPeriod}
+              onChange={setPayPeriod}
+              buttonClassName="h-9 rounded-xl text-xs"
+            />
+          </div>
           <Button variant="outline" size="sm" onClick={loadPayroll} disabled={loading} className="rounded-xl gap-1.5">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
           </Button>
@@ -154,14 +179,22 @@ function PayrollConsole() {
         </div>
       </div>
 
-      <div className="flex gap-2">
-        <button type="button" onClick={() => setTab("employees")} className={`px-4 py-1.5 rounded-xl text-xs font-bold ${tab === "employees" ? "bg-primary text-primary-foreground" : "bg-card border border-border text-muted-foreground"}`}>
-          Employee Roster ({data?.employees.length || 0})
-        </button>
-        <button type="button" onClick={() => setTab("history")} className={`px-4 py-1.5 rounded-xl text-xs font-bold ${tab === "history" ? "bg-primary text-primary-foreground" : "bg-card border border-border text-muted-foreground"}`}>
-          Payment History ({data?.history.length || 0})
-        </button>
-      </div>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as "employees" | "history")}>
+        <TabsList className="h-auto bg-transparent p-0 flex gap-2">
+          <TabsTrigger
+            value="employees"
+            className="h-auto flex-none px-4 py-1.5 rounded-xl text-xs font-bold bg-card border border-border! text-muted-foreground data-active:bg-primary data-active:text-primary-foreground data-active:border-primary! dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+          >
+            Employee Roster ({data?.employees.length || 0})
+          </TabsTrigger>
+          <TabsTrigger
+            value="history"
+            className="h-auto flex-none px-4 py-1.5 rounded-xl text-xs font-bold bg-card border border-border! text-muted-foreground data-active:bg-primary data-active:text-primary-foreground data-active:border-primary! dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+          >
+            Payment History ({data?.history.length || 0})
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {tab === "employees" ? (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-2xs">
@@ -182,7 +215,11 @@ function PayrollConsole() {
                 <tr key={e.id} className="hover:bg-muted/30">
                   <td className="py-3.5 px-4">
                     {!e.paidForPeriod && e.netSalary > 0 && (
-                      <input type="checkbox" checked={selectedIds.includes(e.id)} onChange={() => toggleSelect(e.id)} />
+                      <Checkbox
+                        checked={selectedIds.includes(e.id)}
+                        onCheckedChange={() => toggleSelect(e.id)}
+                        aria-label={`Select ${e.fullName}`}
+                      />
                     )}
                   </td>
                   <td className="py-3.5 px-4">
@@ -255,7 +292,7 @@ function PayrollConsole() {
       <Dialog open={Boolean(payingEmp)} onOpenChange={(o) => !o && setPayingEmp(null)}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader><DialogTitle>Pay Salary: {payingEmp?.fullName} ({payPeriod})</DialogTitle></DialogHeader>
-          <form onSubmit={handlePayIndividual} className="space-y-3 text-xs pt-2">
+          <form onSubmit={payForm.handleSubmit(handlePayIndividual)} className="space-y-3 text-xs pt-2">
             <div className="p-3 rounded-xl bg-muted/40 border border-border">
               <span className="text-muted-foreground">Base Salary:</span>{" "}
               <strong className="text-foreground">{formatBDT(payingEmp?.baseSalary || 0)}</strong>
@@ -268,22 +305,32 @@ function PayrollConsole() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="font-semibold block mb-1">Bonus</label>
-                <Input type="number" value={bonusInput} onChange={(e) => setBonusInput(e.target.value)} />
+                <Input type="number" {...payForm.register("bonus")} />
               </div>
               <div>
                 <label className="font-semibold block mb-1">Deductions</label>
-                <Input type="number" value={deductionsInput} onChange={(e) => setDeductionsInput(e.target.value)} />
+                <Input type="number" {...payForm.register("deductions")} />
               </div>
             </div>
-            <select value={methodInput} onChange={(e) => setMethodInput(e.target.value)} className="w-full h-9 rounded-md border border-input bg-background px-3">
-              <option value="BankTransfer">Bank Transfer</option>
-              <option value="Cash">Cash</option>
-              <option value="MobileBanking">Mobile Banking</option>
-            </select>
-            <Input placeholder="Payroll notes / transaction ref..." value={notesInput} onChange={(e) => setNotesInput(e.target.value)} />
+            <Controller
+              control={payForm.control}
+              name="paymentMethod"
+              render={({ field }) => (
+                <AppSelect
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  options={PAYROLL_METHOD_OPTIONS}
+                  className="h-9 rounded-md px-3 text-xs"
+                />
+              )}
+            />
+            <Input
+              placeholder="Payroll notes / transaction ref..."
+              {...payForm.register("notes")}
+            />
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setPayingEmp(null)}>Cancel</Button>
-              <Button type="submit">Confirm Salary Payout</Button>
+              <Button type="submit" disabled={payForm.formState.isSubmitting}>Confirm Salary Payout</Button>
             </div>
           </form>
         </DialogContent>

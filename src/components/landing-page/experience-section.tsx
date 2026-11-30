@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowUpRight } from "lucide-react";
@@ -163,11 +164,13 @@ export function ExperiencesSection() {
                   transition={{ duration: 0.6, delay: index * 0.1 }}
                   className="group relative aspect-[0.82] overflow-hidden rounded-[2rem]"
                 >
-                  <Link href={linkUrl} className="block h-full w-full">
-                    <img
+                  <Link href={linkUrl} className="relative block h-full w-full">
+                    <Image
                       src={imgSrc}
                       alt={experience.title}
-                      className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover transition duration-700 group-hover:scale-105"
                     />
 
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />

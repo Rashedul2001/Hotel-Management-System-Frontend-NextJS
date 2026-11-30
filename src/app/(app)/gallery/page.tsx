@@ -21,6 +21,7 @@ import {
   openGoogleMapsDirections,
   HOTEL_OFFICIAL_ADDRESS,
 } from "@/lib/directions";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const DEFAULT_CATEGORIES: string[] = [
   "All",
@@ -569,91 +570,91 @@ function GalleryContent() {
       {/* Lightbox Modal                                                    */}
       {/* ================================================================ */}
 
-      {selectedImage && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm sm:p-8"
-          role="dialog"
-          aria-modal="true"
-          aria-label={selectedImage.title}
-          onClick={() => setSelectedImage(null)}
+      <Dialog
+        open={Boolean(selectedImage)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedImage(null);
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="max-w-none! sm:max-w-none! w-screen h-dvh rounded-none border-0 bg-black/90 p-4 backdrop-blur-sm sm:p-8 shadow-none flex items-center justify-center"
         >
-          {/* Close */}
-          <button
-            type="button"
-            aria-label="Close gallery"
-            onClick={() => setSelectedImage(null)}
-            className="absolute right-4 top-4 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 sm:right-8 sm:top-8"
-          >
-            <FiX className="h-5 w-5" />
-          </button>
+          <DialogTitle className="sr-only">
+            {selectedImage?.title || "Gallery Image Preview"}
+          </DialogTitle>
+          {selectedImage && (
+            <div className="relative flex h-full w-full items-center justify-center">
+              {/* Close */}
+              <button
+                type="button"
+                aria-label="Close gallery"
+                onClick={() => setSelectedImage(null)}
+                className="absolute right-0 top-0 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 sm:right-2 sm:top-2"
+              >
+                <FiX className="h-5 w-5" />
+              </button>
 
-          {/* Previous */}
-          {filteredImages.length > 1 && (
-            <button
-              type="button"
-              aria-label="Previous image"
-              onClick={(event) => {
-                event.stopPropagation();
-                showPrevious();
-              }}
-              className="absolute left-3 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 sm:left-6"
-            >
-              <FiChevronLeft className="h-6 w-6" />
-            </button>
-          )}
-
-          {/* Image */}
-          <div
-            className="relative h-[75vh] w-full max-w-6xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <Image
-              src={selectedImage.imageUrl || selectedImage.src}
-              alt={selectedImage.title}
-              fill
-              className="object-contain"
-              sizes="100vw"
-              priority
-            />
-
-            {/* Caption */}
-            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent px-4 pb-5 pt-20 sm:px-8 sm:pb-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">
-                {selectedImage.category}
-              </p>
-
-              <h3 className="hotel-display mt-1 text-2xl font-semibold text-white sm:text-3xl">
-                {selectedImage.title}
-              </h3>
-
-              {selectedImage.description && (
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65">
-                  {selectedImage.description}
-                </p>
+              {/* Previous */}
+              {filteredImages.length > 1 && (
+                <button
+                  type="button"
+                  aria-label="Previous image"
+                  onClick={showPrevious}
+                  className="absolute left-0 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 sm:left-2"
+                >
+                  <FiChevronLeft className="h-6 w-6" />
+                </button>
               )}
 
-              <p className="mt-3 text-xs text-white/40">
-                {selectedIndex + 1} / {filteredImages.length}
-              </p>
-            </div>
-          </div>
+              {/* Image */}
+              <div className="relative h-[75vh] w-full max-w-6xl">
+                <Image
+                  src={selectedImage.imageUrl || selectedImage.src}
+                  alt={selectedImage.title}
+                  fill
+                  className="object-contain"
+                  sizes="100vw"
+                  priority
+                />
 
-          {/* Next */}
-          {filteredImages.length > 1 && (
-            <button
-              type="button"
-              aria-label="Next image"
-              onClick={(event) => {
-                event.stopPropagation();
-                showNext();
-              }}
-              className="absolute right-3 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 sm:right-6"
-            >
-              <FiChevronRight className="h-6 w-6" />
-            </button>
+                {/* Caption */}
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent px-4 pb-5 pt-20 sm:px-8 sm:pb-8">
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">
+                    {selectedImage.category}
+                  </p>
+
+                  <h3 className="hotel-display mt-1 text-2xl font-semibold text-white sm:text-3xl">
+                    {selectedImage.title}
+                  </h3>
+
+                  {selectedImage.description && (
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65">
+                      {selectedImage.description}
+                    </p>
+                  )}
+
+                  <p className="mt-3 text-xs text-white/40">
+                    {selectedIndex + 1} / {filteredImages.length}
+                  </p>
+                </div>
+              </div>
+
+              {/* Next */}
+              {filteredImages.length > 1 && (
+                <button
+                  type="button"
+                  aria-label="Next image"
+                  onClick={showNext}
+                  className="absolute right-0 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20 sm:right-2"
+                >
+                  <FiChevronRight className="h-6 w-6" />
+                </button>
+              )}
+            </div>
           )}
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

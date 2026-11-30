@@ -13,6 +13,8 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { PublicPageHeader } from "@/components/shared/public-page-header";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getGalleryImages, type GalleryImageItem } from "@/lib/gallery-api";
 import {
   DEFAULT_HOTEL_INFO,
@@ -162,38 +164,37 @@ export default function DiningShowcasePage() {
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative">
               <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
+              <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search dishes, ingredients..."
-                className="w-full sm:w-64 rounded-xl border border-input bg-card pl-10 pr-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="h-9 w-full sm:w-64 rounded-xl border border-input bg-card pl-10 pr-3 py-2 text-xs md:text-xs text-foreground focus-visible:ring-2 focus-visible:ring-primary"
               />
             </div>
 
-            <div className="inline-flex rounded-xl border border-border bg-card p-1 text-xs">
-              {(
-                [
-                  { id: "all", label: "All" },
-                  { id: "veg", label: "Vegetarian" },
-                  { id: "spicy", label: "Spicy" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setDietFilter(opt.id)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg font-medium transition",
-                    dietFilter === opt.id
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              value={dietFilter}
+              onValueChange={(val) => setDietFilter(val as "all" | "veg" | "spicy")}
+            >
+              <TabsList className="h-auto rounded-xl border border-border bg-card p-1 text-xs">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "veg", label: "Vegetarian" },
+                    { id: "spicy", label: "Spicy" },
+                  ] as const
+                ).map((opt) => (
+                  <TabsTrigger
+                    key={opt.id}
+                    value={opt.id}
+                    className="h-auto px-3 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground"
+                  >
+                    {opt.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           </div>
         </div>
 

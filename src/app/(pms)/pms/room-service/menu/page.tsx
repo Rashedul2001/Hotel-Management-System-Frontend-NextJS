@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useForm, Controller } from "react-hook-form";
 import { Edit, Plus, RefreshCw, Search, Trash2, Utensils } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { RoleGuard } from "@/providers/role-guard";
@@ -9,6 +10,7 @@ import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
@@ -26,6 +28,19 @@ interface FoodItemRow {
   preparationTimeMinutes: number;
 }
 
+type FoodFormValues = {
+  name: string;
+  description: string;
+  category: string;
+  subCategory: string;
+  price: string;
+  imageUrl: string;
+  isAvailable: boolean;
+  isVegetarian: boolean;
+  isSpicy: boolean;
+  preparationTimeMinutes: string;
+};
+
 export default function RestaurantMenuCrudPage() {
   return (
     <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.RESTAURANT_MANAGER]}>
@@ -41,17 +56,19 @@ function MenuCrudContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<FoodItemRow | null>(null);
 
-  const [form, setForm] = useState({
-    name: "",
-    description: "",
-    category: "Main Courses",
-    subCategory: "",
-    price: "",
-    imageUrl: "",
-    isAvailable: true,
-    isVegetarian: false,
-    isSpicy: false,
-    preparationTimeMinutes: "20",
+  const form = useForm<FoodFormValues>({
+    defaultValues: {
+      name: "",
+      description: "",
+      category: "Main Courses",
+      subCategory: "",
+      price: "",
+      imageUrl: "",
+      isAvailable: true,
+      isVegetarian: false,
+      isSpicy: false,
+      preparationTimeMinutes: "20",
+    },
   });
 
   const loadMenu = useCallback(async () => {
@@ -70,7 +87,7 @@ function MenuCrudContent() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({
+    form.reset({
       name: "",
       description: "",
       category: "Main Courses",
@@ -87,7 +104,7 @@ function MenuCrudContent() {
 
   const openEdit = (it: FoodItemRow) => {
     setEditing(it);
-    setForm({
+    form.reset({
       name: it.name,
       description: it.description,
       category: it.category,
@@ -102,19 +119,18 @@ function MenuCrudContent() {
     setModalOpen(true);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (values: FoodFormValues) => {
     const payload = {
-      name: form.name.trim(),
-      description: form.description.trim(),
-      category: form.category.trim(),
-      subCategory: form.subCategory.trim(),
-      price: Number(form.price) || 0,
-      imageUrl: form.imageUrl.trim() || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600",
-      isAvailable: form.isAvailable,
-      isVegetarian: form.isVegetarian,
-      isSpicy: form.isSpicy,
-      preparationTimeMinutes: Number(form.preparationTimeMinutes) || 20,
+      name: values.name.trim(),
+      description: values.description.trim(),
+      category: values.category.trim(),
+      subCategory: values.subCategory.trim(),
+      price: Number(values.price) || 0,
+      imageUrl: values.imageUrl.trim() || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600",
+      isAvailable: values.isAvailable,
+      isVegetarian: values.isVegetarian,
+      isSpicy: values.isSpicy,
+      preparationTimeMinutes: Number(values.preparationTimeMinutes) || 20,
     };
 
     try {
@@ -218,34 +234,64 @@ function MenuCrudContent() {
       </div>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-lg rounded-2xl">
+        <DialogContent className="sm:max-w-lg rounded-2xl">
           <DialogHeader><DialogTitle>{editing ? `Edit Dish: ${editing.name}` : "Create New Dish"}</DialogTitle></DialogHeader>
-          <form onSubmit={handleSave} className="space-y-3 text-xs pt-2">
-            <Input required placeholder="Dish Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <form onSubmit={form.handleSubmit(handleSave)} className="space-y-3 text-xs pt-2">
+            <Input required placeholder="Dish Name" {...form.register("name", { required: true })} />
             <div className="grid grid-cols-2 gap-3">
-              <Input required placeholder="Category (e.g. Main Courses)" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
-              <Input placeholder="Sub-category" value={form.subCategory} onChange={(e) => setForm({ ...form, subCategory: e.target.value })} />
+              <Input required placeholder="Category (e.g. Main Courses)" {...form.register("category", { required: true })} />
+              <Input placeholder="Sub-category" {...form.register("subCategory")} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input type="number" required placeholder="Price (BDT)" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-              <Input type="number" required placeholder="Prep Time (mins)" value={form.preparationTimeMinutes} onChange={(e) => setForm({ ...form, preparationTimeMinutes: e.target.value })} />
+              <Input type="number" required placeholder="Price (BDT)" {...form.register("price", { required: true })} />
+              <Input type="number" required placeholder="Prep Time (mins)" {...form.register("preparationTimeMinutes", { required: true })} />
             </div>
-            <Input placeholder="Image URL" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} />
-            <Textarea required rows={2} placeholder="Ingredients & flavor description..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            <Input placeholder="Image URL" {...form.register("imageUrl")} />
+            <Textarea required rows={2} placeholder="Ingredients & flavor description..." {...form.register("description", { required: true })} />
             <div className="flex gap-4 pt-1">
               <label className="flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" checked={form.isAvailable} onChange={(e) => setForm({ ...form, isAvailable: e.target.checked })} /> Available
+                <Controller
+                  control={form.control}
+                  name="isAvailable"
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={Boolean(field.value)}
+                      onCheckedChange={(c) => field.onChange(Boolean(c))}
+                    />
+                  )}
+                />
+                Available
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" checked={form.isVegetarian} onChange={(e) => setForm({ ...form, isVegetarian: e.target.checked })} /> Vegetarian
+                <Controller
+                  control={form.control}
+                  name="isVegetarian"
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={Boolean(field.value)}
+                      onCheckedChange={(c) => field.onChange(Boolean(c))}
+                    />
+                  )}
+                />
+                Vegetarian
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" checked={form.isSpicy} onChange={(e) => setForm({ ...form, isSpicy: e.target.checked })} /> Spicy
+                <Controller
+                  control={form.control}
+                  name="isSpicy"
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={Boolean(field.value)}
+                      onCheckedChange={(c) => field.onChange(Boolean(c))}
+                    />
+                  )}
+                />
+                Spicy
               </label>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-              <Button type="submit">{editing ? "Save Changes" : "Create Dish"}</Button>
+              <Button type="submit" disabled={form.formState.isSubmitting}>{editing ? "Save Changes" : "Create Dish"}</Button>
             </div>
           </form>
         </DialogContent>

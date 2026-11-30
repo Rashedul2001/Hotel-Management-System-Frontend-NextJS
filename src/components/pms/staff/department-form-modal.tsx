@@ -1,15 +1,22 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, Loader2, Building2, Save } from "lucide-react";
+import React, { useEffect } from "react";
+import { useForm, Controller } from "react-hook-form";
+import { Loader2, Building2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   createDepartment,
   updateDepartment,
   type Department,
-  type CreateDepartmentInput,
 } from "@/lib/staff-api";
 import { toast } from "sonner";
 
@@ -20,6 +27,18 @@ interface DepartmentFormModalProps {
   onSuccess: () => void;
 }
 
+type DepartmentFormValues = {
+  name: string;
+  code: string;
+  description: string;
+  headOfDepartment: string;
+  email: string;
+  phone: string;
+  location: string;
+  budget: string;
+  isActive: boolean;
+};
+
 export function DepartmentFormModal({
   open,
   onClose,
@@ -28,23 +47,24 @@ export function DepartmentFormModal({
 }: DepartmentFormModalProps) {
   const isEdit = Boolean(department);
 
-  const [formData, setFormData] = useState<CreateDepartmentInput>({
-    name: "",
-    code: "",
-    description: "",
-    headOfDepartment: "",
-    email: "",
-    phone: "",
-    location: "",
-    budget: undefined,
-    isActive: true,
+  const form = useForm<DepartmentFormValues>({
+    defaultValues: {
+      name: "",
+      code: "",
+      description: "",
+      headOfDepartment: "",
+      email: "",
+      phone: "",
+      location: "",
+      budget: "",
+      isActive: true,
+    },
   });
 
-  const [saving, setSaving] = useState(false);
-
   useEffect(() => {
+    if (!open) return;
     if (department) {
-      setFormData({
+      form.reset({
         name: department.name || "",
         code: department.code || "",
         description: department.description || "",
@@ -52,11 +72,11 @@ export function DepartmentFormModal({
         email: department.email || "",
         phone: department.phone || "",
         location: department.location || "",
-        budget: department.budget ?? undefined,
+        budget: department.budget !== undefined && department.budget !== null ? String(department.budget) : "",
         isActive: department.isActive,
       });
     } else {
-      setFormData({
+      form.reset({
         name: "",
         code: "",
         description: "",
@@ -64,90 +84,90 @@ export function DepartmentFormModal({
         email: "",
         phone: "",
         location: "",
-        budget: undefined,
+        budget: "",
         isActive: true,
       });
     }
-  }, [department, open]);
+  }, [department, open, form]);
 
-  if (!open) return null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name.trim() || !formData.code.trim()) {
+  const handleSubmit = async (values: DepartmentFormValues) => {
+    if (!values.name.trim() || !values.code.trim()) {
       toast.error("Department Name and Code are required.");
       return;
     }
 
+    const payload = {
+      name: values.name.trim(),
+      code: values.code.trim().toUpperCase(),
+      description: values.description.trim() || undefined,
+      headOfDepartment: values.headOfDepartment.trim() || undefined,
+      email: values.email.trim() || undefined,
+      phone: values.phone.trim() || undefined,
+      location: values.location.trim() || undefined,
+      budget: values.budget ? parseFloat(values.budget) : undefined,
+      isActive: values.isActive,
+    };
+
     try {
-      setSaving(true);
       if (isEdit && department) {
-        await updateDepartment(department.id, {
-          ...formData,
-          name: formData.name.trim(),
-          code: formData.code.trim().toUpperCase(),
-        });
-        toast.success(`Department '${formData.name}' updated successfully.`);
+        await updateDepartment(department.id, payload);
+        toast.success(`Department '${values.name}' updated successfully.`);
       } else {
-        await createDepartment({
-          ...formData,
-          name: formData.name.trim(),
-          code: formData.code.trim().toUpperCase(),
-        });
-        toast.success(`Department '${formData.name}' created successfully.`);
+        await createDepartment(payload);
+        toast.success(`Department '${values.name}' created successfully.`);
       }
       onSuccess();
       onClose();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to save department.");
-    } finally {
-      setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg rounded-2xl bg-card border border-border shadow-2xl p-6">
-        <div className="flex items-center justify-between pb-4 border-b border-border">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold text-foreground">
-                {isEdit ? `Edit Department (${department?.code})` : "Create New Department"}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Configure operational department info, leadership, and budget allocation.
-              </p>
-            </div>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !form.formState.isSubmitting) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-lg rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
+        <div className="flex items-center gap-3 pb-4 border-b border-border pr-8">
+          <div className="p-2 rounded-xl bg-primary/10 text-primary">
+            <Building2 className="w-5 h-5" />
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div>
+            <DialogTitle className="text-lg font-semibold text-foreground">
+              {isEdit ? `Edit Department (${department?.code})` : "Create New Department"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Configure operational department info, leadership, and budget allocation.
+            </DialogDescription>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="mt-5 space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
               <label className="text-xs font-medium text-foreground mb-1 block">Department Name *</label>
               <Input
                 required
                 placeholder="e.g. Front Desk"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                {...form.register("name", { required: true })}
               />
             </div>
             <div>
               <label className="text-xs font-medium text-foreground mb-1 block">Code *</label>
-              <Input
-                required
-                placeholder="e.g. FD"
-                value={formData.code}
-                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+              <Controller
+                control={form.control}
+                name="code"
+                render={({ field }) => (
+                  <Input
+                    required
+                    placeholder="e.g. FD"
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                  />
+                )}
               />
             </div>
           </div>
@@ -156,8 +176,7 @@ export function DepartmentFormModal({
             <label className="text-xs font-medium text-foreground mb-1 block">Head of Department / Director</label>
             <Input
               placeholder="e.g. Eleanor Vance"
-              value={formData.headOfDepartment || ""}
-              onChange={(e) => setFormData({ ...formData, headOfDepartment: e.target.value })}
+              {...form.register("headOfDepartment")}
             />
           </div>
 
@@ -167,16 +186,14 @@ export function DepartmentFormModal({
               <Input
                 type="email"
                 placeholder="frontdesk@velora.com"
-                value={formData.email || ""}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                {...form.register("email")}
               />
             </div>
             <div>
               <label className="text-xs font-medium text-foreground mb-1 block">Phone / Extension</label>
               <Input
                 placeholder="+880 1711-000101"
-                value={formData.phone || ""}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                {...form.register("phone")}
               />
             </div>
           </div>
@@ -186,8 +203,7 @@ export function DepartmentFormModal({
               <label className="text-xs font-medium text-foreground mb-1 block">Physical Location / Office</label>
               <Input
                 placeholder="e.g. Ground Floor, Lobby West"
-                value={formData.location || ""}
-                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                {...form.register("location")}
               />
             </div>
             <div>
@@ -195,13 +211,7 @@ export function DepartmentFormModal({
               <Input
                 type="number"
                 placeholder="e.g. 850000"
-                value={formData.budget !== undefined ? formData.budget.toString() : ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    budget: e.target.value ? parseFloat(e.target.value) : undefined,
-                  })
-                }
+                {...form.register("budget")}
               />
             </div>
           </div>
@@ -211,18 +221,21 @@ export function DepartmentFormModal({
             <Textarea
               rows={2}
               placeholder="Brief description of department duties and responsibilities..."
-              value={formData.description || ""}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              {...form.register("description")}
             />
           </div>
 
           <div className="flex items-center gap-2 pt-1">
-            <input
-              type="checkbox"
-              id="dept-active"
-              checked={formData.isActive}
-              onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded border-input text-primary focus:ring-primary w-4 h-4"
+            <Controller
+              control={form.control}
+              name="isActive"
+              render={({ field }) => (
+                <Checkbox
+                  id="dept-active"
+                  checked={Boolean(field.value)}
+                  onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                />
+              )}
             />
             <label htmlFor="dept-active" className="text-xs font-medium text-foreground cursor-pointer">
               Department is active and currently operational
@@ -230,11 +243,11 @@ export function DepartmentFormModal({
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={form.formState.isSubmitting}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className="gap-2">
-              {saving ? (
+            <Button type="submit" disabled={form.formState.isSubmitting} className="gap-2">
+              {form.formState.isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Saving...
@@ -248,7 +261,7 @@ export function DepartmentFormModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

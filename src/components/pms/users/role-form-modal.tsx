@@ -1,10 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, Loader2, ShieldPlus, Save } from "lucide-react";
+import React, { useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { Loader2, ShieldPlus, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   createRole,
   updateRole,
@@ -19,6 +26,11 @@ interface RoleFormModalProps {
   onSuccess: () => void;
 }
 
+type RoleFormValues = {
+  name: string;
+  description: string;
+};
+
 export function RoleFormModal({
   open,
   onClose,
@@ -27,87 +39,85 @@ export function RoleFormModal({
 }: RoleFormModalProps) {
   const isEdit = Boolean(role);
 
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [saving, setSaving] = useState(false);
+  const form = useForm<RoleFormValues>({
+    defaultValues: {
+      name: "",
+      description: "",
+    },
+  });
 
   useEffect(() => {
+    if (!open) return;
     if (role) {
-      setName(role.name || "");
-      setDescription(role.description || "");
+      form.reset({
+        name: role.name || "",
+        description: role.description || "",
+      });
     } else {
-      setName("");
-      setDescription("");
+      form.reset({
+        name: "",
+        description: "",
+      });
     }
-  }, [role, open]);
+  }, [role, open, form]);
 
-  if (!open) return null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) {
+  const handleSubmit = async (values: RoleFormValues) => {
+    if (!values.name.trim()) {
       toast.error("Role Name is required.");
       return;
     }
 
     try {
-      setSaving(true);
       if (isEdit && role) {
         await updateRole(role.id, {
-          name: name.trim(),
-          description: description.trim() || undefined,
+          name: values.name.trim(),
+          description: values.description.trim() || undefined,
         });
-        toast.success(`Role '${name}' updated successfully.`);
+        toast.success(`Role '${values.name}' updated successfully.`);
       } else {
         await createRole({
-          name: name.trim(),
-          description: description.trim() || undefined,
+          name: values.name.trim(),
+          description: values.description.trim() || undefined,
         });
-        toast.success(`Role '${name}' created successfully.`);
+        toast.success(`Role '${values.name}' created successfully.`);
       }
       onSuccess();
       onClose();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to save role.");
-    } finally {
-      setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md rounded-2xl bg-card border border-border shadow-2xl p-6">
-        <div className="flex items-center justify-between pb-4 border-b border-border">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <ShieldPlus className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold text-foreground">
-                {isEdit ? `Edit Role: ${role?.name}` : "Create Custom Role"}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Define a custom role for Hotel Velora staff access.
-              </p>
-            </div>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !form.formState.isSubmitting) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-md rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
+        <div className="flex items-center gap-3 pb-4 border-b border-border pr-8">
+          <div className="p-2 rounded-xl bg-primary/10 text-primary">
+            <ShieldPlus className="w-5 h-5" />
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div>
+            <DialogTitle className="text-lg font-semibold text-foreground">
+              {isEdit ? `Edit Role: ${role?.name}` : "Create Custom Role"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Define a custom role for Hotel Velora staff access.
+            </DialogDescription>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="mt-5 space-y-4">
           <div>
             <label className="text-xs font-medium text-foreground mb-1 block">Role Name *</label>
             <Input
               required
               disabled={isEdit && role?.isSystem}
               placeholder="e.g. ConciergeManager"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              {...form.register("name", { required: true })}
             />
             {isEdit && role?.isSystem && (
               <p className="text-[11px] text-amber-500 mt-1">
@@ -121,17 +131,16 @@ export function RoleFormModal({
             <Textarea
               rows={3}
               placeholder="Explain the purpose, team, and privilege tier for this role..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              {...form.register("description")}
             />
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={form.formState.isSubmitting}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className="gap-2">
-              {saving ? (
+            <Button type="submit" disabled={form.formState.isSubmitting} className="gap-2">
+              {form.formState.isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Saving...
@@ -145,7 +154,7 @@ export function RoleFormModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

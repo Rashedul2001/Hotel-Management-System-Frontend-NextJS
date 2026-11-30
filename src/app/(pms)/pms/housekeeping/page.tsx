@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { useForm, Controller } from "react-hook-form";
 import {
   Sparkles,
   BedDouble,
@@ -14,7 +15,6 @@ import {
   User,
   Users,
   Check,
-  X,
   Loader2,
   Filter,
   Eye,
@@ -29,6 +29,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BdTimePicker } from "@/components/ui/bd-time-picker";
 import { normalizeToBdAmPm } from "@/lib/date-utils";
 import { toast } from "sonner";
@@ -309,59 +313,44 @@ export default function PMSHousekeepingPage() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-border pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("matrix")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-            activeTab === "matrix"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Layers className="size-4" />
-          Floor Operations Matrix
-        </button>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "matrix" | "tasks" | "inspections" | "attendants")}
+      >
+        <TabsList className="h-auto bg-transparent p-0 flex items-center gap-2 border-b border-border pb-3 w-full justify-start rounded-none flex-wrap">
+          <TabsTrigger
+            value="matrix"
+            className="h-auto flex-none px-4 py-2 rounded-xl text-xs font-bold gap-2 bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+          >
+            <Layers className="size-4" />
+            Floor Operations Matrix
+          </TabsTrigger>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("tasks")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-            activeTab === "tasks"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Clock className="size-4" />
-          Cleaning Task Queue
-        </button>
+          <TabsTrigger
+            value="tasks"
+            className="h-auto flex-none px-4 py-2 rounded-xl text-xs font-bold gap-2 bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+          >
+            <Clock className="size-4" />
+            Cleaning Task Queue
+          </TabsTrigger>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("inspections")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-            activeTab === "inspections"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <ShieldCheck className="size-4" />
-          Supervisor Inspection Queue ({data?.summary.inspectionTasks ?? 0})
-        </button>
+          <TabsTrigger
+            value="inspections"
+            className="h-auto flex-none px-4 py-2 rounded-xl text-xs font-bold gap-2 bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+          >
+            <ShieldCheck className="size-4" />
+            Supervisor Inspection Queue ({data?.summary.inspectionTasks ?? 0})
+          </TabsTrigger>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("attendants")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-            activeTab === "attendants"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Users className="size-4" />
-          Attendant Workload
-        </button>
-      </div>
+          <TabsTrigger
+            value="attendants"
+            className="h-auto flex-none px-4 py-2 rounded-xl text-xs font-bold gap-2 bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+          >
+            <Users className="size-4" />
+            Attendant Workload
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* TAB 1: FLOOR OPERATIONS MATRIX */}
       {activeTab === "matrix" && (
@@ -560,28 +549,34 @@ export default function PMSHousekeepingPage() {
 
               {activeTab === "tasks" && (
                 <>
-                  <select
-                    value={taskStatusFilter}
-                    onChange={(e) => setTaskStatusFilter(e.target.value)}
-                    className="h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground outline-none"
-                  >
-                    <option value="All">All Statuses</option>
-                    <option value="Pending">Pending</option>
-                    <option value="InProgress">In Progress</option>
-                    <option value="Inspection">Inspection</option>
-                    <option value="Clean">Clean</option>
-                  </select>
+                  <div className="w-40">
+                    <AppSelect
+                      value={taskStatusFilter}
+                      onValueChange={setTaskStatusFilter}
+                      options={[
+                        { value: "All", label: "All Statuses" },
+                        { value: "Pending", label: "Pending" },
+                        { value: "InProgress", label: "In Progress" },
+                        { value: "Inspection", label: "Inspection" },
+                        { value: "Clean", label: "Clean" },
+                      ]}
+                      className="h-10 rounded-xl px-3 text-xs font-semibold"
+                    />
+                  </div>
 
-                  <select
-                    value={taskPriorityFilter}
-                    onChange={(e) => setTaskPriorityFilter(e.target.value)}
-                    className="h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground outline-none"
-                  >
-                    <option value="All">All Priorities</option>
-                    <option value="Urgent">Urgent</option>
-                    <option value="High">High</option>
-                    <option value="Normal">Normal</option>
-                  </select>
+                  <div className="w-40">
+                    <AppSelect
+                      value={taskPriorityFilter}
+                      onValueChange={setTaskPriorityFilter}
+                      options={[
+                        { value: "All", label: "All Priorities" },
+                        { value: "Urgent", label: "Urgent" },
+                        { value: "High", label: "High" },
+                        { value: "Normal", label: "Normal" },
+                      ]}
+                      className="h-10 rounded-xl px-3 text-xs font-semibold"
+                    />
+                  </div>
                 </>
               )}
             </div>
@@ -835,29 +830,43 @@ function CreateTaskModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [roomId, setRoomId] = useState("");
-  const [priority, setPriority] = useState("Normal");
-  const [attendant, setAttendant] = useState("");
-  const [dueTime, setDueTime] = useState("2:00 PM");
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!roomId) {
+  const form = useForm<{
+    roomId: string;
+    priority: string;
+    attendant: string;
+    dueTime: string;
+  }>({
+    defaultValues: {
+      roomId: "",
+      priority: "Normal",
+      attendant: "",
+      dueTime: "2:00 PM",
+    },
+  });
+
+  const handleSubmit = async (values: {
+    roomId: string;
+    priority: string;
+    attendant: string;
+    dueTime: string;
+  }) => {
+    if (!values.roomId) {
       toast.error("Please select a room.");
       return;
     }
 
-    const matched = staff.find((s) => s.fullName === attendant);
+    const matched = staff.find((s) => s.fullName === values.attendant);
 
     try {
       setSubmitting(true);
       await createHousekeepingTask({
-        roomId,
-        priority,
-        assignedAttendant: attendant || "Housekeeping Staff",
+        roomId: values.roomId,
+        priority: values.priority,
+        assignedAttendant: values.attendant || "Housekeeping Staff",
         assignedUserId: matched?.userId || undefined,
-        dueTime,
+        dueTime: values.dueTime,
       });
       window.dispatchEvent(new Event("velora:notifications-updated"));
       toast.success("Cleaning task successfully dispatched!");
@@ -870,33 +879,36 @@ function CreateTaskModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-xl space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <h3 className="text-lg font-bold text-foreground">Dispatch Cleaning Task</h3>
-          <button type="button" onClick={onClose} className="rounded-full p-1 text-muted-foreground hover:bg-muted">
-            ✕
-          </button>
-        </div>
+    <Dialog open onOpenChange={(o) => !o && !submitting && onClose()}>
+      <DialogContent className="sm:max-w-md rounded-3xl border border-border bg-card p-6 shadow-xl gap-4">
+        <DialogHeader className="border-b border-border pb-3 text-left">
+          <DialogTitle className="text-lg font-bold text-foreground">Dispatch Cleaning Task</DialogTitle>
+        </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
               Select Room *
             </label>
-            <select
-              value={roomId}
-              onChange={(e) => setRoomId(e.target.value)}
-              required
-              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-            >
-              <option value="">-- Choose Room --</option>
-              {rooms.map((r) => (
-                <option key={r.id} value={r.id}>
-                  Room #{r.roomNumber} - {r.name} ({r.category}) [{r.status}]
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={form.control}
+              name="roomId"
+              render={({ field }) => (
+                <AppSelect
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  required
+                  options={[
+                    { value: "", label: "-- Choose Room --" },
+                    ...rooms.map((r) => ({
+                      value: r.id,
+                      label: `Room #${r.roomNumber} - ${r.name} (${r.category}) [${r.status}]`,
+                    })),
+                  ]}
+                  className="h-10 rounded-xl px-3 text-xs font-semibold"
+                />
+              )}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -904,25 +916,38 @@ function CreateTaskModal({
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Priority
               </label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value)}
-                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-              >
-                <option value="Normal">Normal</option>
-                <option value="High">High (Checkout Turnover)</option>
-                <option value="Urgent">Urgent (Arrival Imminent)</option>
-              </select>
+              <Controller
+                control={form.control}
+                name="priority"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={[
+                      { value: "Normal", label: "Normal" },
+                      { value: "High", label: "High (Checkout Turnover)" },
+                      { value: "Urgent", label: "Urgent (Arrival Imminent)" },
+                    ]}
+                    className="h-10 rounded-xl px-3 text-xs font-semibold"
+                  />
+                )}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Target Due Time (BD AM/PM)
               </label>
-              <BdTimePicker
-                value={dueTime}
-                onChange={setDueTime}
-                selectClassName="h-10 text-xs font-semibold"
+              <Controller
+                control={form.control}
+                name="dueTime"
+                render={({ field }) => (
+                  <BdTimePicker
+                    value={field.value}
+                    onChange={field.onChange}
+                    selectClassName="h-10 text-xs font-semibold"
+                  />
+                )}
               />
             </div>
           </div>
@@ -931,18 +956,24 @@ function CreateTaskModal({
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
               Assign Attendant
             </label>
-            <select
-              value={attendant}
-              onChange={(e) => setAttendant(e.target.value)}
-              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-            >
-              <option value="">-- Auto-assign (Housekeeping Staff) --</option>
-              {staff.map((s) => (
-                <option key={s.id} value={s.fullName}>
-                  {s.fullName}
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={form.control}
+              name="attendant"
+              render={({ field }) => (
+                <AppSelect
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  options={[
+                    { value: "", label: "-- Auto-assign (Housekeeping Staff) --" },
+                    ...staff.map((s) => ({
+                      value: s.fullName,
+                      label: s.fullName,
+                    })),
+                  ]}
+                  className="h-10 rounded-xl px-3 text-xs font-semibold"
+                />
+              )}
+            />
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
@@ -954,8 +985,8 @@ function CreateTaskModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -985,17 +1016,14 @@ function InspectModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-3xl border border-purple-500/30 bg-card p-6 shadow-2xl space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <div className="flex items-center gap-2 text-purple-600 font-bold text-sm">
+    <Dialog open onOpenChange={(o) => !o && !submitting && onClose()}>
+      <DialogContent className="sm:max-w-md rounded-3xl border border-purple-500/30 bg-card p-6 shadow-2xl gap-4">
+        <DialogHeader className="border-b border-border pb-3 text-left">
+          <DialogTitle className="flex items-center gap-2 text-purple-600 font-bold text-sm">
             <ShieldCheck className="size-4" />
             Supervisor QA Inspection
-          </div>
-          <button type="button" onClick={onClose} className="rounded-full p-1 text-muted-foreground hover:bg-muted">
-            ✕
-          </button>
-        </div>
+          </DialogTitle>
+        </DialogHeader>
 
         <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-2 text-xs">
           <div className="flex justify-between">
@@ -1016,12 +1044,12 @@ function InspectModal({
           <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
             Inspection Notes / Checklist Feedback
           </label>
-          <textarea
+          <Textarea
             rows={3}
             placeholder="Linens pristine, minibar checked, bathroom sanitized..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full rounded-2xl border border-input bg-background p-3 text-xs text-foreground focus:outline-none"
+            className="w-full rounded-2xl border border-input bg-background p-3 text-xs text-foreground shadow-none"
           />
         </div>
 
@@ -1044,8 +1072,8 @@ function InspectModal({
             Pass & Make Available
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1083,28 +1111,27 @@ function AssignModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-xl space-y-4">
-        <h3 className="text-base font-bold text-foreground">
-          Reassign Room #{task.roomNumber}
-        </h3>
+    <Dialog open onOpenChange={(o) => !o && !submitting && onClose()}>
+      <DialogContent className="sm:max-w-sm rounded-3xl border border-border bg-card p-6 shadow-xl gap-4">
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-base font-bold text-foreground">
+            Reassign Room #{task.roomNumber}
+          </DialogTitle>
+        </DialogHeader>
 
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
             Select Attendant
           </label>
-          <select
+          <AppSelect
             value={attendant}
-            onChange={(e) => setAttendant(e.target.value)}
-            className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-          >
-            <option value="">-- Choose Attendant --</option>
-            {staff.map((s) => (
-              <option key={s.id} value={s.fullName}>
-                {s.fullName}
-              </option>
-            ))}
-          </select>
+            onValueChange={setAttendant}
+            options={[
+              { value: "", label: "-- Choose Attendant --" },
+              ...staff.map((s) => ({ value: s.fullName, label: s.fullName })),
+            ]}
+            className="h-10 rounded-xl px-3 text-xs font-semibold"
+          />
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
@@ -1115,7 +1142,7 @@ function AssignModal({
             {submitting ? "Saving..." : "Save Assignment"}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

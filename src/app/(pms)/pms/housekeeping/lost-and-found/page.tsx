@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
 import { CheckCircle2, PackageSearch, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import {
   createLostAndFoundItem,
@@ -14,8 +15,21 @@ import { isManagerRole } from "@/lib/role-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
+type CreateLostItemValues = {
+  itemName: string;
+  locationFound: string;
+  foundByName: string;
+  description: string;
+};
+
+type ClaimLostItemValues = {
+  claimedByGuestName: string;
+  claimedByContact: string;
+};
 
 export default function LostAndFoundPage() {
   const { user } = useAuth();
@@ -27,14 +41,23 @@ export default function LostAndFoundPage() {
   const [loading, setLoading] = useState(true);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [itemName, setItemName] = useState("");
-  const [locationFound, setLocationFound] = useState("");
-  const [foundByName, setFoundByName] = useState("");
-  const [description, setDescription] = useState("");
-
   const [claimItem, setClaimItem] = useState<LostAndFoundItem | null>(null);
-  const [claimedGuest, setClaimedGuest] = useState("");
-  const [claimedContact, setClaimedContact] = useState("");
+
+  const createForm = useForm<CreateLostItemValues>({
+    defaultValues: {
+      itemName: "",
+      locationFound: "",
+      foundByName: "",
+      description: "",
+    },
+  });
+
+  const claimForm = useForm<ClaimLostItemValues>({
+    defaultValues: {
+      claimedByGuestName: "",
+      claimedByContact: "",
+    },
+  });
 
   const loadItems = useCallback(async () => {
     try {
@@ -53,34 +76,34 @@ export default function LostAndFoundPage() {
     return () => window.clearTimeout(t);
   }, [loadItems]);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreate = async (values: CreateLostItemValues) => {
     try {
-      await createLostAndFoundItem({ itemName, locationFound, foundByName, description });
+      await createLostAndFoundItem(values);
       toast.success("Item logged to Lost & Found vault.");
       setCreateOpen(false);
-      setItemName("");
-      setLocationFound("");
-      setDescription("");
+      createForm.reset({
+        itemName: "",
+        locationFound: "",
+        foundByName: "",
+        description: "",
+      });
       await loadItems();
     } catch {
       toast.error("Failed to create record.");
     }
   };
 
-  const handleClaim = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleClaim = async (values: ClaimLostItemValues) => {
     if (!claimItem) return;
     try {
       await updateLostAndFoundItem(claimItem.id, {
         status: "Claimed",
-        claimedByGuestName: claimedGuest,
-        claimedByContact: claimedContact,
+        claimedByGuestName: values.claimedByGuestName,
+        claimedByContact: values.claimedByContact,
       });
       toast.success("Item marked as claimed.");
       setClaimItem(null);
-      setClaimedGuest("");
-      setClaimedContact("");
+      claimForm.reset({ claimedByGuestName: "", claimedByContact: "" });
       await loadItems();
     } catch {
       toast.error("Failed to update item status.");
@@ -117,20 +140,19 @@ export default function LostAndFoundPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input placeholder="Search item, location, guest..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 h-9 rounded-xl text-xs" />
         </div>
-        <div className="flex gap-1.5">
-          {["all", "Stored", "Claimed", "Disposed"].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
-                statusFilter === s ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {s === "all" ? "All" : s}
-            </button>
-          ))}
-        </div>
+        <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+          <TabsList className="h-auto bg-transparent p-0 flex gap-1.5">
+            {["all", "Stored", "Claimed", "Disposed"].map((s) => (
+              <TabsTrigger
+                key={s}
+                value={s}
+                className="h-auto flex-none px-3 py-1.5 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+              >
+                {s === "all" ? "All" : s}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-2xs">
@@ -170,7 +192,15 @@ export default function LostAndFoundPage() {
                   </td>
                   <td className="py-3.5 px-4 text-right space-x-1">
                     {it.status === "Stored" && (
-                      <Button size="sm" variant="outline" onClick={() => setClaimItem(it)} className="rounded-xl text-xs gap-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          claimForm.reset({ claimedByGuestName: "", claimedByContact: "" });
+                          setClaimItem(it);
+                        }}
+                        className="rounded-xl text-xs gap-1"
+                      >
                         <CheckCircle2 className="w-3.5 h-3.5" /> Record Claim
                       </Button>
                     )}
@@ -190,14 +220,29 @@ export default function LostAndFoundPage() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader><DialogTitle>Log Found Item</DialogTitle></DialogHeader>
-          <form onSubmit={handleCreate} className="space-y-3 text-xs pt-2">
-            <Input required placeholder="Item Name (e.g. Black Leather Wallet)" value={itemName} onChange={(e) => setItemName(e.target.value)} />
-            <Input required placeholder="Location Found (e.g. Room #304 / Poolside)" value={locationFound} onChange={(e) => setLocationFound(e.target.value)} />
-            <Input placeholder="Found By Staff Name" value={foundByName} onChange={(e) => setFoundByName(e.target.value)} />
-            <Textarea rows={2} placeholder="Identifying details..." value={description} onChange={(e) => setDescription(e.target.value)} />
+          <form onSubmit={createForm.handleSubmit(handleCreate)} className="space-y-3 text-xs pt-2">
+            <Input
+              required
+              placeholder="Item Name (e.g. Black Leather Wallet)"
+              {...createForm.register("itemName", { required: true })}
+            />
+            <Input
+              required
+              placeholder="Location Found (e.g. Room #304 / Poolside)"
+              {...createForm.register("locationFound", { required: true })}
+            />
+            <Input
+              placeholder="Found By Staff Name"
+              {...createForm.register("foundByName")}
+            />
+            <Textarea
+              rows={2}
+              placeholder="Identifying details..."
+              {...createForm.register("description")}
+            />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-              <Button type="submit">Log Item</Button>
+              <Button type="submit" disabled={createForm.formState.isSubmitting}>Log Item</Button>
             </div>
           </form>
         </DialogContent>
@@ -206,12 +251,20 @@ export default function LostAndFoundPage() {
       <Dialog open={Boolean(claimItem)} onOpenChange={(o) => !o && setClaimItem(null)}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader><DialogTitle>Claim Item: {claimItem?.itemName}</DialogTitle></DialogHeader>
-          <form onSubmit={handleClaim} className="space-y-3 text-xs pt-2">
-            <Input required placeholder="Claimant Guest Name" value={claimedGuest} onChange={(e) => setClaimedGuest(e.target.value)} />
-            <Input required placeholder="Guest Phone / Email Verification" value={claimedContact} onChange={(e) => setClaimedContact(e.target.value)} />
+          <form onSubmit={claimForm.handleSubmit(handleClaim)} className="space-y-3 text-xs pt-2">
+            <Input
+              required
+              placeholder="Claimant Guest Name"
+              {...claimForm.register("claimedByGuestName", { required: true })}
+            />
+            <Input
+              required
+              placeholder="Guest Phone / Email Verification"
+              {...claimForm.register("claimedByContact", { required: true })}
+            />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setClaimItem(null)}>Cancel</Button>
-              <Button type="submit">Mark as Claimed</Button>
+              <Button type="submit" disabled={claimForm.formState.isSubmitting}>Mark as Claimed</Button>
             </div>
           </form>
         </DialogContent>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useForm, Controller } from "react-hook-form";
 import { useReactToPrint } from "react-to-print";
 import {
   CreditCard,
@@ -27,8 +28,47 @@ import {
 import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
+type ChargeFormValues = {
+  description: string;
+  category: string;
+  quantity: string;
+  unitPrice: string;
+};
+
+type FolioPaymentFormValues = {
+  transactionType: "Payment" | "Deposit" | "Refund";
+  paymentMethod: string;
+  amount: string;
+  notes: string;
+};
+
+const FOLIO_CHARGE_CATEGORY_OPTIONS = [
+  { value: "Incidental", label: "Incidental" },
+  { value: "Minibar", label: "Minibar" },
+  { value: "Laundry", label: "Laundry" },
+  { value: "ExtraBed", label: "Extra Bed" },
+  { value: "LateCheckout", label: "Late Checkout" },
+  { value: "Transport", label: "Transport" },
+  { value: "Discount", label: "Discount (-)" },
+];
+
+const FOLIO_TXN_TYPE_OPTIONS = [
+  { value: "Payment", label: "Payment" },
+  { value: "Deposit", label: "Advance Deposit" },
+  { value: "Refund", label: "Refund" },
+];
+
+const FOLIO_PAYMENT_METHOD_OPTIONS = [
+  { value: "Cash", label: "Cash" },
+  { value: "Credit Card", label: "Credit Card" },
+  { value: "BankTransfer", label: "Bank Transfer" },
+  { value: "MobileBanking", label: "Mobile Banking" },
+];
 
 export function BillingFoliosView({
   outstandingOnly = false,
@@ -48,19 +88,26 @@ export function BillingFoliosView({
   const [detail, setDetail] = useState<FolioDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  // Add charge form
-  const [chargeDesc, setChargeDesc] = useState("");
-  const [chargeCategory, setChargeCategory] = useState("Incidental");
-  const [chargeQty, setChargeQty] = useState("1");
-  const [chargeUnitPrice, setChargeUnitPrice] = useState("");
   const [submittingCharge, setSubmittingCharge] = useState(false);
-
-  // Payment / Deposit / Refund form
-  const [txnType, setTxnType] = useState<"Payment" | "Deposit" | "Refund">("Payment");
-  const [payMethod, setPayMethod] = useState("Cash");
-  const [payAmount, setPayAmount] = useState("");
-  const [payNotes, setPayNotes] = useState("");
   const [submittingPay, setSubmittingPay] = useState(false);
+
+  const chargeForm = useForm<ChargeFormValues>({
+    defaultValues: {
+      description: "",
+      category: "Incidental",
+      quantity: "1",
+      unitPrice: "",
+    },
+  });
+
+  const paymentForm = useForm<FolioPaymentFormValues>({
+    defaultValues: {
+      transactionType: "Payment",
+      paymentMethod: "Cash",
+      amount: "",
+      notes: "",
+    },
+  });
 
   const invoicePrintRef = useRef<HTMLDivElement>(null);
   const triggerInvoicePrint = useReactToPrint({
@@ -98,7 +145,10 @@ export function BillingFoliosView({
       setDetailLoading(true);
       const folio = await getFolioByBooking(bookingId);
       setDetail(folio);
-      setPayAmount(folio.summary.balanceDue > 0 ? String(folio.summary.balanceDue) : "");
+      paymentForm.setValue(
+        "amount",
+        folio.summary.balanceDue > 0 ? String(folio.summary.balanceDue) : ""
+      );
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Unable to load folio details");
     } finally {
@@ -106,21 +156,23 @@ export function BillingFoliosView({
     }
   };
 
-  const handleAddCharge = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!detail || !chargeDesc.trim() || !Number(chargeUnitPrice)) return;
+  const handleAddCharge = async (values: ChargeFormValues) => {
+    if (!detail || !values.description.trim() || !Number(values.unitPrice)) return;
     try {
       setSubmittingCharge(true);
       await addFolioCharge(detail.bookingId, {
-        description: chargeDesc.trim(),
-        category: chargeCategory,
-        quantity: Math.max(1, Number(chargeQty) || 1),
-        unitPrice: Number(chargeUnitPrice),
+        description: values.description.trim(),
+        category: values.category,
+        quantity: Math.max(1, Number(values.quantity) || 1),
+        unitPrice: Number(values.unitPrice),
       });
       toast.success("Charge posted to guest folio.");
-      setChargeDesc("");
-      setChargeUnitPrice("");
-      setChargeQty("1");
+      chargeForm.reset({
+        description: "",
+        category: values.category,
+        quantity: "1",
+        unitPrice: "",
+      });
       await Promise.all([openFolio(detail.bookingId), loadData()]);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to add charge");
@@ -140,22 +192,21 @@ export function BillingFoliosView({
     }
   };
 
-  const handleRecordPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!detail || Number(payAmount) <= 0) {
+  const handleRecordPayment = async (values: FolioPaymentFormValues) => {
+    if (!detail || Number(values.amount) <= 0) {
       toast.error("Amount must be greater than zero.");
       return;
     }
     try {
       setSubmittingPay(true);
       await recordFolioPayment(detail.bookingId, {
-        transactionType: txnType,
-        paymentMethod: payMethod,
-        amount: Number(payAmount),
-        notes: payNotes.trim() || undefined,
+        transactionType: values.transactionType,
+        paymentMethod: values.paymentMethod,
+        amount: Number(values.amount),
+        notes: values.notes.trim() || undefined,
       });
-      toast.success(`${txnType} recorded on folio!`);
-      setPayNotes("");
+      toast.success(`${values.transactionType} recorded on folio!`);
+      paymentForm.setValue("notes", "");
       await Promise.all([openFolio(detail.bookingId), loadData()]);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to record transaction");
@@ -212,20 +263,19 @@ export function BillingFoliosView({
         </div>
 
         {!outstandingOnly && (
-          <div className="flex flex-wrap gap-1.5">
-            {["all", "Paid", "Partial", "Unpaid", "Refunded"].map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
-                  statusFilter === st ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-                }`}
-              >
-                {st === "all" ? "All Folios" : st}
-              </button>
-            ))}
-          </div>
+          <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+            <TabsList className="h-auto bg-transparent p-0 flex flex-wrap gap-1.5">
+              {["all", "Paid", "Partial", "Unpaid", "Refunded"].map((st) => (
+                <TabsTrigger
+                  key={st}
+                  value={st}
+                  className="h-auto flex-none px-3 py-1.5 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+                >
+                  {st === "all" ? "All Folios" : st}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         )}
       </div>
 
@@ -380,42 +430,41 @@ export function BillingFoliosView({
                 </div>
 
                 {/* Post Incidental / Discount */}
-                <form onSubmit={handleAddCharge} className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2">
+                <form
+                  onSubmit={chargeForm.handleSubmit(handleAddCharge)}
+                  className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2"
+                >
                   <Input
                     required
                     placeholder="Charge / Discount description..."
-                    value={chargeDesc}
-                    onChange={(e) => setChargeDesc(e.target.value)}
+                    {...chargeForm.register("description", { required: true })}
                     className="sm:col-span-2 h-8 text-xs"
                   />
-                  <select
-                    value={chargeCategory}
-                    onChange={(e) => setChargeCategory(e.target.value)}
-                    className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-                  >
-                    <option value="Incidental">Incidental</option>
-                    <option value="Minibar">Minibar</option>
-                    <option value="Laundry">Laundry</option>
-                    <option value="ExtraBed">Extra Bed</option>
-                    <option value="LateCheckout">Late Checkout</option>
-                    <option value="Transport">Transport</option>
-                    <option value="Discount">Discount (-)</option>
-                  </select>
+                  <Controller
+                    control={chargeForm.control}
+                    name="category"
+                    render={({ field }) => (
+                      <AppSelect
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        options={FOLIO_CHARGE_CATEGORY_OPTIONS}
+                        className="h-8 rounded-md px-2 text-xs"
+                      />
+                    )}
+                  />
                   <div className="flex gap-1">
                     <Input
                       type="number"
                       min={1}
                       placeholder="Qty"
-                      value={chargeQty}
-                      onChange={(e) => setChargeQty(e.target.value)}
+                      {...chargeForm.register("quantity")}
                       className="w-14 h-8 text-xs"
                     />
                     <Input
                       type="number"
                       required
                       placeholder="Unit ৳"
-                      value={chargeUnitPrice}
-                      onChange={(e) => setChargeUnitPrice(e.target.value)}
+                      {...chargeForm.register("unitPrice", { required: true })}
                       className="h-8 text-xs"
                     />
                   </div>
@@ -449,40 +498,46 @@ export function BillingFoliosView({
                   </div>
                 )}
 
-                <form onSubmit={handleRecordPayment} className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2">
-                  <select
-                    value={txnType}
-                    onChange={(e) => setTxnType(e.target.value as "Payment" | "Deposit" | "Refund")}
-                    className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-                  >
-                    <option value="Payment">Payment</option>
-                    <option value="Deposit">Advance Deposit</option>
-                    <option value="Refund">Refund</option>
-                  </select>
-                  <select
-                    value={payMethod}
-                    onChange={(e) => setPayMethod(e.target.value)}
-                    className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-                  >
-                    <option value="Cash">Cash</option>
-                    <option value="Credit Card">Credit Card</option>
-                    <option value="BankTransfer">Bank Transfer</option>
-                    <option value="MobileBanking">Mobile Banking</option>
-                  </select>
+                <form
+                  onSubmit={paymentForm.handleSubmit(handleRecordPayment)}
+                  className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2"
+                >
+                  <Controller
+                    control={paymentForm.control}
+                    name="transactionType"
+                    render={({ field }) => (
+                      <AppSelect
+                        value={field.value}
+                        onValueChange={(v) => field.onChange(v as "Payment" | "Deposit" | "Refund")}
+                        options={FOLIO_TXN_TYPE_OPTIONS}
+                        className="h-8 rounded-md px-2 text-xs"
+                      />
+                    )}
+                  />
+                  <Controller
+                    control={paymentForm.control}
+                    name="paymentMethod"
+                    render={({ field }) => (
+                      <AppSelect
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        options={FOLIO_PAYMENT_METHOD_OPTIONS}
+                        className="h-8 rounded-md px-2 text-xs"
+                      />
+                    )}
+                  />
                   <Input
                     type="number"
                     required
                     min={1}
                     step="any"
                     placeholder="Amount (BDT)"
-                    value={payAmount}
-                    onChange={(e) => setPayAmount(e.target.value)}
+                    {...paymentForm.register("amount", { required: true })}
                     className="h-8 text-xs"
                   />
                   <Input
                     placeholder="Remarks / Ref..."
-                    value={payNotes}
-                    onChange={(e) => setPayNotes(e.target.value)}
+                    {...paymentForm.register("notes")}
                     className="h-8 text-xs"
                   />
                   <Button type="submit" size="sm" disabled={submittingPay} className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">

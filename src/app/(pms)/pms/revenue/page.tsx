@@ -6,7 +6,7 @@ import { BarChart3, Download, Printer, RefreshCw } from "lucide-react";
 import { downloadCsv, getRevenueReport, type RevenueReportDto } from "@/lib/reports-api";
 import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { IsoDatePicker } from "@/components/ui/date-picker";
 
 function getInitialRevenueRange() {
   const now = new Date();
@@ -67,8 +67,16 @@ export default function RevenueSummaryPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-36 h-9 rounded-xl text-xs" />
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-36 h-9 rounded-xl text-xs" />
+          <IsoDatePicker
+            value={from}
+            onChange={(val) => val && setFrom(val)}
+            buttonClassName="w-36 h-9 rounded-xl text-xs bg-background"
+          />
+          <IsoDatePicker
+            value={to}
+            onChange={(val) => val && setTo(val)}
+            buttonClassName="w-36 h-9 rounded-xl text-xs bg-background"
+          />
           <Button variant="outline" size="sm" onClick={loadReport} disabled={loading} className="rounded-xl gap-1.5">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Apply
           </Button>

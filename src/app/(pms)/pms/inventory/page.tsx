@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import { AlertTriangle, ArrowDownUp, Edit, Package, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import {
   createInventoryItem,
@@ -17,8 +18,51 @@ import { isAdminRole, isManagerRole } from "@/lib/role-utils";
 import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AppSelect } from "@/components/ui/app-select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
+type InventoryItemFormValues = {
+  sku: string;
+  itemName: string;
+  category: string;
+  departmentScope: string;
+  currentStock: string;
+  reorderThreshold: string;
+  unitOfMeasure: string;
+  unitCost: string;
+  supplierName: string;
+  notes: string;
+};
+
+type StockMovementFormValues = {
+  movType: "Restock" | "Consume" | "Adjustment";
+  movQty: string;
+  movReason: string;
+  recordExpense: boolean;
+};
+
+const SCOPE_FILTER_OPTIONS = [
+  { value: "all", label: "All Departments" },
+  { value: "HotelService", label: "HotelService (Housekeeping/Maint)" },
+  { value: "Restaurant", label: "Restaurant" },
+  { value: "FrontDesk", label: "FrontDesk" },
+  { value: "Finance", label: "Finance" },
+];
+
+const SCOPE_FORM_OPTIONS = [
+  { value: "HotelService", label: "HotelService" },
+  { value: "Restaurant", label: "Restaurant" },
+  { value: "FrontDesk", label: "FrontDesk" },
+  { value: "Finance", label: "Finance" },
+];
+
+const MOVEMENT_TYPE_OPTIONS = [
+  { value: "Restock", label: "Restock (+ Add Stock)" },
+  { value: "Consume", label: "Consume / Issue (- Deduct Stock)" },
+  { value: "Adjustment", label: "Audit Set Exact Count" },
+];
 
 export default function DepartmentInventoryPage() {
   const { user } = useAuth();
@@ -34,24 +78,33 @@ export default function DepartmentInventoryPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryItemDto | null>(null);
-  const [form, setForm] = useState({
-    sku: "",
-    itemName: "",
-    category: "Supplies",
-    departmentScope: "HotelService",
-    currentStock: "10",
-    reorderThreshold: "5",
-    unitOfMeasure: "Units",
-    unitCost: "0",
-    supplierName: "",
-    notes: "",
+  const [movementTarget, setMovementTarget] = useState<InventoryItemDto | null>(null);
+
+  const itemForm = useForm<InventoryItemFormValues>({
+    defaultValues: {
+      sku: "",
+      itemName: "",
+      category: "Supplies",
+      departmentScope: "HotelService",
+      currentStock: "10",
+      reorderThreshold: "5",
+      unitOfMeasure: "Units",
+      unitCost: "0",
+      supplierName: "",
+      notes: "",
+    },
   });
 
-  const [movementTarget, setMovementTarget] = useState<InventoryItemDto | null>(null);
-  const [movType, setMovType] = useState<"Restock" | "Consume" | "Adjustment">("Restock");
-  const [movQty, setMovQty] = useState("1");
-  const [movReason, setMovReason] = useState("");
-  const [recordExpense, setRecordExpense] = useState(false);
+  const movementForm = useForm<StockMovementFormValues>({
+    defaultValues: {
+      movType: "Restock",
+      movQty: "1",
+      movReason: "",
+      recordExpense: false,
+    },
+  });
+
+  const watchedMovType = useWatch({ control: movementForm.control, name: "movType" });
 
   const loadData = useCallback(async () => {
     try {
@@ -80,7 +133,7 @@ export default function DepartmentInventoryPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({
+    itemForm.reset({
       sku: "",
       itemName: "",
       category: "Supplies",
@@ -97,7 +150,7 @@ export default function DepartmentInventoryPage() {
 
   const openEdit = (it: InventoryItemDto) => {
     setEditing(it);
-    setForm({
+    itemForm.reset({
       sku: it.sku || "",
       itemName: it.itemName,
       category: it.category,
@@ -112,34 +165,33 @@ export default function DepartmentInventoryPage() {
     setModalOpen(true);
   };
 
-  const handleSaveItem = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveItem = async (values: InventoryItemFormValues) => {
     try {
       if (editing) {
         await updateInventoryItem(editing.id, {
-          sku: form.sku,
-          itemName: form.itemName,
-          category: form.category,
-          departmentScope: form.departmentScope,
-          reorderThreshold: Number(form.reorderThreshold),
-          unitOfMeasure: form.unitOfMeasure,
-          unitCost: Number(form.unitCost),
-          supplierName: form.supplierName,
-          notes: form.notes,
+          sku: values.sku,
+          itemName: values.itemName,
+          category: values.category,
+          departmentScope: values.departmentScope,
+          reorderThreshold: Number(values.reorderThreshold),
+          unitOfMeasure: values.unitOfMeasure,
+          unitCost: Number(values.unitCost),
+          supplierName: values.supplierName,
+          notes: values.notes,
         });
         toast.success("Inventory item updated.");
       } else {
         await createInventoryItem({
-          sku: form.sku || undefined,
-          itemName: form.itemName,
-          category: form.category,
-          departmentScope: form.departmentScope,
-          currentStock: Number(form.currentStock),
-          reorderThreshold: Number(form.reorderThreshold),
-          unitOfMeasure: form.unitOfMeasure,
-          unitCost: Number(form.unitCost),
-          supplierName: form.supplierName || undefined,
-          notes: form.notes || undefined,
+          sku: values.sku || undefined,
+          itemName: values.itemName,
+          category: values.category,
+          departmentScope: values.departmentScope,
+          currentStock: Number(values.currentStock),
+          reorderThreshold: Number(values.reorderThreshold),
+          unitOfMeasure: values.unitOfMeasure,
+          unitCost: Number(values.unitCost),
+          supplierName: values.supplierName || undefined,
+          notes: values.notes || undefined,
         });
         toast.success("Inventory item added.");
       }
@@ -150,19 +202,23 @@ export default function DepartmentInventoryPage() {
     }
   };
 
-  const handleMovementSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleMovementSubmit = async (values: StockMovementFormValues) => {
     if (!movementTarget) return;
     try {
       await recordInventoryMovement(movementTarget.id, {
-        type: movType,
-        quantity: Number(movQty),
-        reason: movReason || undefined,
-        recordAsExpense: recordExpense,
+        type: values.movType,
+        quantity: Number(values.movQty),
+        reason: values.movReason || undefined,
+        recordAsExpense: values.recordExpense,
       });
       toast.success("Stock level updated!");
       setMovementTarget(null);
-      setMovReason("");
+      movementForm.reset({
+        movType: "Restock",
+        movQty: "1",
+        movReason: "",
+        recordExpense: false,
+      });
       window.dispatchEvent(new Event("velora:notifications-updated"));
       await loadData();
     } catch (err: unknown) {
@@ -227,17 +283,14 @@ export default function DepartmentInventoryPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {isAdmin && (
-            <select
-              value={scopeFilter}
-              onChange={(e) => setScopeFilter(e.target.value)}
-              className="h-8 rounded-xl border border-input bg-background px-3 text-xs font-semibold"
-            >
-              <option value="all">All Departments</option>
-              <option value="HotelService">HotelService (Housekeeping/Maint)</option>
-              <option value="Restaurant">Restaurant</option>
-              <option value="FrontDesk">FrontDesk</option>
-              <option value="Finance">Finance</option>
-            </select>
+            <div className="w-56">
+              <AppSelect
+                value={scopeFilter}
+                onValueChange={setScopeFilter}
+                options={SCOPE_FILTER_OPTIONS}
+                className="h-8 rounded-xl px-3 text-xs font-semibold"
+              />
+            </div>
           )}
           <button
             type="button"
@@ -286,9 +339,13 @@ export default function DepartmentInventoryPage() {
                     size="sm"
                     variant="outline"
                     onClick={() => {
+                      movementForm.reset({
+                        movType: "Restock",
+                        movQty: "1",
+                        movReason: "",
+                        recordExpense: false,
+                      });
                       setMovementTarget(it);
-                      setMovType("Restock");
-                      setMovQty("1");
                     }}
                     className="rounded-xl text-xs gap-1"
                   >
@@ -312,61 +369,83 @@ export default function DepartmentInventoryPage() {
       </div>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-lg rounded-2xl">
+        <DialogContent className="sm:max-w-lg rounded-2xl">
           <DialogHeader><DialogTitle>{editing ? `Edit: ${editing.itemName}` : "New Inventory Item"}</DialogTitle></DialogHeader>
-          <form onSubmit={handleSaveItem} className="space-y-3 text-xs pt-2">
+          <form onSubmit={itemForm.handleSubmit(handleSaveItem)} className="space-y-3 text-xs pt-2">
             <div className="grid grid-cols-2 gap-3">
-              <Input placeholder="SKU (auto if blank)" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
-              <Input required placeholder="Item Name *" value={form.itemName} onChange={(e) => setForm({ ...form, itemName: e.target.value })} />
+              <Input placeholder="SKU (auto if blank)" {...itemForm.register("sku")} />
+              <Input required placeholder="Item Name *" {...itemForm.register("itemName", { required: true })} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input required placeholder="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+              <Input required placeholder="Category" {...itemForm.register("category", { required: true })} />
               {isAdmin && (
-                <select value={form.departmentScope} onChange={(e) => setForm({ ...form, departmentScope: e.target.value })} className="h-9 rounded-md border border-input bg-background px-3">
-                  <option value="HotelService">HotelService</option>
-                  <option value="Restaurant">Restaurant</option>
-                  <option value="FrontDesk">FrontDesk</option>
-                  <option value="Finance">Finance</option>
-                </select>
+                <Controller
+                  control={itemForm.control}
+                  name="departmentScope"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={SCOPE_FORM_OPTIONS}
+                      className="h-9 rounded-md px-3 text-xs"
+                    />
+                  )}
+                />
               )}
             </div>
             <div className="grid grid-cols-3 gap-3">
-              {!editing && <Input type="number" required placeholder="Initial Stock" value={form.currentStock} onChange={(e) => setForm({ ...form, currentStock: e.target.value })} />}
-              <Input type="number" required placeholder="Reorder Min" value={form.reorderThreshold} onChange={(e) => setForm({ ...form, reorderThreshold: e.target.value })} />
-              <Input required placeholder="Unit (pcs/liters)" value={form.unitOfMeasure} onChange={(e) => setForm({ ...form, unitOfMeasure: e.target.value })} />
+              {!editing && <Input type="number" required placeholder="Initial Stock" {...itemForm.register("currentStock", { required: true })} />}
+              <Input type="number" required placeholder="Reorder Min" {...itemForm.register("reorderThreshold", { required: true })} />
+              <Input required placeholder="Unit (pcs/liters)" {...itemForm.register("unitOfMeasure", { required: true })} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input type="number" step="any" placeholder="Unit Cost (BDT)" value={form.unitCost} onChange={(e) => setForm({ ...form, unitCost: e.target.value })} />
-              <Input placeholder="Supplier Name" value={form.supplierName} onChange={(e) => setForm({ ...form, supplierName: e.target.value })} />
+              <Input type="number" step="any" placeholder="Unit Cost (BDT)" {...itemForm.register("unitCost")} />
+              <Input placeholder="Supplier Name" {...itemForm.register("supplierName")} />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-              <Button type="submit">Save Item</Button>
+              <Button type="submit" disabled={itemForm.formState.isSubmitting}>Save Item</Button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
 
       <Dialog open={Boolean(movementTarget)} onOpenChange={(o) => !o && setMovementTarget(null)}>
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent className="sm:max-w-md rounded-2xl">
           <DialogHeader><DialogTitle>Stock Movement: {movementTarget?.itemName}</DialogTitle></DialogHeader>
-          <form onSubmit={handleMovementSubmit} className="space-y-3 text-xs pt-2">
-            <select value={movType} onChange={(e) => setMovType(e.target.value as "Restock" | "Consume" | "Adjustment")} className="w-full h-9 rounded-md border border-input bg-background px-3">
-              <option value="Restock">Restock (+ Add Stock)</option>
-              <option value="Consume">Consume / Issue (- Deduct Stock)</option>
-              <option value="Adjustment">Audit Set Exact Count</option>
-            </select>
-            <Input type="number" min={1} required placeholder="Quantity" value={movQty} onChange={(e) => setMovQty(e.target.value)} />
-            <Input placeholder="Reason / Purchase Ref" value={movReason} onChange={(e) => setMovReason(e.target.value)} />
-            {movType === "Restock" && canEdit && (
+          <form onSubmit={movementForm.handleSubmit(handleMovementSubmit)} className="space-y-3 text-xs pt-2">
+            <Controller
+              control={movementForm.control}
+              name="movType"
+              render={({ field }) => (
+                <AppSelect
+                  value={field.value}
+                  onValueChange={(v) => field.onChange(v as "Restock" | "Consume" | "Adjustment")}
+                  options={MOVEMENT_TYPE_OPTIONS}
+                  className="h-9 rounded-md px-3 text-xs"
+                />
+              )}
+            />
+            <Input type="number" min={1} required placeholder="Quantity" {...movementForm.register("movQty", { required: true })} />
+            <Input placeholder="Reason / Purchase Ref" {...movementForm.register("movReason")} />
+            {watchedMovType === "Restock" && canEdit && (
               <label className="flex items-center gap-2 cursor-pointer text-[11px]">
-                <input type="checkbox" checked={recordExpense} onChange={(e) => setRecordExpense(e.target.checked)} />
+                <Controller
+                  control={movementForm.control}
+                  name="recordExpense"
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={Boolean(field.value)}
+                      onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                    />
+                  )}
+                />
                 Record restock cost automatically in Finance Expenses
               </label>
             )}
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setMovementTarget(null)}>Cancel</Button>
-              <Button type="submit">Apply Movement</Button>
+              <Button type="submit" disabled={movementForm.formState.isSubmitting}>Apply Movement</Button>
             </div>
           </form>
         </DialogContent>

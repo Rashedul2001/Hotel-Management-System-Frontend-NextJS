@@ -27,6 +27,12 @@ import {
     clearAllNotifications as apiClearAll,
     type NotificationItem,
 } from '@/lib/notifications-api';
+import {
+    Dialog,
+    DialogContent,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 interface NotificationModalProps {
     isOpen: boolean;
@@ -59,8 +65,6 @@ export default function NotificationModal({ isOpen, onClose }: NotificationModal
             setSelectedNotification(null);
         }
     }, [isOpen, loadNotifications]);
-
-    if (!isOpen) return null;
 
     const unreadCount = notifications.filter((n) => !n.read && !n.isRead).length;
 
@@ -195,12 +199,12 @@ export default function NotificationModal({ isOpen, onClose }: NotificationModal
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 sm:p-6 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm transition-opacity duration-300">
-            {/* Click Outside Container */}
-            <div className="fixed inset-0" onClick={onClose} />
-
-            {/* Modal Card Container */}
-            <div className="relative w-full max-w-lg bg-card text-card-foreground rounded-3xl shadow-2xl border border-border overflow-hidden z-10 flex flex-col max-h-[85vh] transition-colors duration-300 animate-in fade-in zoom-in-95">
+        <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+            <DialogContent
+                showCloseButton={false}
+                className="w-full max-w-lg sm:max-w-lg bg-card text-card-foreground rounded-3xl shadow-2xl border border-border overflow-hidden p-0 gap-0 flex flex-col max-h-[85vh]"
+            >
+                <DialogTitle className="sr-only">Notifications</DialogTitle>
                 {selectedNotification ? (
                     /* -------------------------------------------------------------------------- */
                     /* NOTIFICATION DETAIL VIEW                                                   */
@@ -333,33 +337,27 @@ export default function NotificationModal({ isOpen, onClose }: NotificationModal
 
                         {/* Filters & Actions Bar */}
                         <div className="px-5 py-3 border-b border-border flex items-center justify-between bg-muted/20 text-xs">
-                            <div className="flex items-center gap-2">
-                                <button
-                                    onClick={() => setFilter('all')}
-                                    className={`px-3 py-1 rounded-full font-semibold transition ${
-                                        filter === 'all'
-                                            ? 'bg-primary text-primary-foreground shadow-xs'
-                                            : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                                    }`}
-                                >
-                                    All
-                                </button>
-                                <button
-                                    onClick={() => setFilter('unread')}
-                                    className={`px-3 py-1 rounded-full font-semibold transition flex items-center gap-1.5 ${
-                                        filter === 'unread'
-                                            ? 'bg-primary text-primary-foreground shadow-xs'
-                                            : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                                    }`}
-                                >
-                                    Unread
-                                    {unreadCount > 0 && (
-                                        <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500 text-white">
-                                            {unreadCount}
-                                        </span>
-                                    )}
-                                </button>
-                            </div>
+                            <Tabs value={filter} onValueChange={(v) => setFilter(v as 'all' | 'unread')}>
+                                <TabsList className="h-auto bg-transparent p-0 gap-2">
+                                    <TabsTrigger
+                                        value="all"
+                                        className="h-auto px-3 py-1 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs"
+                                    >
+                                        All
+                                    </TabsTrigger>
+                                    <TabsTrigger
+                                        value="unread"
+                                        className="h-auto px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 text-muted-foreground hover:text-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs"
+                                    >
+                                        Unread
+                                        {unreadCount > 0 && (
+                                            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500 text-white">
+                                                {unreadCount}
+                                            </span>
+                                        )}
+                                    </TabsTrigger>
+                                </TabsList>
+                            </Tabs>
 
                             <div className="flex items-center gap-2">
                                 {unreadCount > 0 && (
@@ -477,7 +475,7 @@ export default function NotificationModal({ isOpen, onClose }: NotificationModal
                         </div>
                     </>
                 )}
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }

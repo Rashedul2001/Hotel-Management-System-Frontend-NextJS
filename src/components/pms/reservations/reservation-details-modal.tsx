@@ -21,6 +21,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   type Reservation,
   checkInReservation,
@@ -145,10 +146,14 @@ export function ReservationDetailsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm animate-in fade-in">
-      <div className="fixed inset-0" onClick={onClose} />
-
-      <div className="relative w-full max-w-2xl bg-card text-card-foreground rounded-3xl shadow-2xl border border-border overflow-hidden z-10 flex flex-col max-h-[90vh]">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
+        className="w-full max-w-2xl sm:max-w-2xl bg-card text-card-foreground rounded-3xl shadow-2xl border border-border overflow-hidden p-0 gap-0 flex flex-col max-h-[90vh]"
+      >
+        <DialogTitle className="sr-only">
+          Reservation {reservation.confirmationNumber}
+        </DialogTitle>
         {/* Header */}
         <div className="p-5 sm:p-6 border-b border-border flex items-center justify-between bg-muted/40">
           <div className="flex items-center gap-3">
@@ -422,7 +427,7 @@ export function ReservationDetailsModal({
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

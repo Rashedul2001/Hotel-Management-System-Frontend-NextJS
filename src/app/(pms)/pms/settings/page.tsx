@@ -3,12 +3,13 @@
 import { useEffect, useState, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
+import { useForm, Controller } from "react-hook-form";
 import {
   UploadCloud,
   Image as ImageIcon,
   RotateCcw,
   CheckCircle2,
-  AlertCircle,
   Loader2,
   Building,
   FileText,
@@ -20,6 +21,8 @@ import {
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BdTimePicker } from "@/components/ui/bd-time-picker";
 import { ConfirmationTemplateTab } from "@/components/pms/settings/confirmation-template-tab";
 import { normalizeToBdAmPm } from "@/lib/date-utils";
@@ -41,6 +44,17 @@ function resolveSettingsTab(pathname: string | null): SettingsTab {
   return "hero";
 }
 
+const DEFAULT_HOTEL_INFO: HotelInfoResponse = {
+  hotelName: "Hotel Velora",
+  tagline: "Luxury Sanctuary & Unrivaled Hospitality",
+  address: "Sobujbag, Savar Bus Stand, Savar, Dhaka, Bangladesh",
+  phone: "+880 1700-000000",
+  email: "concierge@hotelvelora.com",
+  checkInTime: "2:00 PM",
+  checkOutTime: "12:00 PM",
+  currency: "BDT",
+};
+
 export default function SystemConfigurationPage() {
   const pathname = usePathname();
   const [activeTab, setActiveTab] = useState<SettingsTab>(() => resolveSettingsTab(pathname));
@@ -56,19 +70,13 @@ export default function SystemConfigurationPage() {
   const [manualUrl, setManualUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Hotel Info State
-  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>({
-    hotelName: "Hotel Velora",
-    tagline: "Luxury Sanctuary & Unrivaled Hospitality",
-    address: "Sobujbag, Savar Bus Stand, Savar, Dhaka, Bangladesh",
-    phone: "+880 1700-000000",
-    email: "concierge@hotelvelora.com",
-    checkInTime: "2:00 PM",
-    checkOutTime: "12:00 PM",
-    currency: "BDT",
-  });
-  const [hotelLoading, setHotelLoading] = useState(true);
+  // Hotel Info State (kept for ConfirmationTemplateTab preview sync)
+  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
   const [savingHotel, setSavingHotel] = useState(false);
+
+  const hotelForm = useForm<HotelInfoResponse>({
+    defaultValues: DEFAULT_HOTEL_INFO,
+  });
 
   // Fetch Hero Settings
   const loadHeroSettings = async () => {
@@ -76,8 +84,8 @@ export default function SystemConfigurationPage() {
       setHeroLoading(true);
       const data = await getHeroSetting();
       setHeroData(data);
-    } catch (err: any) {
-      errorToast("Hero Setting Error", err.message || "Failed to load hero configuration.");
+    } catch (err: unknown) {
+      errorToast("Hero Setting Error", err instanceof Error ? err.message : "Failed to load hero configuration.");
     } finally {
       setHeroLoading(false);
     }
@@ -86,23 +94,23 @@ export default function SystemConfigurationPage() {
   // Fetch Hotel Info
   const loadHotelInfo = async () => {
     try {
-      setHotelLoading(true);
       const data = await getHotelInfo();
-      setHotelInfo({
+      const normalized: HotelInfoResponse = {
         ...data,
         checkInTime: normalizeToBdAmPm(data.checkInTime, "2:00 PM"),
         checkOutTime: normalizeToBdAmPm(data.checkOutTime, "12:00 PM"),
-      });
+      };
+      setHotelInfo(normalized);
+      hotelForm.reset(normalized);
     } catch {
       // Keep defaults if error
-    } finally {
-      setHotelLoading(false);
     }
   };
 
   useEffect(() => {
     loadHeroSettings();
     loadHotelInfo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Handle File Selection
@@ -146,8 +154,8 @@ export default function SystemConfigurationPage() {
         fileInputRef.current.value = "";
       }
       successToast("Hero Image Updated", "Hero section image has been uploaded to Cloudinary and live on the landing page.");
-    } catch (err: any) {
-      errorToast("Upload Failed", err.message || "Failed to update hero image.");
+    } catch (err: unknown) {
+      errorToast("Upload Failed", err instanceof Error ? err.message : "Failed to update hero image.");
     } finally {
       setUploadingHero(false);
     }
@@ -171,22 +179,22 @@ export default function SystemConfigurationPage() {
       setManualUrl("");
       setIsResetConfirmOpen(false);
       successToast("Hero Reset", "Hero image reset to default luxury banner.");
-    } catch (err: any) {
-      errorToast("Reset Failed", err.message || "Failed to reset hero image.");
+    } catch (err: unknown) {
+      errorToast("Reset Failed", err instanceof Error ? err.message : "Failed to reset hero image.");
     } finally {
       setResettingHero(false);
     }
   };
 
   // Save Hotel Info
-  const handleSaveHotelInfo = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveHotelInfo = async (values: HotelInfoResponse) => {
     try {
       setSavingHotel(true);
-      await updateHotelInfo(hotelInfo);
+      await updateHotelInfo(values);
+      setHotelInfo(values);
       successToast("Settings Saved", "Hotel information updated successfully.");
-    } catch (err: any) {
-      errorToast("Error", err.message || "Failed to save hotel info.");
+    } catch (err: unknown) {
+      errorToast("Error", err instanceof Error ? err.message : "Failed to save hotel info.");
     } finally {
       setSavingHotel(false);
     }
@@ -210,38 +218,40 @@ export default function SystemConfigurationPage() {
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex flex-wrap rounded-xl bg-muted/70 p-1 border border-border shrink-0 self-start sm:self-auto">
-          {(
-            [
-              { id: "hero", label: "Hero Section Image", icon: ImageIcon },
-              { id: "hotel", label: "Hotel Information", icon: Building },
-              { id: "template", label: "Print Template", icon: FileText },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
-                  activeTab === tab.id
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="size-3.5" />
-                {tab.label}
-              </button>
-            );
-          })}
-          <a
+        <div className="flex flex-wrap items-center rounded-xl bg-muted/70 p-1 border border-border shrink-0 self-start sm:self-auto">
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as SettingsTab)}
+          >
+            <TabsList className="h-auto bg-transparent p-0 flex flex-wrap gap-0.5">
+              {(
+                [
+                  { id: "hero", label: "Hero Section Image", icon: ImageIcon },
+                  { id: "hotel", label: "Hotel Information", icon: Building },
+                  { id: "template", label: "Print Template", icon: FileText },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <TabsTrigger
+                    key={tab.id}
+                    value={tab.id}
+                    className="h-auto flex-none rounded-lg px-3.5 py-1.5 text-xs font-medium gap-2 text-muted-foreground hover:text-foreground data-active:bg-background data-active:text-foreground data-active:shadow-xs dark:data-active:bg-background"
+                  >
+                    <Icon className="size-3.5" />
+                    {tab.label}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
+          <Link
             href="/pms/gallery"
             className="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition"
           >
             <Sparkles className="size-3.5 text-primary" />
             Gallery Manager
-          </a>
+          </Link>
         </div>
       </div>
 
@@ -334,11 +344,11 @@ export default function SystemConfigurationPage() {
                   onClick={() => fileInputRef.current?.click()}
                   className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border p-6 text-center hover:border-primary/50 hover:bg-muted/40 transition cursor-pointer"
                 >
-                  <input
+                  <Input
                     ref={fileInputRef}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
+                    className="sr-only"
                     onChange={handleFileChange}
                   />
                   <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary mb-3">
@@ -387,12 +397,12 @@ export default function SystemConfigurationPage() {
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-xs text-muted-foreground">Or enter external image URL:</span>
                   </div>
-                  <input
+                  <Input
                     type="url"
                     placeholder="https://images.unsplash.com/photo-..."
                     value={manualUrl}
                     onChange={(e) => setManualUrl(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground placeholder:text-muted-foreground shadow-none"
                   />
                 </div>
 
@@ -494,7 +504,7 @@ export default function SystemConfigurationPage() {
 
       {/* TAB 2: HOTEL INFORMATION CONFIGURATION */}
       {activeTab === "hotel" && (
-        <form onSubmit={handleSaveHotelInfo} className="rounded-2xl border border-border bg-card p-6 shadow-xs max-w-3xl space-y-6">
+        <form onSubmit={hotelForm.handleSubmit(handleSaveHotelInfo)} className="rounded-2xl border border-border bg-card p-6 shadow-xs max-w-3xl space-y-6">
           <div className="border-b border-border pb-4">
             <h2 className="text-lg font-semibold text-foreground">Hotel Brand & Property Details</h2>
             <p className="text-xs text-muted-foreground">
@@ -507,12 +517,11 @@ export default function SystemConfigurationPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Hotel Name
               </label>
-              <input
+              <Input
                 type="text"
                 required
-                value={hotelInfo.hotelName}
-                onChange={(e) => setHotelInfo({ ...hotelInfo, hotelName: e.target.value })}
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...hotelForm.register("hotelName", { required: true })}
+                className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-sm text-foreground shadow-none"
               />
             </div>
 
@@ -520,11 +529,10 @@ export default function SystemConfigurationPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Tagline / Brand Statement
               </label>
-              <input
+              <Input
                 type="text"
-                value={hotelInfo.tagline}
-                onChange={(e) => setHotelInfo({ ...hotelInfo, tagline: e.target.value })}
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...hotelForm.register("tagline")}
+                className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-sm text-foreground shadow-none"
               />
             </div>
 
@@ -532,11 +540,10 @@ export default function SystemConfigurationPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Property Address
               </label>
-              <input
+              <Input
                 type="text"
-                value={hotelInfo.address}
-                onChange={(e) => setHotelInfo({ ...hotelInfo, address: e.target.value })}
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...hotelForm.register("address")}
+                className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-sm text-foreground shadow-none"
               />
             </div>
 
@@ -544,11 +551,10 @@ export default function SystemConfigurationPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Concierge Phone
               </label>
-              <input
+              <Input
                 type="text"
-                value={hotelInfo.phone}
-                onChange={(e) => setHotelInfo({ ...hotelInfo, phone: e.target.value })}
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...hotelForm.register("phone")}
+                className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-sm text-foreground shadow-none"
               />
             </div>
 
@@ -556,11 +562,10 @@ export default function SystemConfigurationPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Official Email
               </label>
-              <input
+              <Input
                 type="email"
-                value={hotelInfo.email}
-                onChange={(e) => setHotelInfo({ ...hotelInfo, email: e.target.value })}
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...hotelForm.register("email")}
+                className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-sm text-foreground shadow-none"
               />
             </div>
 
@@ -568,9 +573,15 @@ export default function SystemConfigurationPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Check-in Time (BD AM/PM)
               </label>
-              <BdTimePicker
-                value={hotelInfo.checkInTime}
-                onChange={(val) => setHotelInfo({ ...hotelInfo, checkInTime: val })}
+              <Controller
+                control={hotelForm.control}
+                name="checkInTime"
+                render={({ field }) => (
+                  <BdTimePicker
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
               />
             </div>
 
@@ -578,9 +589,15 @@ export default function SystemConfigurationPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Check-out Time (BD AM/PM)
               </label>
-              <BdTimePicker
-                value={hotelInfo.checkOutTime}
-                onChange={(val) => setHotelInfo({ ...hotelInfo, checkOutTime: val })}
+              <Controller
+                control={hotelForm.control}
+                name="checkOutTime"
+                render={({ field }) => (
+                  <BdTimePicker
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
               />
             </div>
           </div>

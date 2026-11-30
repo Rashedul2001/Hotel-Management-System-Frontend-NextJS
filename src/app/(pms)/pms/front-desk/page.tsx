@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   getReservations,
   getFrontDeskSummary,
@@ -268,52 +269,45 @@ export default function FrontDeskPage() {
       {/* Operational Queue Tabs & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-2xl bg-card border border-border">
         {/* Queue Tabs */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setActiveTab("arrivals")}
-            className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-              activeTab === "arrivals"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted"
-            }`}
-          >
-            <LogIn className="w-3.5 h-3.5" />
-            Arrivals Queue
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
-              {arrivals.length}
-            </span>
-          </button>
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as "arrivals" | "departures" | "in-house")}
+        >
+          <TabsList className="h-auto bg-transparent p-0 flex items-center gap-2">
+            <TabsTrigger
+              value="arrivals"
+              className="h-auto flex-none px-4 py-1.5 rounded-xl text-xs font-bold gap-1.5 text-muted-foreground hover:text-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              Arrivals Queue
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
+                {arrivals.length}
+              </span>
+            </TabsTrigger>
 
-          <button
-            onClick={() => setActiveTab("departures")}
-            className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-              activeTab === "departures"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted"
-            }`}
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Departures Queue
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
-              {departures.length}
-            </span>
-          </button>
+            <TabsTrigger
+              value="departures"
+              className="h-auto flex-none px-4 py-1.5 rounded-xl text-xs font-bold gap-1.5 text-muted-foreground hover:text-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Departures Queue
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
+                {departures.length}
+              </span>
+            </TabsTrigger>
 
-          <button
-            onClick={() => setActiveTab("in-house")}
-            className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-              activeTab === "in-house"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted"
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            In-House Guests
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
-              {inHouse.length}
-            </span>
-          </button>
-        </div>
+            <TabsTrigger
+              value="in-house"
+              className="h-auto flex-none px-4 py-1.5 rounded-xl text-xs font-bold gap-1.5 text-muted-foreground hover:text-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+            >
+              <Users className="w-3.5 h-3.5" />
+              In-House Guests
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-card text-foreground">
+                {inHouse.length}
+              </span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         {/* Search */}
         <div className="flex items-center gap-2">

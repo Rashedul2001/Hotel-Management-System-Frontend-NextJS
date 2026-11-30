@@ -22,6 +22,7 @@ import {
   FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppSelect } from "@/components/ui/app-select";
 import {
   getStaffList,
   getStaffById,
@@ -216,17 +217,20 @@ function EmployeeProfilesContent() {
                   {/* Status Dropdown */}
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-muted-foreground">Status:</span>
-                    <select
-                      value={selectedStaff.status}
-                      onChange={(e) => handleStatusChange(e.target.value)}
-                      className="h-8 rounded-lg border border-input bg-background px-2.5 text-xs font-semibold shadow-sm focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="Active">Active</option>
-                      <option value="On Leave">On Leave</option>
-                      <option value="Probation">Probation</option>
-                      <option value="Suspended">Suspended</option>
-                      <option value="Terminated">Terminated</option>
-                    </select>
+                    <div className="w-32">
+                      <AppSelect
+                        value={selectedStaff.status}
+                        onValueChange={handleStatusChange}
+                        options={[
+                          { value: "Active", label: "Active" },
+                          { value: "On Leave", label: "On Leave" },
+                          { value: "Probation", label: "Probation" },
+                          { value: "Suspended", label: "Suspended" },
+                          { value: "Terminated", label: "Terminated" },
+                        ]}
+                        className="h-8 rounded-lg px-2.5 text-xs font-semibold shadow-sm"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

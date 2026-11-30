@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
@@ -123,10 +124,12 @@ export function FeaturedRooms() {
                   className="group flex flex-col h-full overflow-hidden rounded-[2rem] border border-border bg-card shadow-sm transition-shadow hover:shadow-xl"
                 >
                   <div className="relative aspect-[1.15] shrink-0 overflow-hidden">
-                    <img
+                    <Image
                       src={mainImage}
                       alt={room.name}
-                      className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover transition duration-700 group-hover:scale-105"
                     />
 
                     <div className="absolute inset-x-0 top-0 flex items-center justify-between p-5">

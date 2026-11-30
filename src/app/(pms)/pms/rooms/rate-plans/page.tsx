@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import Image from "next/image";
+import { useForm, Controller } from "react-hook-form";
 import {
   Tag,
   Plus,
@@ -14,13 +15,23 @@ import {
   RotateCcw,
   UploadCloud,
   BedDouble,
-  Calendar,
   Clock,
-  Sparkles,
-  Layers,
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AppSelect } from "@/components/ui/app-select";
+import { IsoDatePicker } from "@/components/ui/date-picker";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   getAllOffers,
   createOffer,
@@ -31,6 +42,18 @@ import {
 } from "@/lib/settings-api";
 import { apiFetch } from "@/lib/api";
 import type { Room } from "@/types/room";
+
+type OfferFormValues = {
+  title: string;
+  description: string;
+  discountPercentage: number;
+  targetType: "category" | "room";
+  selectedCategory: string;
+  selectedRoomId: string;
+  validUntilDate: string;
+  manualImageUrl: string;
+  isActive: boolean;
+};
 
 export default function RatePlansAndOffersPage() {
   const [offers, setOffers] = useState<OfferItem[]>([]);
@@ -44,19 +67,8 @@ export default function RatePlansAndOffersPage() {
   const [editingOffer, setEditingOffer] = useState<OfferItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Form Fields
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [discountPercentage, setDiscountPercentage] = useState<number>(20);
-  const [targetType, setTargetType] = useState<"category" | "room">("category");
-  const [selectedCategory, setSelectedCategory] = useState<string>("Deluxe");
-  const [selectedRoomId, setSelectedRoomId] = useState<string>("");
-  const [durationDays, setDurationDays] = useState<number>(30);
-  const [validUntilDate, setValidUntilDate] = useState<string>("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [manualImageUrl, setManualImageUrl] = useState("");
-  const [isActive, setIsActive] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Delete modal state
@@ -64,13 +76,29 @@ export default function RatePlansAndOffersPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
 
+  const offerForm = useForm<OfferFormValues>({
+    defaultValues: {
+      title: "",
+      description: "",
+      discountPercentage: 20,
+      targetType: "category",
+      selectedCategory: "Deluxe",
+      selectedRoomId: "",
+      validUntilDate: "",
+      manualImageUrl: "",
+      isActive: true,
+    },
+  });
+
+  const targetType = offerForm.watch("targetType");
+
   const loadOffers = async () => {
     try {
       setLoading(true);
       const data = await getAllOffers();
       setOffers(data);
-    } catch (err: any) {
-      errorToast("Error", err.message || "Failed to load offers.");
+    } catch (err: unknown) {
+      errorToast("Error", err instanceof Error ? err.message : "Failed to load offers.");
     } finally {
       setLoading(false);
     }
@@ -102,49 +130,50 @@ export default function RatePlansAndOffersPage() {
 
   const handleOpenCreate = () => {
     setEditingOffer(null);
-    setTitle("");
-    setDescription("");
-    setDiscountPercentage(20);
-    setTargetType("category");
-    setSelectedCategory(categories[0] || "Deluxe");
-    setSelectedRoomId(rooms[0]?.id || "");
-    setDurationDays(30);
     const future = new Date();
     future.setDate(future.getDate() + 30);
-    setValidUntilDate(future.toISOString().split("T")[0]);
     setSelectedFile(null);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (previewUrl && previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
-    setManualImageUrl("");
-    setIsActive(true);
+    offerForm.reset({
+      title: "",
+      description: "",
+      discountPercentage: 20,
+      targetType: "category",
+      selectedCategory: categories[0] || "Deluxe",
+      selectedRoomId: rooms[0]?.id || "",
+      validUntilDate: future.toISOString().split("T")[0],
+      manualImageUrl: "",
+      isActive: true,
+    });
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (offer: OfferItem) => {
     setEditingOffer(offer);
-    setTitle(offer.title);
-    setDescription(offer.description);
-    setDiscountPercentage(offer.discountPercentage ?? 20);
-    if (offer.roomId) {
-      setTargetType("room");
-      setSelectedRoomId(offer.roomId);
-    } else {
-      setTargetType("category");
-      setSelectedCategory(offer.category || categories[0] || "Deluxe");
-    }
+    const resolvedTargetType: "category" | "room" = offer.roomId ? "room" : "category";
+    let dateStr = "";
     if (offer.validUntil) {
-      const dateStr = new Date(offer.validUntil).toISOString().split("T")[0];
-      setValidUntilDate(dateStr);
+      dateStr = new Date(offer.validUntil).toISOString().split("T")[0];
     } else {
       const future = new Date();
       future.setDate(future.getDate() + 30);
-      setValidUntilDate(future.toISOString().split("T")[0]);
+      dateStr = future.toISOString().split("T")[0];
     }
     setSelectedFile(null);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (previewUrl && previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(offer.imageUrl || null);
-    setManualImageUrl(offer.imageUrl || "");
-    setIsActive(offer.isActive);
+    offerForm.reset({
+      title: offer.title,
+      description: offer.description,
+      discountPercentage: offer.discountPercentage ?? 20,
+      targetType: resolvedTargetType,
+      selectedCategory: offer.category || categories[0] || "Deluxe",
+      selectedRoomId: offer.roomId || rooms[0]?.id || "",
+      validUntilDate: dateStr,
+      manualImageUrl: offer.imageUrl || "",
+      isActive: offer.isActive,
+    });
     setIsModalOpen(true);
   };
 
@@ -166,9 +195,8 @@ export default function RatePlansAndOffersPage() {
     setPreviewUrl(objectUrl);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) {
+  const handleSubmit = async (values: OfferFormValues) => {
+    if (!values.title.trim()) {
       errorToast("Validation", "Offer title is required.");
       return;
     }
@@ -176,40 +204,40 @@ export default function RatePlansAndOffersPage() {
     try {
       setSubmitting(true);
       const formData = new FormData();
-      formData.append("title", title.trim());
-      formData.append("description", description.trim());
-      formData.append("discountPercentage", String(discountPercentage));
-      formData.append("isActive", String(isActive));
+      formData.append("title", values.title.trim());
+      formData.append("description", values.description.trim());
+      formData.append("discountPercentage", String(values.discountPercentage));
+      formData.append("isActive", String(values.isActive));
 
-      if (targetType === "room" && selectedRoomId) {
-        formData.append("roomId", selectedRoomId);
-      } else if (targetType === "category" && selectedCategory) {
-        formData.append("category", selectedCategory);
+      if (values.targetType === "room" && values.selectedRoomId) {
+        formData.append("roomId", values.selectedRoomId);
+      } else if (values.targetType === "category" && values.selectedCategory) {
+        formData.append("category", values.selectedCategory);
       }
 
-      if (validUntilDate) {
-        formData.append("validUntil", new Date(validUntilDate).toISOString());
+      if (values.validUntilDate) {
+        formData.append("validUntil", new Date(values.validUntilDate).toISOString());
       }
 
       if (selectedFile) {
         formData.append("imageFile", selectedFile);
-      } else if (manualImageUrl.trim()) {
-        formData.append("imageUrl", manualImageUrl.trim());
+      } else if (values.manualImageUrl.trim()) {
+        formData.append("imageUrl", values.manualImageUrl.trim());
       }
 
       if (editingOffer) {
         await updateOffer(editingOffer.id, formData);
-        successToast("Offer Updated", `"${title}" updated successfully.`);
+        successToast("Offer Updated", `"${values.title}" updated successfully.`);
       } else {
         await createOffer(formData);
-        successToast("Offer Created", `"${title}" is now active with reduced pricing.`);
+        successToast("Offer Created", `"${values.title}" is now active with reduced pricing.`);
       }
 
       setIsModalOpen(false);
       setEditingOffer(null);
       await loadOffers();
-    } catch (err: any) {
-      errorToast("Save Failed", err.message);
+    } catch (err: unknown) {
+      errorToast("Save Failed", err instanceof Error ? err.message : "Failed to save offer.");
     } finally {
       setSubmitting(false);
     }
@@ -223,8 +251,8 @@ export default function RatePlansAndOffersPage() {
         prev.map((o) => (o.id === offer.id ? { ...o, isActive: !o.isActive } : o))
       );
       successToast("Status Updated", `Offer marked as ${!offer.isActive ? "Active" : "Inactive"}.`);
-    } catch (err: any) {
-      errorToast("Error", err.message);
+    } catch (err: unknown) {
+      errorToast("Error", err instanceof Error ? err.message : "Failed to toggle offer.");
     } finally {
       setTogglingId(null);
     }
@@ -239,8 +267,8 @@ export default function RatePlansAndOffersPage() {
       successToast("Offer Deleted", `"${confirmDeleteOffer.title}" permanently removed.`);
       setConfirmDeleteOffer(null);
       await loadOffers();
-    } catch (err: any) {
-      errorToast("Delete Error", err.message);
+    } catch (err: unknown) {
+      errorToast("Delete Error", err instanceof Error ? err.message : "Failed to delete offer.");
     } finally {
       setDeletingId(null);
     }
@@ -252,6 +280,16 @@ export default function RatePlansAndOffersPage() {
       (o.category && o.category.toLowerCase().includes(search.trim().toLowerCase())) ||
       (o.roomName && o.roomName.toLowerCase().includes(search.trim().toLowerCase()))
   );
+
+  const categoryOptions = categories.map((c) => ({
+    value: c,
+    label: `${c} Tier Rooms`,
+  }));
+
+  const roomOptions = rooms.map((r) => ({
+    value: r.id,
+    label: `${r.name} (${r.category} - Room #${r.roomNumber})`,
+  }));
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto">
@@ -331,12 +369,12 @@ export default function RatePlansAndOffersPage() {
       {/* Search Input */}
       <div className="relative max-w-md">
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-        <input
+        <Input
           type="text"
           placeholder="Filter offers by title, category, or room..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-xl border border-border bg-card pl-10 pr-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          className="w-full rounded-xl border border-border bg-card pl-10 pr-4 h-10 text-xs text-foreground placeholder:text-muted-foreground shadow-none"
         />
       </div>
 
@@ -485,224 +523,235 @@ export default function RatePlansAndOffersPage() {
       )}
 
       {/* Create / Edit Offer Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-4">
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-lg rounded-3xl p-6 gap-5 max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="border-b border-border pb-4 text-left">
+            <DialogTitle className="text-lg font-bold text-foreground">
+              {editingOffer ? "Edit Promotional Offer" : "Create New Promotional Offer"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Set target room or category, discount percentage, and duration.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={offerForm.handleSubmit(handleSubmit)} className="space-y-4">
+            {/* Title */}
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Offer Title *
+              </label>
+              <Input
+                type="text"
+                required
+                placeholder="e.g. Romantic Getaway Escape, Summer Deluxe Special"
+                {...offerForm.register("title", { required: true })}
+                className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground shadow-none"
+              />
+            </div>
+
+            {/* Target Type Switcher: Room vs Category */}
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Offer Target *
+              </label>
+              <Controller
+                control={offerForm.control}
+                name="targetType"
+                render={({ field }) => (
+                  <Tabs
+                    value={field.value}
+                    onValueChange={(v) => field.onChange(v as "category" | "room")}
+                    className="mb-2"
+                  >
+                    <TabsList className="grid grid-cols-2 gap-2 h-auto w-full bg-transparent p-0">
+                      <TabsTrigger
+                        value="category"
+                        className="h-auto rounded-xl border border-border! py-2 text-xs font-semibold text-muted-foreground hover:bg-muted data-active:border-primary! data-active:bg-primary/10 data-active:text-primary dark:data-active:bg-primary/15 dark:data-active:text-primary"
+                      >
+                        Entire Room Category
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="room"
+                        className="h-auto rounded-xl border border-border! py-2 text-xs font-semibold text-muted-foreground hover:bg-muted data-active:border-primary! data-active:bg-primary/10 data-active:text-primary dark:data-active:bg-primary/15 dark:data-active:text-primary"
+                      >
+                        Specific Room
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                )}
+              />
+
+              {targetType === "category" ? (
+                <Controller
+                  control={offerForm.control}
+                  name="selectedCategory"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={categoryOptions}
+                      className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground"
+                    />
+                  )}
+                />
+              ) : (
+                <Controller
+                  control={offerForm.control}
+                  name="selectedRoomId"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={roomOptions}
+                      className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground"
+                    />
+                  )}
+                />
+              )}
+            </div>
+
+            {/* Discount Percentage & Expiration Date */}
+            <div className="grid grid-cols-2 gap-4">
               <div>
-                <h3 className="text-lg font-bold text-foreground">
-                  {editingOffer ? "Edit Promotional Offer" : "Create New Promotional Offer"}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Set target room or category, discount percentage, and duration.
-                </p>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                  Discount Percentage (%) *
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={90}
+                  required
+                  {...offerForm.register("discountPercentage", { valueAsNumber: true, required: true })}
+                  className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground shadow-none"
+                />
+                <span className="text-[10px] text-muted-foreground">e.g. 20 for 20% OFF</span>
               </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                  Valid Until (Duration) *
+                </label>
+                <Controller
+                  control={offerForm.control}
+                  name="validUntilDate"
+                  render={({ field }) => (
+                    <IsoDatePicker
+                      value={field.value}
+                      onChange={field.onChange}
+                      buttonClassName="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground shadow-none"
+                    />
+                  )}
+                />
+                <span className="text-[10px] text-muted-foreground">Auto-deletes on expiry</span>
+              </div>
+            </div>
+
+            {/* Description */}
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Description / Inclusions
+              </label>
+              <Textarea
+                rows={2}
+                placeholder="Includes artisanal breakfast, welcome drinks, late checkout..."
+                {...offerForm.register("description")}
+                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground resize-none shadow-none"
+              />
+            </div>
+
+            {/* Image Upload / Preview */}
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Offer Image (Upload or URL)
+              </label>
+              <div className="flex items-center gap-3">
+                <Input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileChange}
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted shrink-0"
+                >
+                  <UploadCloud className="size-3.5" />
+                  Upload Image
+                </button>
+
+                <Controller
+                  control={offerForm.control}
+                  name="manualImageUrl"
+                  render={({ field }) => (
+                    <Input
+                      type="url"
+                      placeholder="Or paste image URL"
+                      value={field.value}
+                      onChange={(e) => {
+                        field.onChange(e.target.value);
+                        setPreviewUrl(e.target.value);
+                      }}
+                      className="flex-1 rounded-xl border border-border bg-background px-3 h-9 text-xs text-foreground shadow-none"
+                    />
+                  )}
+                />
+              </div>
+
+              {previewUrl && (
+                <div className="mt-3 relative h-28 w-full rounded-xl overflow-hidden border border-border">
+                  <Image
+                    src={previewUrl}
+                    alt="Preview"
+                    fill
+                    unoptimized={previewUrl.startsWith("blob:") || previewUrl.startsWith("data:")}
+                    className="object-cover"
+                    sizes="480px"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Active Toggle */}
+            <div className="flex items-center gap-2 pt-1">
+              <Controller
+                control={offerForm.control}
+                name="isActive"
+                render={({ field }) => (
+                  <Checkbox
+                    id="isActive"
+                    checked={Boolean(field.value)}
+                    onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                  />
+                )}
+              />
+              <label htmlFor="isActive" className="text-xs text-foreground font-medium cursor-pointer">
+                Activate this offer immediately on guest portal
+              </label>
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="rounded-xl p-1.5 text-muted-foreground hover:bg-muted"
+                className="rounded-xl border border-border px-4 py-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted"
               >
-                ✕
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+              >
+                {submitting && <Loader2 className="size-3.5 animate-spin" />}
+                {editingOffer ? "Save Changes" : "Create Offer"}
               </button>
             </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Title */}
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  Offer Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Romantic Getaway Escape, Summer Deluxe Special"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </div>
-
-              {/* Target Type Switcher: Room vs Category */}
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  Offer Target *
-                </label>
-                <div className="grid grid-cols-2 gap-2 mb-2">
-                  <button
-                    type="button"
-                    onClick={() => setTargetType("category")}
-                    className={`rounded-xl border py-2 text-xs font-semibold transition ${
-                      targetType === "category"
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border text-muted-foreground hover:bg-muted"
-                    }`}
-                  >
-                    Entire Room Category
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTargetType("room")}
-                    className={`rounded-xl border py-2 text-xs font-semibold transition ${
-                      targetType === "room"
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border text-muted-foreground hover:bg-muted"
-                    }`}
-                  >
-                    Specific Room
-                  </button>
-                </div>
-
-                {targetType === "category" ? (
-                  <select
-                    value={selectedCategory}
-                    onChange={(e) => setSelectedCategory(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  >
-                    {categories.map((c) => (
-                      <option key={c} value={c}>
-                        {c} Tier Rooms
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <select
-                    value={selectedRoomId}
-                    onChange={(e) => setSelectedRoomId(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  >
-                    {rooms.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} ({r.category} - Room #{r.roomNumber})
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              {/* Discount Percentage & Expiration Date */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Discount Percentage (%) *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="90"
-                    required
-                    value={discountPercentage}
-                    onChange={(e) => setDiscountPercentage(Number(e.target.value))}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                  <span className="text-[10px] text-muted-foreground">e.g. 20 for 20% OFF</span>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Valid Until (Duration) *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={validUntilDate}
-                    onChange={(e) => setValidUntilDate(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                  <span className="text-[10px] text-muted-foreground">Auto-deletes on expiry</span>
-                </div>
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  Description / Inclusions
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Includes artisanal breakfast, welcome drinks, late checkout..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-none"
-                />
-              </div>
-
-              {/* Image Upload / Preview */}
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  Offer Image (Upload or URL)
-                </label>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileChange}
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted"
-                  >
-                    <UploadCloud className="size-3.5" />
-                    Upload Image
-                  </button>
-
-                  <input
-                    type="url"
-                    placeholder="Or paste image URL"
-                    value={manualImageUrl}
-                    onChange={(e) => {
-                      setManualImageUrl(e.target.value);
-                      setPreviewUrl(e.target.value);
-                    }}
-                    className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-
-                {previewUrl && (
-                  <div className="mt-3 relative h-28 w-full rounded-xl overflow-hidden border border-border">
-                    <img src={previewUrl} alt="Preview" className="h-full w-full object-cover" />
-                  </div>
-                )}
-              </div>
-
-              {/* Active Toggle */}
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={isActive}
-                  onChange={(e) => setIsActive(e.target.checked)}
-                  className="size-4 rounded text-primary focus:ring-primary"
-                />
-                <label htmlFor="isActive" className="text-xs text-foreground font-medium cursor-pointer">
-                  Activate this offer immediately on guest portal
-                </label>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                >
-                  {submitting && <Loader2 className="size-3.5 animate-spin" />}
-                  {editingOffer ? "Save Changes" : "Create Offer"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal

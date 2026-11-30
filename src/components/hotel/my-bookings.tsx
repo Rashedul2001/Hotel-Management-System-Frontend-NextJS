@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useForm, Controller } from "react-hook-form";
 import {
     AlertTriangle,
     ArrowRight,
@@ -25,6 +26,10 @@ import {
     MessageSquareQuote,
 } from "lucide-react";
 import { errorToast, infoToast, successToast } from "@/components/ui/toast";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
 import { formatDisplayDate } from "@/lib/date-utils";
@@ -372,48 +377,45 @@ export default function MyBookings() {
                 {/* Filters */}
                 <div className="mt-8 flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
                     {/* Tabs */}
-                    <div className="flex flex-wrap gap-2">
-                        {(
-                            [
-                                { key: "current", label: "Current Stay" },
-                                { key: "upcoming", label: "Upcoming" },
-                                { key: "past", label: "Past stays" },
-                                { key: "cancelled", label: "Cancelled" },
-                            ] as const
-                        ).map((tab) => (
-                            <button
-                                key={tab.key}
-                                type="button"
-                                onClick={() => setActiveTab(tab.key)}
-                                className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium transition ${
-                                    activeTab === tab.key
-                                        ? "bg-primary text-primary-foreground"
-                                        : "bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                                }`}
-                            >
-                                {tab.label}
-                                <span
-                                    className={`rounded-full px-2 py-0.5 text-xs ${
-                                        activeTab === tab.key
-                                            ? "bg-primary-foreground/20 text-primary-foreground"
-                                            : "bg-background text-muted-foreground"
-                                    }`}
+                    <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as FilterTab)}>
+                        <TabsList className="h-auto flex-wrap gap-2 bg-transparent p-0">
+                            {(
+                                [
+                                    { key: "current", label: "Current Stay" },
+                                    { key: "upcoming", label: "Upcoming" },
+                                    { key: "past", label: "Past stays" },
+                                    { key: "cancelled", label: "Cancelled" },
+                                ] as const
+                            ).map((tab) => (
+                                <TabsTrigger
+                                    key={tab.key}
+                                    value={tab.key}
+                                    className="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground data-active:bg-primary data-active:text-primary-foreground"
                                 >
-                                    {counts[tab.key]}
-                                </span>
-                            </button>
-                        ))}
-                    </div>
+                                    {tab.label}
+                                    <span
+                                        className={`rounded-full px-2 py-0.5 text-xs ${
+                                            activeTab === tab.key
+                                                ? "bg-primary-foreground/20 text-primary-foreground"
+                                                : "bg-background text-muted-foreground"
+                                        }`}
+                                    >
+                                        {counts[tab.key]}
+                                    </span>
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
 
                     {/* Search */}
                     <div className="relative w-full sm:w-72">
                         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <input
+                        <Input
                             type="text"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search by room or code..."
-                            className="h-10 w-full rounded-xl border border-input bg-background pl-9 pr-4 text-sm outline-none transition focus:ring-2 focus:ring-ring"
+                            className="h-10 w-full rounded-xl border border-input bg-background pl-9 pr-4 text-sm focus-visible:ring-2 focus-visible:ring-ring"
                         />
                     </div>
                 </div>
@@ -704,11 +706,24 @@ function ReviewStayModal({
     onClose: () => void;
     onSuccess: () => void;
 }) {
-    const [rating, setRating] = useState(5);
     const [hoverRating, setHoverRating] = useState(0);
-    const [comment, setComment] = useState("");
-    const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+
+    const {
+        control,
+        register,
+        watch,
+        handleSubmit,
+        formState: { isSubmitting },
+    } = useForm<{ rating: number; comment: string }>({
+        defaultValues: {
+            rating: 5,
+            comment: "",
+        },
+    });
+
+    const rating = watch("rating");
+    const comment = watch("comment");
 
     const ratingLabels: Record<number, string> = {
         1: "1 - Disappointing",
@@ -720,41 +735,40 @@ function ReviewStayModal({
 
     const activeStarValue = hoverRating || rating;
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (comment.trim().length < 5) {
+    const onSubmitReview = async (values: { rating: number; comment: string }) => {
+        if (values.comment.trim().length < 5) {
             setError("Please write at least 5 characters sharing your experience.");
             return;
         }
 
         try {
-            setSubmitting(true);
             setError("");
             await createReview({
                 roomId: booking.roomId,
                 bookingId: booking.id,
-                rating,
-                comment: comment.trim(),
+                rating: values.rating,
+                comment: values.comment.trim(),
             });
             successToast("Review Published", "Thank you for sharing your review with other guests!");
             onSuccess();
-        } catch (err: any) {
-            setError(err.message || "Failed to submit review.");
-        } finally {
-            setSubmitting(false);
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to submit review.");
         }
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-            <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <Dialog open onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
+            <DialogContent
+                showCloseButton={false}
+                className="w-full max-w-lg sm:max-w-lg rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl space-y-5 gap-0"
+            >
                 <div className="flex items-center justify-between border-b border-border pb-4">
                     <div>
                         <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
                             <Star className="size-3.5 fill-amber-500 text-amber-500" />
                             Guest Stay Feedback
                         </div>
-                        <h3 className="text-xl font-bold mt-1 text-foreground">Review Your Stay</h3>
+                        <DialogTitle className="text-xl font-bold mt-1 text-foreground">Review Your Stay</DialogTitle>
                         <p className="text-xs text-muted-foreground">
                             {booking.roomName} • Ref: {booking.confirmationNumber}
                         </p>
@@ -763,65 +777,72 @@ function ReviewStayModal({
                     <button
                         type="button"
                         onClick={onClose}
+                        disabled={isSubmitting}
                         className="rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label="Close review modal"
                     >
                         ✕
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit(onSubmitReview)} className="space-y-4">
                     {/* Star Rating Selector */}
                     <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                             How would you rate your stay?
                         </label>
 
-                        <div className="flex items-center gap-2">
-                            <div className="flex items-center gap-1">
-                                {[1, 2, 3, 4, 5].map((star) => (
-                                    <button
-                                        key={star}
-                                        type="button"
-                                        onClick={() => setRating(star)}
-                                        onMouseEnter={() => setHoverRating(star)}
-                                        onMouseLeave={() => setHoverRating(0)}
-                                        className="p-1 text-2xl transition hover:scale-110 focus:outline-none"
-                                    >
-                                        <Star
-                                            className={`size-7 ${
-                                                star <= activeStarValue
-                                                    ? "fill-amber-400 text-amber-400"
-                                                    : "text-muted-foreground/30 fill-muted/20"
-                                            }`}
-                                        />
-                                    </button>
-                                ))}
-                            </div>
+                        <Controller
+                            name="rating"
+                            control={control}
+                            render={({ field }) => (
+                                <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-1">
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                            <button
+                                                key={star}
+                                                type="button"
+                                                onClick={() => field.onChange(star)}
+                                                onMouseEnter={() => setHoverRating(star)}
+                                                onMouseLeave={() => setHoverRating(0)}
+                                                className="p-1 text-2xl transition hover:scale-110 focus:outline-none"
+                                            >
+                                                <Star
+                                                    className={`size-7 ${
+                                                        star <= activeStarValue
+                                                            ? "fill-amber-400 text-amber-400"
+                                                            : "text-muted-foreground/30 fill-muted/20"
+                                                    }`}
+                                                />
+                                            </button>
+                                        ))}
+                                    </div>
 
-                            <span className="text-xs font-bold text-foreground ml-2 px-2.5 py-1 rounded-lg bg-muted">
-                                {ratingLabels[activeStarValue] || ""}
-                            </span>
-                        </div>
+                                    <span className="text-xs font-bold text-foreground ml-2 px-2.5 py-1 rounded-lg bg-muted">
+                                        {ratingLabels[activeStarValue] || ""}
+                                    </span>
+                                </div>
+                            )}
+                        />
                     </div>
 
                     {/* Review Comment */}
                     <div>
                         <div className="flex justify-between items-center mb-1.5">
                             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                Your Review & Comments *
+                                Your Review &amp; Comments *
                             </label>
                             <span className="text-[11px] text-muted-foreground">
                                 {comment.length}/2000
                             </span>
                         </div>
-                        <textarea
+                        <Textarea
                             required
                             rows={4}
                             maxLength={2000}
                             placeholder="Tell future guests about the room comfort, amenities, hospitality, cleanliness, and view..."
-                            value={comment}
-                            onChange={(e) => setComment(e.target.value)}
-                            className="w-full rounded-2xl border border-border bg-background p-3.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary leading-relaxed"
+                            {...register("comment")}
+                            className="w-full rounded-2xl border border-border bg-background p-3.5 text-xs md:text-xs text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary leading-relaxed"
                         />
                     </div>
 
@@ -835,17 +856,17 @@ function ReviewStayModal({
                         <button
                             type="button"
                             onClick={onClose}
-                            disabled={submitting}
+                            disabled={isSubmitting}
                             className="h-10 rounded-xl border border-border px-4 text-xs font-medium hover:bg-muted"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
-                            disabled={submitting}
+                            disabled={isSubmitting}
                             className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50"
                         >
-                            {submitting ? (
+                            {isSubmitting ? (
                                 <>
                                     <Loader2 className="size-3.5 animate-spin" />
                                     Publishing Review...
@@ -856,8 +877,8 @@ function ReviewStayModal({
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -919,174 +940,178 @@ function CancelBookingModal({
         }
     };
 
-    if (refundResult) {
-        return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-                <div className="w-full max-w-lg rounded-3xl border border-emerald-500/30 bg-card p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200 text-center">
-                    <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="size-10" />
-                    </div>
-
-                    <div className="space-y-1">
-                        <span className="text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-                            Refund Processed & Reservation Cancelled
-                        </span>
-                        <h3 className="text-2xl font-bold text-foreground">
-                            {refundResult.refundAmount > 0 ? "Refund Approved & Dispatched" : "Cancellation Confirmed"}
-                        </h3>
-                        <p className="text-xs text-muted-foreground font-mono">
-                            Ref: {booking.confirmationNumber} • {booking.roomName}
-                        </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-3 text-left">
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-muted-foreground">Original Total:</span>
-                            <span className="font-semibold text-foreground">{formatCurrency(booking.total)}</span>
+    return (
+        <Dialog open onOpenChange={(open) => { if (!open && !submitting) onClose(); }}>
+            <DialogContent
+                showCloseButton={false}
+                className="w-full max-w-lg sm:max-w-lg rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl gap-4"
+            >
+                <DialogTitle className="sr-only">
+                    {refundResult ? "Refund Processed" : "Cancel Reservation"}
+                </DialogTitle>
+                {refundResult ? (
+                    <div className="space-y-5 text-center">
+                        <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="size-10" />
                         </div>
-                        <div className="flex justify-between items-center text-sm border-t border-border pt-2">
-                            <span className="text-muted-foreground">Refund Status:</span>
-                            <span className={`font-bold ${refundResult.refundAmount > 0 ? "text-emerald-600" : "text-amber-600"}`}>
-                                ৳{refundResult.refundAmount.toLocaleString()} ({refundResult.refundPercentage}%)
+
+                        <div className="space-y-1">
+                            <span className="text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                                Refund Processed &amp; Reservation Cancelled
+                            </span>
+                            <h3 className="text-2xl font-bold text-foreground">
+                                {refundResult.refundAmount > 0 ? "Refund Approved & Dispatched" : "Cancellation Confirmed"}
+                            </h3>
+                            <p className="text-xs text-muted-foreground font-mono">
+                                Ref: {booking.confirmationNumber} • {booking.roomName}
+                            </p>
+                        </div>
+
+                        <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-3 text-left">
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-muted-foreground">Original Total:</span>
+                                <span className="font-semibold text-foreground">{formatCurrency(booking.total)}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-sm border-t border-border pt-2">
+                                <span className="text-muted-foreground">Refund Status:</span>
+                                <span className={`font-bold ${refundResult.refundAmount > 0 ? "text-emerald-600" : "text-amber-600"}`}>
+                                    ৳{refundResult.refundAmount.toLocaleString()} ({refundResult.refundPercentage}%)
+                                </span>
+                            </div>
+                            {booking.total - refundResult.refundAmount > 0 && (
+                                <div className="flex justify-between items-center text-xs text-muted-foreground">
+                                    <span>Cancellation / Holding Fee:</span>
+                                    <span>৳{(booking.total - refundResult.refundAmount).toLocaleString()}</span>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 text-xs text-emerald-800 dark:text-emerald-300 text-left">
+                            <p className="font-semibold mb-1">Gateway: SSLCommerz Automated Refund</p>
+                            <p className="leading-relaxed opacity-90">
+                                {refundResult.refundAmount > 0
+                                    ? `A refund of ৳${refundResult.refundAmount.toLocaleString()} has been transmitted to your original payment channel via SSLCommerz. Please allow 3 to 5 business days for bank settlement. A confirmation notification has also been delivered to your profile.`
+                                    : "Cancellation completed. Per Hotel Velora policy (less than 3 days prior to check-in), this cancellation is not eligible for a monetary refund."}
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onSuccess();
+                            }}
+                            className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition shadow-sm"
+                        >
+                            Acknowledge &amp; View Cancelled Bookings
+                        </button>
+                    </div>
+                ) : (
+                    <div className="space-y-4">
+                        <div className="flex items-center justify-between border-b border-border pb-3">
+                            <h3 className="text-xl font-bold text-foreground">Cancel Reservation</h3>
+                            <span className="text-xs font-mono font-semibold text-muted-foreground">
+                                {booking.confirmationNumber}
                             </span>
                         </div>
-                        {booking.total - refundResult.refundAmount > 0 && (
-                            <div className="flex justify-between items-center text-xs text-muted-foreground">
-                                <span>Cancellation / Holding Fee:</span>
-                                <span>৳{(booking.total - refundResult.refundAmount).toLocaleString()}</span>
-                            </div>
-                        )}
-                    </div>
 
-                    <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 text-xs text-emerald-800 dark:text-emerald-300 text-left">
-                        <p className="font-semibold mb-1">Gateway: SSLCommerz Automated Refund</p>
-                        <p className="leading-relaxed opacity-90">
-                            {refundResult.refundAmount > 0
-                                ? `A refund of ৳${refundResult.refundAmount.toLocaleString()} has been transmitted to your original payment channel via SSLCommerz. Please allow 3 to 5 business days for bank settlement. A confirmation notification has also been delivered to your profile.`
-                                : "Cancellation completed. Per Hotel Velora policy (less than 3 days prior to check-in), this cancellation is not eligible for a monetary refund."}
+                        <p className="text-sm text-muted-foreground leading-relaxed">
+                            Are you sure you want to cancel your stay at{" "}
+                            <strong className="text-foreground">{booking.roomName}</strong>?
                         </p>
-                    </div>
 
-                    <button
-                        type="button"
-                        onClick={() => {
-                            onSuccess();
-                        }}
-                        className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition shadow-sm"
-                    >
-                        Acknowledge & View Cancelled Bookings
-                    </button>
-                </div>
-            </div>
-        );
-    }
+                        {/* Dynamic Cancellation Policy Calculation Banner */}
+                        <div
+                            className={`rounded-2xl border p-4 space-y-2 ${
+                                isFullRefund
+                                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+                                    : isPartialRefund
+                                    ? "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300"
+                                    : "bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-300"
+                            }`}
+                        >
+                            <div className="flex items-center gap-2 font-bold text-sm">
+                                {isFullRefund ? (
+                                    <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+                                ) : isPartialRefund ? (
+                                    <AlertTriangle className="size-4 text-amber-600 shrink-0" />
+                                ) : (
+                                    <XCircle className="size-4 text-rose-600 shrink-0" />
+                                )}
+                                <span>
+                                    {isFullRefund
+                                        ? `Eligible for 100% Full Refund: ৳${refundAmount.toLocaleString()}`
+                                        : isPartialRefund
+                                        ? `Eligible for 50% Partial Refund: ৳${refundAmount.toLocaleString()}`
+                                        : `No Refund Available (0%): ৳0`}
+                                </span>
+                            </div>
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-            <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-xl space-y-4">
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                    <h3 className="text-xl font-bold text-foreground">Cancel Reservation</h3>
-                    <span className="text-xs font-mono font-semibold text-muted-foreground">
-                        {booking.confirmationNumber}
-                    </span>
-                </div>
+                            <p className="text-xs leading-relaxed opacity-90">
+                                {isFullRefund ? (
+                                    <>
+                                        Cancellation is requested <strong>{diffDays} days before check-in</strong> (7+ days required for full refund). Per Hotel Velora policy, you are entitled to a <strong>100% full refund</strong> of ৳{refundAmount.toLocaleString()}.
+                                    </>
+                                ) : isPartialRefund ? (
+                                    <>
+                                        Cancellation is requested <strong>{diffDays} days before check-in</strong> (3 to 6 days prior). Per Hotel Velora policy, <strong>50% (৳{refundAmount.toLocaleString()})</strong> is refunded and 50% (৳{cancellationFee.toLocaleString()}) is retained as a late room holding fee.
+                                    </>
+                                ) : (
+                                    <>
+                                        Cancellation is requested <strong>{diffDays <= 0 ? "today or late" : `${diffDays} day(s) before check-in`}</strong> (less than 3 days). Per Hotel Velora policy, <strong>no refund (0%)</strong> is issued; 100% is retained.
+                                    </>
+                                )}
+                            </p>
+                        </div>
 
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                    Are you sure you want to cancel your stay at{" "}
-                    <strong className="text-foreground">{booking.roomName}</strong>?
-                </p>
+                        <div className="rounded-2xl bg-muted/50 border border-border p-3 text-xs text-muted-foreground space-y-1">
+                            <div className="flex justify-between">
+                                <span>Original Total Amount:</span>
+                                <strong className="text-foreground">{formatCurrency(booking.total)}</strong>
+                            </div>
+                            <div className="flex justify-between">
+                                <span>Check-In Date:</span>
+                                <strong className="text-foreground">{booking.checkIn}</strong>
+                            </div>
+                            <div className="flex justify-between">
+                                <span>Expected Refund:</span>
+                                <strong className={isFullRefund ? "text-emerald-600" : isPartialRefund ? "text-amber-600" : "text-rose-600"}>
+                                    ৳{refundAmount.toLocaleString()} ({refundPercentage}%)
+                                </strong>
+                            </div>
+                            <div className="pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
+                                Read our complete{" "}
+                                <Link href="/terms#cancellation" target="_blank" className="text-primary underline hover:opacity-80">
+                                    Cancellation &amp; Refund Terms
+                                </Link>
+                                .
+                            </div>
+                        </div>
 
-                {/* Dynamic Cancellation Policy Calculation Banner */}
-                <div
-                    className={`rounded-2xl border p-4 space-y-2 ${
-                        isFullRefund
-                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
-                            : isPartialRefund
-                            ? "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300"
-                            : "bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-300"
-                    }`}
-                >
-                    <div className="flex items-center gap-2 font-bold text-sm">
-                        {isFullRefund ? (
-                            <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
-                        ) : isPartialRefund ? (
-                            <AlertTriangle className="size-4 text-amber-600 shrink-0" />
-                        ) : (
-                            <XCircle className="size-4 text-rose-600 shrink-0" />
+                        {error && (
+                            <p className="text-xs text-destructive font-medium">{error}</p>
                         )}
-                        <span>
-                            {isFullRefund
-                                ? `Eligible for 100% Full Refund: ৳${refundAmount.toLocaleString()}`
-                                : isPartialRefund
-                                ? `Eligible for 50% Partial Refund: ৳${refundAmount.toLocaleString()}`
-                                : `No Refund Available (0%): ৳0`}
-                        </span>
-                    </div>
 
-                    <p className="text-xs leading-relaxed opacity-90">
-                        {isFullRefund ? (
-                            <>
-                                Cancellation is requested <strong>{diffDays} days before check-in</strong> (7+ days required for full refund). Per Hotel Velora policy, you are entitled to a <strong>100% full refund</strong> of ৳{refundAmount.toLocaleString()}.
-                            </>
-                        ) : isPartialRefund ? (
-                            <>
-                                Cancellation is requested <strong>{diffDays} days before check-in</strong> (3 to 6 days prior). Per Hotel Velora policy, <strong>50% (৳{refundAmount.toLocaleString()})</strong> is refunded and 50% (৳{cancellationFee.toLocaleString()}) is retained as a late room holding fee.
-                            </>
-                        ) : (
-                            <>
-                                Cancellation is requested <strong>{diffDays <= 0 ? "today or late" : `${diffDays} day(s) before check-in`}</strong> (less than 3 days). Per Hotel Velora policy, <strong>no refund (0%)</strong> is issued; 100% is retained.
-                            </>
-                        )}
-                    </p>
-                </div>
-
-                <div className="rounded-2xl bg-muted/50 border border-border p-3 text-xs text-muted-foreground space-y-1">
-                    <div className="flex justify-between">
-                        <span>Original Total Amount:</span>
-                        <strong className="text-foreground">{formatCurrency(booking.total)}</strong>
+                        <div className="flex justify-end gap-3 pt-2">
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                disabled={submitting}
+                                className="h-10 rounded-xl border border-border px-4 text-sm font-medium hover:bg-secondary transition"
+                            >
+                                Keep Reservation
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleCancel}
+                                disabled={submitting}
+                                className="h-10 rounded-xl bg-destructive px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition"
+                            >
+                                {submitting ? "Processing..." : `Confirm (${refundPercentage}% Refund)`}
+                            </button>
+                        </div>
                     </div>
-                    <div className="flex justify-between">
-                        <span>Check-In Date:</span>
-                        <strong className="text-foreground">{booking.checkIn}</strong>
-                    </div>
-                    <div className="flex justify-between">
-                        <span>Expected Refund:</span>
-                        <strong className={isFullRefund ? "text-emerald-600" : isPartialRefund ? "text-amber-600" : "text-rose-600"}>
-                            ৳{refundAmount.toLocaleString()} ({refundPercentage}%)
-                        </strong>
-                    </div>
-                    <div className="pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
-                        Read our complete{" "}
-                        <Link href="/terms#cancellation" target="_blank" className="text-primary underline hover:opacity-80">
-                            Cancellation & Refund Terms
-                        </Link>
-                        .
-                    </div>
-                </div>
-
-                {error && (
-                    <p className="text-xs text-destructive font-medium">{error}</p>
                 )}
-
-                <div className="flex justify-end gap-3 pt-2">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        disabled={submitting}
-                        className="h-10 rounded-xl border border-border px-4 text-sm font-medium hover:bg-secondary transition"
-                    >
-                        Keep Reservation
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleCancel}
-                        disabled={submitting}
-                        className="h-10 rounded-xl bg-destructive px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition"
-                    >
-                        {submitting ? "Processing..." : `Confirm (${refundPercentage}% Refund)`}
-                    </button>
-                </div>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }

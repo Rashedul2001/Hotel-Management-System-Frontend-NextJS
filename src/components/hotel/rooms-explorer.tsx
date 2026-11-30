@@ -36,6 +36,14 @@ import { useFavorites } from "@/providers/favorites-context";
 
 import { LuArrowDownWideNarrow, LuArrowUpNarrowWide } from "react-icons/lu";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Input } from "../ui/input";
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetTitle,
+} from "../ui/sheet";
 import { Slider } from "../ui/slider";
 import { Field, FieldDescription, FieldTitle } from "../ui/field";
 import {
@@ -367,7 +375,7 @@ export default function RoomsExplorer({
                             <div className="relative">
                                 <FiSearch className="top-1/2 left-4 absolute w-4 h-4 text-muted-foreground -translate-y-1/2" />
 
-                                <input
+                                <Input
                                     type="search"
                                     value={searchInput}
                                     onChange={(event) => {
@@ -376,7 +384,7 @@ export default function RoomsExplorer({
                                         debouncedSearch(value);
                                     }}
                                     placeholder="Search rooms..."
-                                    className="bg-muted/30 pr-4 pl-11 border border-border focus:border-primary rounded-xl outline-none focus:ring-2 focus:ring-primary/10 w-full h-12 text-sm transition [&::-webkit-search-cancel-button]:cursor-pointer"
+                                    className="bg-muted/30 pr-4 pl-11 border border-border focus-visible:border-primary rounded-xl focus-visible:ring-2 focus-visible:ring-primary/10 w-full h-12 text-sm transition [&::-webkit-search-cancel-button]:cursor-pointer"
                                 />
                             </div>
 
@@ -642,15 +650,13 @@ export default function RoomsExplorer({
                                                         key={amenity.id}
                                                         className="flex items-center gap-3 text-muted-foreground text-sm cursor-pointer"
                                                     >
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={checked}
-                                                            onChange={() =>
+                                                        <Checkbox
+                                                            checked={Boolean(checked)}
+                                                            onCheckedChange={() =>
                                                                 updateAmenity(
                                                                     amenity.id
                                                                 )
                                                             }
-                                                            className="border-border rounded w-4 h-4 accent-primary"
                                                         />
 
                                                         {amenity.name}
@@ -972,172 +978,162 @@ export default function RoomsExplorer({
             {/* Mobile Filter Drawer                                              */}
             {/* ================================================================ */}
 
-            {mobileFiltersOpen && (
-                <div className="lg:hidden z-[100] fixed inset-0">
+            <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+                <SheetContent
+                    side="bottom"
+                    showCloseButton={false}
+                    className="lg:hidden bg-background shadow-2xl p-6 rounded-t-3xl max-h-[90dvh] overflow-y-auto border-t border-border"
+                >
+                    <div className="mx-auto mb-6 bg-border rounded-full w-12 h-1" />
 
-                    <button
-                        type="button"
-                        aria-label="Close filters"
-                        onClick={() =>
-                            setMobileFiltersOpen(false)
-                        }
-                        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-                    />
+                    <div className="flex justify-between items-center">
 
-                    <aside className="right-0 bottom-0 left-0 absolute bg-background shadow-2xl p-6 rounded-t-3xl max-h-[90dvh] overflow-y-auto">
+                        <div>
+                            <SheetTitle className="font-semibold text-lg">
+                                Filters
+                            </SheetTitle>
 
-                        <div className="mx-auto mb-6 bg-border rounded-full w-12 h-1" />
-
-                        <div className="flex justify-between items-center">
-
-                            <div>
-                                <h2 className="font-semibold text-lg">
-                                    Filters
-                                </h2>
-
-                                <p className="mt-1 text-muted-foreground text-xs">
-                                    Refine your room search
-                                </p>
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setMobileFiltersOpen(false)
-                                }
-                                className="flex justify-center items-center border border-border rounded-full w-9 h-9"
-                            >
-                                <FiX className="w-4 h-4" />
-                            </button>
-
+                            <SheetDescription className="mt-1 text-muted-foreground text-xs">
+                                Refine your room search
+                            </SheetDescription>
                         </div>
 
-                        {/* Category */}
-                        <div className="mt-7">
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setMobileFiltersOpen(false)
+                            }
+                            aria-label="Close filters"
+                            className="flex justify-center items-center border border-border rounded-full w-9 h-9"
+                        >
+                            <FiX className="w-4 h-4" />
+                        </button>
 
-                            <h3 className="font-semibold text-sm">
-                                Room Type
-                            </h3>
+                    </div>
 
-                            <div className="gap-2 grid grid-cols-2 mt-3">
+                    {/* Category */}
+                    <div className="mt-7">
 
-                                {categoriesList.map(
-                                    (roomCategory) => {
-                                        const active =
-                                            parameters.category === roomCategory;
+                        <h3 className="font-semibold text-sm">
+                            Room Type
+                        </h3>
 
-                                        return (
-                                            <button
-                                                key={roomCategory}
-                                                type="button"
-                                                onClick={() =>
-                                                    setParameters({ category: roomCategory })
-                                                }
-                                                className={`
-                          rounded-xl border px-3 py-3 text-sm font-medium
-                          ${active
-                                                        ? "border-primary bg-primary/10 text-primary"
-                                                        : "border-border"
-                                                    }
-                        `}
-                                            >
-                                                {roomCategory}
-                                            </button>
-                                        );
-                                    }
-                                )}
+                        <div className="gap-2 grid grid-cols-2 mt-3">
 
-                            </div>
-                        </div>
-
-                        {/* Price */}
-                        <Field className="mt-7">
-                            <FieldTitle>Price per night</FieldTitle>
-                            <FieldDescription>
-                                {formatCurrency(priceRange[0])} - {formatCurrency(priceRange[1])} per night
-                            </FieldDescription>
-                            <Slider
-                                value={priceRange}
-                                onValueChange={(value) => {
-                                    if (!Array.isArray(value)) return;
-                                    const nextRange: [number, number] = [
-                                        value[0],
-                                        value[1],
-                                    ];
-                                    setPriceRange(nextRange);
-                                    debouncedPriceRange(nextRange);
-                                }}
-                                min={0}
-                                max={50000}
-                                step={500}
-                                aria-label="Price range"
-                                className="mt-2"
-                            />
-                        </Field>
-
-                        {/* Amenities */}
-                        <div className="mt-7">
-
-                            <h3 className="font-semibold text-sm">
-                                Amenities
-                            </h3>
-
-                            <div className="gap-3 grid grid-cols-2 mt-3">
-
-                                {amenitiesData.map((amenity) => {
-
-                                    const checked: boolean =
-                                        parameters.amenityIds.includes(
-                                            amenity.id
-                                        );
+                            {categoriesList.map(
+                                (roomCategory) => {
+                                    const active =
+                                        parameters.category === roomCategory;
 
                                     return (
-                                        <label
-                                            key={amenity.id}
-                                            className="flex items-center gap-2 text-muted-foreground text-sm"
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={() =>
-                                                    updateAmenity(amenity.id)
+                                        <button
+                                            key={roomCategory}
+                                            type="button"
+                                            onClick={() =>
+                                                setParameters({ category: roomCategory })
+                                            }
+                                            className={`
+                          rounded-xl border px-3 py-3 text-sm font-medium
+                          ${active
+                                                    ? "border-primary bg-primary/10 text-primary"
+                                                    : "border-border"
                                                 }
-                                                className="w-4 h-4 accent-primary"
-                                            />
-
-                                            {amenity.name}
-                                        </label>
+                        `}
+                                        >
+                                            {roomCategory}
+                                        </button>
                                     );
-                                })}
-
-                            </div>
-                        </div>
-
-                        <div className="flex gap-3 mt-8">
-
-                            <button
-                                type="button"
-                                onClick={resetQuery}
-                                className="flex-1 px-4 py-3 border border-border rounded-xl font-semibold text-sm"
-                            >
-                                Clear
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setMobileFiltersOpen(false)
                                 }
-                                className="flex-1 bg-primary px-4 py-3 rounded-xl font-semibold text-primary-foreground text-sm"
-                            >
-                                Show {totalRooms} Rooms
-                            </button>
+                            )}
 
                         </div>
+                    </div>
 
-                    </aside>
-                </div>
-            )}
+                    {/* Price */}
+                    <Field className="mt-7">
+                        <FieldTitle>Price per night</FieldTitle>
+                        <FieldDescription>
+                            {formatCurrency(priceRange[0])} - {formatCurrency(priceRange[1])} per night
+                        </FieldDescription>
+                        <Slider
+                            value={priceRange}
+                            onValueChange={(value) => {
+                                if (!Array.isArray(value)) return;
+                                const nextRange: [number, number] = [
+                                    value[0],
+                                    value[1],
+                                ];
+                                setPriceRange(nextRange);
+                                debouncedPriceRange(nextRange);
+                            }}
+                            min={0}
+                            max={50000}
+                            step={500}
+                            aria-label="Price range"
+                            className="mt-2"
+                        />
+                    </Field>
+
+                    {/* Amenities */}
+                    <div className="mt-7">
+
+                        <h3 className="font-semibold text-sm">
+                            Amenities
+                        </h3>
+
+                        <div className="gap-3 grid grid-cols-2 mt-3">
+
+                            {amenitiesData.map((amenity) => {
+
+                                const checked: boolean =
+                                    parameters.amenityIds.includes(
+                                        amenity.id
+                                    );
+
+                                return (
+                                    <label
+                                        key={amenity.id}
+                                        className="flex items-center gap-2 text-muted-foreground text-sm cursor-pointer"
+                                    >
+                                        <Checkbox
+                                            checked={checked}
+                                            onCheckedChange={() =>
+                                                updateAmenity(amenity.id)
+                                            }
+                                        />
+
+                                        {amenity.name}
+                                    </label>
+                                );
+                            })}
+
+                        </div>
+                    </div>
+
+                    <div className="flex gap-3 mt-8">
+
+                        <button
+                            type="button"
+                            onClick={resetQuery}
+                            className="flex-1 px-4 py-3 border border-border rounded-xl font-semibold text-sm"
+                        >
+                            Clear
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setMobileFiltersOpen(false)
+                            }
+                            className="flex-1 bg-primary px-4 py-3 rounded-xl font-semibold text-primary-foreground text-sm"
+                        >
+                            Show {totalRooms} Rooms
+                        </button>
+
+                    </div>
+
+                </SheetContent>
+            </Sheet>
         </main>
     );
 }

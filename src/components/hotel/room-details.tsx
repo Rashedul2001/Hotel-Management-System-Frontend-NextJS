@@ -7,6 +7,7 @@ import { errorToast, successToast } from "@/components/ui/toast";
 import { useFavorites } from "@/providers/favorites-context";
 import { useState, useMemo, useEffect } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { getOfferById, getActiveOffers, type OfferItem } from "@/lib/settings-api";
 import {
   Select,
@@ -648,8 +649,12 @@ export default function RoomDetails({
       </section>
 
       {/* Lightbox */}
-      {lightbox && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
+      <Dialog open={lightbox} onOpenChange={setLightbox}>
+        <DialogContent
+          showCloseButton={false}
+          className="max-w-none! sm:max-w-none! w-screen h-dvh rounded-none border-0 bg-black/90 p-4 shadow-none flex items-center justify-center"
+        >
+          <DialogTitle className="sr-only">{room.name} gallery</DialogTitle>
           <button
             type="button"
             onClick={() => setLightbox(false)}
@@ -690,8 +695,8 @@ export default function RoomDetails({
           <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-4 py-2 text-sm text-white backdrop-blur-md">
             {activeImage + 1} / {imageUrls.length}
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* Guest Reviews Modal */}
       <RoomReviewsModal

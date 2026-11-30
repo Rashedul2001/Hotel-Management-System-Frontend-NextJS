@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { useForm, Controller } from "react-hook-form";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,6 +28,15 @@ import { apiFetch } from "@/lib/api";
 import { formatBdTime } from "@/lib/date-utils";
 import { formatCurrency } from "@/lib/utils";
 import { successToast, errorToast } from "@/components/ui/toast";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 interface FoodItem {
   id: string;
@@ -84,10 +94,24 @@ export default function InRoomDiningPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<"RoomCharge" | "PayInRoom">("RoomCharge");
-  const [orderNotes, setOrderNotes] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+
+  const {
+    control: orderControl,
+    handleSubmit: handleOrderSubmit,
+    reset: resetOrderForm,
+    watch: watchOrder,
+    formState: { isSubmitting },
+  } = useForm<{
+    paymentMethod: "RoomCharge" | "PayInRoom";
+    orderNotes: string;
+  }>({
+    defaultValues: {
+      paymentMethod: "RoomCharge",
+      orderNotes: "",
+    },
+  });
+  const selectedPaymentMethod = watchOrder("paymentMethod");
 
   const [orders, setOrders] = useState<OrderHistoryItem[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -210,7 +234,10 @@ export default function InRoomDiningPage() {
   }, [cart]);
 
   // Submit order
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (values: {
+    paymentMethod: "RoomCharge" | "PayInRoom";
+    orderNotes: string;
+  }) => {
     if (cart.length === 0) {
       errorToast("Order empty", "Please select dishes to order.");
       return;
@@ -220,7 +247,6 @@ export default function InRoomDiningPage() {
       return;
     }
 
-    setIsSubmitting(true);
     try {
       const payload = {
         items: cart.map((c) => ({
@@ -228,8 +254,8 @@ export default function InRoomDiningPage() {
           quantity: c.quantity,
           specialInstructions: c.specialInstructions || undefined,
         })),
-        paymentMethod,
-        notes: orderNotes.trim() || undefined,
+        paymentMethod: values.paymentMethod,
+        notes: values.orderNotes.trim() || undefined,
       };
 
       const res = await apiFetch("/api/food/order", {
@@ -248,15 +274,13 @@ export default function InRoomDiningPage() {
         `Order #${data.orderNumber} placed for Room ${activeStay.roomNumber}. Delivery in 25-30 minutes.`
       );
       setCart([]);
-      setOrderNotes("");
+      resetOrderForm();
       setCartOpen(false);
       loadOrders();
       setShowOrderHistory(true);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to place order.";
       errorToast("Order failed", msg);
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -449,12 +473,12 @@ export default function InRoomDiningPage() {
         </div>
 
         <div className="w-full sm:w-64">
-          <input
+          <Input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search dishes, drinks..."
-            className="w-full h-10 px-3.5 rounded-xl border border-border bg-card text-foreground text-xs focus:outline-hidden focus:ring-2 focus:ring-primary/40"
+            className="w-full h-10 px-3.5 rounded-xl border border-border bg-card text-foreground text-xs md:text-xs focus-visible:ring-2 focus-visible:ring-primary/40"
           />
         </div>
       </div>
@@ -585,31 +609,33 @@ export default function InRoomDiningPage() {
         </aside>
       )}
 
-      {/* Cart Drawer / Slide-Over Modal */}
-      {cartOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      {/* Cart Drawer / Slide-Over Sheet */}
+      <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          className="w-full max-w-md sm:max-w-md bg-card border-l border-border p-0 gap-0 flex flex-col"
         >
-          <div className="fixed inset-0" onClick={() => setCartOpen(false)} />
-
-          <div className="relative w-full max-w-md h-full bg-card border-l border-border shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-200">
+          <form
+            onSubmit={handleOrderSubmit(handlePlaceOrder)}
+            className="flex flex-col h-full min-h-0"
+          >
             {/* Cart Header */}
             <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-muted/20">
               <div>
-                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                <SheetTitle className="text-base font-bold text-foreground flex items-center gap-2">
                   <ShoppingBag className="size-4 text-primary" />
                   Your In-Room Order
-                </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                </SheetTitle>
+                <SheetDescription className="text-xs text-muted-foreground mt-0.5">
                   Delivered to Room {activeStay.roomNumber} ({activeStay.roomName})
-                </p>
+                </SheetDescription>
               </div>
               <button
                 type="button"
                 onClick={() => setCartOpen(false)}
                 className="size-8 rounded-full border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition"
+                aria-label="Close order drawer"
               >
                 <X className="size-4" />
               </button>
@@ -679,12 +705,18 @@ export default function InRoomDiningPage() {
                   {/* Special Instructions */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-foreground">Kitchen / Dietary Notes</label>
-                    <textarea
-                      rows={2}
-                      value={orderNotes}
-                      onChange={(e) => setOrderNotes(e.target.value)}
-                      placeholder="e.g. Extra cutlery, no ice in beverages, dressing on the side..."
-                      className="w-full rounded-xl border border-border bg-background p-2.5 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40 resize-none"
+                    <Controller
+                      name="orderNotes"
+                      control={orderControl}
+                      render={({ field }) => (
+                        <Textarea
+                          rows={2}
+                          value={field.value}
+                          onChange={field.onChange}
+                          placeholder="e.g. Extra cutlery, no ice in beverages, dressing on the side..."
+                          className="w-full rounded-xl border border-border bg-background p-2.5 text-xs md:text-xs text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 resize-none"
+                        />
+                      )}
                     />
                   </div>
 
@@ -694,53 +726,55 @@ export default function InRoomDiningPage() {
                       Select Payment Method
                     </label>
 
-                    <label
-                      className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition ${
-                        paymentMethod === "RoomCharge"
-                          ? "border-primary bg-primary/5 ring-1 ring-primary"
-                          : "border-border bg-background hover:bg-muted/30"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="payment"
-                        checked={paymentMethod === "RoomCharge"}
-                        onChange={() => setPaymentMethod("RoomCharge")}
-                        className="mt-0.5"
-                      />
-                      <div className="text-xs">
-                        <strong className="font-semibold text-foreground block">
-                          Charge to Room Folio
-                        </strong>
-                        <span className="text-muted-foreground text-[11px]">
-                          Billed directly to your room account. Pay during check-out.
-                        </span>
-                      </div>
-                    </label>
+                    <Controller
+                      name="paymentMethod"
+                      control={orderControl}
+                      render={({ field }) => (
+                        <RadioGroup
+                          value={field.value}
+                          onValueChange={(val) =>
+                            field.onChange(val as "RoomCharge" | "PayInRoom")
+                          }
+                          className="gap-2"
+                        >
+                          <label
+                            className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition ${
+                              selectedPaymentMethod === "RoomCharge"
+                                ? "border-primary bg-primary/5 ring-1 ring-primary"
+                                : "border-border bg-background hover:bg-muted/30"
+                            }`}
+                          >
+                            <RadioGroupItem value="RoomCharge" className="mt-0.5" />
+                            <div className="text-xs">
+                              <strong className="font-semibold text-foreground block">
+                                Charge to Room Folio
+                              </strong>
+                              <span className="text-muted-foreground text-[11px]">
+                                Billed directly to your room account. Pay during check-out.
+                              </span>
+                            </div>
+                          </label>
 
-                    <label
-                      className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition ${
-                        paymentMethod === "PayInRoom"
-                          ? "border-primary bg-primary/5 ring-1 ring-primary"
-                          : "border-border bg-background hover:bg-muted/30"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="payment"
-                        checked={paymentMethod === "PayInRoom"}
-                        onChange={() => setPaymentMethod("PayInRoom")}
-                        className="mt-0.5"
-                      />
-                      <div className="text-xs">
-                        <strong className="font-semibold text-foreground block">
-                          Pay in Room on Delivery
-                        </strong>
-                        <span className="text-muted-foreground text-[11px]">
-                          Pay cash or credit card directly to room service server.
-                        </span>
-                      </div>
-                    </label>
+                          <label
+                            className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition ${
+                              selectedPaymentMethod === "PayInRoom"
+                                ? "border-primary bg-primary/5 ring-1 ring-primary"
+                                : "border-border bg-background hover:bg-muted/30"
+                            }`}
+                          >
+                            <RadioGroupItem value="PayInRoom" className="mt-0.5" />
+                            <div className="text-xs">
+                              <strong className="font-semibold text-foreground block">
+                                Pay in Room on Delivery
+                              </strong>
+                              <span className="text-muted-foreground text-[11px]">
+                                Pay cash or credit card directly to room service server.
+                              </span>
+                            </div>
+                          </label>
+                        </RadioGroup>
+                      )}
+                    />
                   </div>
                 </>
               )}
@@ -763,8 +797,7 @@ export default function InRoomDiningPage() {
                 </div>
 
                 <button
-                  type="button"
-                  onClick={handlePlaceOrder}
+                  type="submit"
                   disabled={isSubmitting}
                   className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition disabled:opacity-50 shadow-md"
                 >
@@ -782,9 +815,9 @@ export default function InRoomDiningPage() {
                 </button>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </form>
+        </SheetContent>
+      </Sheet>
     </main>
   );
 }

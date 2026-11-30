@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppSelect } from "@/components/ui/app-select";
 import {
   getReservationById,
   getReservations,
@@ -255,18 +256,19 @@ function ReservationsContent({
 
         {/* Filters */}
         <div className="flex items-center gap-2">
-          <select
+          <AppSelect
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-9 rounded-xl border border-input bg-background px-3 py-1 text-xs shadow-xs"
-          >
-            <option value="all">All Room Categories</option>
-            <option value="Deluxe">Deluxe Room</option>
-            <option value="Executive">Executive Suite</option>
-            <option value="Family">Family Room</option>
-            <option value="Penthouse">Penthouse</option>
-            <option value="Standard">Standard Room</option>
-          </select>
+            onValueChange={setCategoryFilter}
+            className="h-9 w-48 rounded-xl border border-input bg-background px-3 py-1 text-xs shadow-xs"
+            options={[
+              { value: "all", label: "All Room Categories" },
+              { value: "Deluxe", label: "Deluxe Room" },
+              { value: "Executive", label: "Executive Suite" },
+              { value: "Family", label: "Family Room" },
+              { value: "Penthouse", label: "Penthouse" },
+              { value: "Standard", label: "Standard Room" },
+            ]}
+          />
 
           <Button
             variant="ghost"

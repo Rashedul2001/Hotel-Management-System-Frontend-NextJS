@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, MessageSquare, Quote, Star } from "lucide-react";
@@ -192,9 +193,11 @@ export function TestimonialsSection() {
                         <div className="mt-8 border-t border-background/10 pt-5 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             {review.userAvatar ? (
-                              <img
+                              <Image
                                 src={review.userAvatar}
                                 alt={review.userName}
+                                width={40}
+                                height={40}
                                 className="size-10 rounded-full object-cover shrink-0 border border-background/20"
                               />
                             ) : (

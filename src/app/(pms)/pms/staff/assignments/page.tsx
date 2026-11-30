@@ -4,9 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   Calendar,
   Clock,
-  Users,
   RefreshCw,
-  Building2,
   ArrowRightLeft,
   Sun,
   Sunset,
@@ -15,6 +13,12 @@ import {
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   getStaffList,
   updateStaffShift,
@@ -61,7 +65,6 @@ export default function StaffAssignmentsPage() {
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Quick Shift Reassign modal
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
   const [targetShift, setTargetShift] = useState("");
   const [savingShift, setSavingShift] = useState(false);
@@ -103,7 +106,6 @@ export default function StaffAssignmentsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -121,7 +123,6 @@ export default function StaffAssignmentsPage() {
         </Button>
       </div>
 
-      {/* Shift Columns Board */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         {SHIFTS.map((shiftDef) => {
           const Icon = shiftDef.icon;
@@ -132,7 +133,6 @@ export default function StaffAssignmentsPage() {
               key={shiftDef.id}
               className="rounded-2xl bg-card border border-border shadow-sm overflow-hidden flex flex-col"
             >
-              {/* Shift Header */}
               <div className="p-4 border-b border-border bg-muted/30">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -153,7 +153,6 @@ export default function StaffAssignmentsPage() {
                 </div>
               </div>
 
-              {/* Members List */}
               <div className="p-3 space-y-2 flex-1 overflow-y-auto max-h-[60vh]">
                 {loading ? (
                   <div className="py-8 text-center text-xs text-muted-foreground">Loading...</div>
@@ -199,49 +198,50 @@ export default function StaffAssignmentsPage() {
         })}
       </div>
 
-      {/* Reassign Shift Dialog */}
-      {selectedStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-sm rounded-2xl bg-card border border-border shadow-2xl p-6">
-            <h3 className="text-base font-bold text-foreground">Reassign Shift Schedule</h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              Select new shift schedule for <span className="font-semibold text-foreground">{selectedStaff.fullName}</span> ({selectedStaff.staffCode}).
-            </p>
+      <Dialog open={Boolean(selectedStaff)} onOpenChange={(o) => !o && !savingShift && setSelectedStaff(null)}>
+        <DialogContent className="sm:max-w-sm rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
+          {selectedStaff && (
+            <>
+              <DialogTitle className="text-base font-bold text-foreground">Reassign Shift Schedule</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground mt-1">
+                Select new shift schedule for <span className="font-semibold text-foreground">{selectedStaff.fullName}</span> ({selectedStaff.staffCode}).
+              </DialogDescription>
 
-            <div className="mt-4 space-y-2">
-              {SHIFTS.map((s) => {
-                const isCurrent = targetShift === s.fullValue;
-                return (
-                  <div
-                    key={s.id}
-                    onClick={() => setTargetShift(s.fullValue)}
-                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                      isCurrent
-                        ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border hover:bg-muted/40 text-muted-foreground"
-                    }`}
-                  >
-                    <div>
-                      <p className="text-xs font-semibold text-foreground">{s.label}</p>
-                      <p className="text-[11px] text-muted-foreground">{s.time}</p>
+              <div className="mt-4 space-y-2">
+                {SHIFTS.map((s) => {
+                  const isCurrent = targetShift === s.fullValue;
+                  return (
+                    <div
+                      key={s.id}
+                      onClick={() => setTargetShift(s.fullValue)}
+                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                        isCurrent
+                          ? "border-primary bg-primary/10 text-foreground"
+                          : "border-border hover:bg-muted/40 text-muted-foreground"
+                      }`}
+                    >
+                      <div>
+                        <p className="text-xs font-semibold text-foreground">{s.label}</p>
+                        <p className="text-[11px] text-muted-foreground">{s.time}</p>
+                      </div>
+                      {isCurrent && <Check className="w-4 h-4 text-primary" />}
                     </div>
-                    {isCurrent && <Check className="w-4 h-4 text-primary" />}
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
 
-            <div className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-5">
-              <Button variant="outline" size="sm" onClick={() => setSelectedStaff(null)} disabled={savingShift}>
-                Cancel
-              </Button>
-              <Button size="sm" onClick={handleShiftSave} disabled={savingShift} className="gap-2">
-                {savingShift ? "Saving..." : "Apply Shift"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-5">
+                <Button variant="outline" size="sm" onClick={() => setSelectedStaff(null)} disabled={savingShift}>
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={handleShiftSave} disabled={savingShift} className="gap-2">
+                  {savingShift ? "Saving..." : "Apply Shift"}
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Loader2, ShieldCheck, Check } from "lucide-react";
+import { Loader2, ShieldCheck, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { assignUserRoles, type ManagedUser, type RoleItem } from "@/lib/users-roles-api";
 import { useAuth } from "@/providers/AuthContext";
 import { ROLES } from "@/lib/roles";
@@ -40,8 +46,6 @@ export function AssignRolesModal({
     return () => window.clearTimeout(t);
   }, [user, open]);
 
-  if (!open || !user) return null;
-
   const toggleRole = (roleName: string) => {
     if (selectedRoles.includes(roleName)) {
       setSelectedRoles(selectedRoles.filter((r) => r !== roleName));
@@ -51,6 +55,7 @@ export function AssignRolesModal({
   };
 
   const handleSave = async () => {
+    if (!user) return;
     try {
       setSaving(true);
       await assignUserRoles(user.id, selectedRoles);
@@ -65,83 +70,84 @@ export function AssignRolesModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md rounded-2xl bg-card border border-border shadow-2xl p-6">
-        <div className="flex items-center justify-between pb-4 border-b border-border">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-foreground">Assign Security Roles</h3>
-              <p className="text-xs text-muted-foreground truncate max-w-[220px]">
-                {user.fullName} ({user.email})
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="mt-4 space-y-2 max-h-[60vh] overflow-y-auto">
-          {assignableRoles.map((r) => {
-            const isAssigned = selectedRoles.includes(r.name);
-            return (
-              <div
-                key={r.id}
-                onClick={() => toggleRole(r.name)}
-                className={`flex items-start justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                  isAssigned
-                    ? "border-primary bg-primary/5 text-foreground"
-                    : "border-border hover:bg-muted/40 text-muted-foreground"
-                }`}
-              >
-                <div className="pr-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">{r.name}</span>
-                    {r.isSystem && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted font-medium text-muted-foreground">
-                        System
-                      </span>
-                    )}
-                  </div>
-                  {r.description && (
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                      {r.description}
-                    </p>
-                  )}
-                  <span className="text-[11px] text-primary/80 font-medium mt-1 inline-block">
-                    {r.isSystem ? "Core System Role" : "Custom Role"}
-                  </span>
-                </div>
-                <div
-                  className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-                    isAssigned
-                      ? "bg-primary border-primary text-primary-foreground"
-                      : "border-muted-foreground/40"
-                  }`}
-                >
-                  {isAssigned && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </div>
+    <Dialog
+      open={Boolean(open && user)}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !saving) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-md rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
+        {user && (
+          <>
+            <div className="flex items-center gap-3 pb-4 border-b border-border pr-8">
+              <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                <ShieldCheck className="w-5 h-5" />
               </div>
-            );
-          })}
-        </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-base font-semibold text-foreground">Assign Security Roles</DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground truncate max-w-[220px]">
+                  {user.fullName} ({user.email})
+                </DialogDescription>
+              </div>
+            </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border mt-4">
-          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={saving} className="gap-2">
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-            Save Role Assignments
-          </Button>
-        </div>
-      </div>
-    </div>
+            <div className="mt-4 space-y-2 max-h-[60vh] overflow-y-auto">
+              {assignableRoles.map((r) => {
+                const isAssigned = selectedRoles.includes(r.name);
+                return (
+                  <div
+                    key={r.id}
+                    onClick={() => toggleRole(r.name)}
+                    className={`flex items-start justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                      isAssigned
+                        ? "border-primary bg-primary/5 text-foreground"
+                        : "border-border hover:bg-muted/40 text-muted-foreground"
+                    }`}
+                  >
+                    <div className="pr-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground">{r.name}</span>
+                        {r.isSystem && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted font-medium text-muted-foreground">
+                            System
+                          </span>
+                        )}
+                      </div>
+                      {r.description && (
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                          {r.description}
+                        </p>
+                      )}
+                      <span className="text-[11px] text-primary/80 font-medium mt-1 inline-block">
+                        {r.isSystem ? "Core System Role" : "Custom Role"}
+                      </span>
+                    </div>
+                    <div
+                      className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                        isAssigned
+                          ? "bg-primary border-primary text-primary-foreground"
+                          : "border-muted-foreground/40"
+                      }`}
+                    >
+                      {isAssigned && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-border mt-4">
+              <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+                Cancel
+              </Button>
+              <Button onClick={handleSave} disabled={saving} className="gap-2">
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                Save Role Assignments
+              </Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

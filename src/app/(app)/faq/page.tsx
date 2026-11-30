@@ -11,6 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import { PublicPageHeader } from "@/components/shared/public-page-header";
+import { Input } from "@/components/ui/input";
 import {
   DEFAULT_HOTEL_INFO,
   formatTime12Hour,
@@ -197,12 +198,12 @@ export default function FaqPage() {
 
           <div className="relative">
             <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
+            <Input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search questions..."
-              className="w-full md:w-64 rounded-xl border border-input bg-card pl-10 pr-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              className="h-9 w-full md:w-64 rounded-xl border border-input bg-card pl-10 pr-3 py-2 text-xs md:text-xs text-foreground focus-visible:ring-2 focus-visible:ring-primary"
             />
           </div>
         </div>

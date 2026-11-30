@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useForm, Controller } from "react-hook-form";
 import { ArrowDownLeft, ArrowUpRight, Plus, RefreshCw, Search, Trash2, Wallet } from "lucide-react";
 import {
   createFinanceTransaction,
@@ -12,23 +13,57 @@ import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
+type LedgerFormValues = {
+  type: "Income" | "Expense";
+  category: string;
+  title: string;
+  description: string;
+  amount: string;
+  paymentMethod: string;
+};
+
+const LEDGER_TYPE_OPTIONS = [
+  { value: "Expense", label: "Expense (-)" },
+  { value: "Income", label: "Income (+)" },
+];
+
+const LEDGER_CATEGORY_OPTIONS = [
+  { value: "Utility", label: "Utilities & Energy" },
+  { value: "Maintenance", label: "Maintenance & Repairs" },
+  { value: "InventoryPurchase", label: "Inventory & Supplies" },
+  { value: "ManualIncome", label: "Event / Other Income" },
+  { value: "RoomBooking", label: "Room Revenue Adjustment" },
+  { value: "Other", label: "Other" },
+];
+
+const LEDGER_PAYMENT_METHOD_OPTIONS = [
+  { value: "Cash", label: "Cash" },
+  { value: "BankTransfer", label: "Bank Transfer" },
+  { value: "Card", label: "Card" },
+  { value: "MobileBanking", label: "Mobile Banking" },
+];
 
 export function FinanceLedgerView({ showHeader = true }: { showHeader?: boolean }) {
   const [rows, setRows] = useState<FinanceTransactionItem[]>([]);
   const [typeFilter, setTypeFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-
   const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState({
-    type: "Expense" as "Income" | "Expense",
-    category: "Utility",
-    title: "",
-    description: "",
-    amount: "",
-    paymentMethod: "BankTransfer",
+
+  const ledgerForm = useForm<LedgerFormValues>({
+    defaultValues: {
+      type: "Expense",
+      category: "Utility",
+      title: "",
+      description: "",
+      amount: "",
+      paymentMethod: "BankTransfer",
+    },
   });
 
   const loadTxns = useCallback(async () => {
@@ -51,20 +86,24 @@ export function FinanceLedgerView({ showHeader = true }: { showHeader?: boolean 
     return () => window.clearTimeout(t);
   }, [loadTxns]);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (values: LedgerFormValues) => {
     try {
       await createFinanceTransaction({
-        type: form.type,
-        category: form.category,
-        title: form.title,
-        description: form.description || undefined,
-        amount: Number(form.amount),
-        paymentMethod: form.paymentMethod,
+        type: values.type,
+        category: values.category,
+        title: values.title,
+        description: values.description || undefined,
+        amount: Number(values.amount),
+        paymentMethod: values.paymentMethod,
       });
-      toast.success(`${form.type} entry recorded in ledger!`);
+      toast.success(`${values.type} entry recorded in ledger!`);
       setModalOpen(false);
-      setForm({ ...form, title: "", description: "", amount: "" });
+      ledgerForm.reset({
+        ...values,
+        title: "",
+        description: "",
+        amount: "",
+      });
       await loadTxns();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to record transaction");
@@ -103,18 +142,19 @@ export function FinanceLedgerView({ showHeader = true }: { showHeader?: boolean 
           <Input placeholder="Search ledger title, category..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 h-9 rounded-xl text-xs" />
         </div>
         <div className="flex items-center gap-2">
-          {["all", "Income", "Expense"].map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTypeFilter(t)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
-                typeFilter === t ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {t === "all" ? "All Entries" : t}
-            </button>
-          ))}
+          <Tabs value={typeFilter} onValueChange={setTypeFilter}>
+            <TabsList className="h-auto bg-transparent p-0 flex items-center gap-2">
+              {["all", "Income", "Expense"].map((t) => (
+                <TabsTrigger
+                  key={t}
+                  value={t}
+                  className="h-auto flex-none px-3 py-1.5 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-muted data-active:bg-primary data-active:text-primary-foreground dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+                >
+                  {t === "all" ? "All Entries" : t}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           {!showHeader && (
             <Button size="sm" onClick={() => setModalOpen(true)} className="rounded-xl gap-1 ml-2">
               <Plus className="w-3.5 h-3.5" /> Add Entry
@@ -175,35 +215,68 @@ export function FinanceLedgerView({ showHeader = true }: { showHeader?: boolean 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader><DialogTitle>Record Financial Transaction</DialogTitle></DialogHeader>
-          <form onSubmit={handleSave} className="space-y-3 text-xs pt-2">
+          <form onSubmit={ledgerForm.handleSubmit(handleSave)} className="space-y-3 text-xs pt-2">
             <div className="grid grid-cols-2 gap-3">
-              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as "Income" | "Expense" })} className="h-9 rounded-md border border-input bg-background px-3">
-                <option value="Expense">Expense (-)</option>
-                <option value="Income">Income (+)</option>
-              </select>
-              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="h-9 rounded-md border border-input bg-background px-3">
-                <option value="Utility">Utilities &amp; Energy</option>
-                <option value="Maintenance">Maintenance &amp; Repairs</option>
-                <option value="InventoryPurchase">Inventory &amp; Supplies</option>
-                <option value="ManualIncome">Event / Other Income</option>
-                <option value="RoomBooking">Room Revenue Adjustment</option>
-                <option value="Other">Other</option>
-              </select>
+              <Controller
+                control={ledgerForm.control}
+                name="type"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={(v) => field.onChange(v as "Income" | "Expense")}
+                    options={LEDGER_TYPE_OPTIONS}
+                    className="h-9 rounded-md px-3 text-xs"
+                  />
+                )}
+              />
+              <Controller
+                control={ledgerForm.control}
+                name="category"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={LEDGER_CATEGORY_OPTIONS}
+                    className="h-9 rounded-md px-3 text-xs"
+                  />
+                )}
+              />
             </div>
-            <Input required placeholder="Title (e.g. Monthly Electricity Bill)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            <Input
+              required
+              placeholder="Title (e.g. Monthly Electricity Bill)"
+              {...ledgerForm.register("title", { required: true })}
+            />
             <div className="grid grid-cols-2 gap-3">
-              <Input type="number" step="any" min={1} required placeholder="Amount (BDT)" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-              <select value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })} className="h-9 rounded-md border border-input bg-background px-3">
-                <option value="Cash">Cash</option>
-                <option value="BankTransfer">Bank Transfer</option>
-                <option value="Card">Card</option>
-                <option value="MobileBanking">Mobile Banking</option>
-              </select>
+              <Input
+                type="number"
+                step="any"
+                min={1}
+                required
+                placeholder="Amount (BDT)"
+                {...ledgerForm.register("amount", { required: true })}
+              />
+              <Controller
+                control={ledgerForm.control}
+                name="paymentMethod"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={LEDGER_PAYMENT_METHOD_OPTIONS}
+                    className="h-9 rounded-md px-3 text-xs"
+                  />
+                )}
+              />
             </div>
-            <Textarea rows={2} placeholder="Voucher / Invoice notes..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            <Textarea
+              rows={2}
+              placeholder="Voucher / Invoice notes..."
+              {...ledgerForm.register("description")}
+            />
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-              <Button type="submit">Save Transaction</Button>
+              <Button type="submit" disabled={ledgerForm.formState.isSubmitting}>Save Transaction</Button>
             </div>
           </form>
         </DialogContent>

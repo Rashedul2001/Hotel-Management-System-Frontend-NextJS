@@ -17,6 +17,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
+import { Input } from "@/components/ui/input";
 import { getRooms, updateRoomStatus } from "@/lib/admin-rooms-api";
 import { formatCurrency } from "@/lib/utils";
 import type { Room, RoomStatus } from "@/types/room";
@@ -243,12 +244,12 @@ export default function RoomStatusPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <input
+          <Input
             type="text"
             placeholder="Search room number, name, or floor..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-border bg-background pl-10 pr-4 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-xl border border-border bg-background pl-10 pr-4 h-9 text-xs text-foreground placeholder:text-muted-foreground shadow-none"
           />
         </div>
 

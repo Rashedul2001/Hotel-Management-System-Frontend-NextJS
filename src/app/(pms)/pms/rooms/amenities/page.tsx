@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
 import {
   Sparkles,
   Plus,
@@ -8,12 +9,18 @@ import {
   Pen,
   Trash2,
   Loader2,
-  CheckCircle2,
-  AlertCircle,
   RotateCcw,
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
 import type { RoomAmenity } from "@/types/room";
 
@@ -26,11 +33,14 @@ export default function RoomAmenitiesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAmenity, setEditingAmenity] = useState<RoomAmenity | null>(null);
   const [confirmDeleteAmenity, setConfirmDeleteAmenity] = useState<RoomAmenity | null>(null);
-  const [nameInput, setNameInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   // Delete State
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const amenityForm = useForm<{ name: string }>({
+    defaultValues: { name: "" },
+  });
 
   const loadAmenities = async () => {
     try {
@@ -39,8 +49,8 @@ export default function RoomAmenitiesPage() {
       if (!res.ok) throw new Error("Failed to load amenities.");
       const data = await res.json();
       setAmenities(data);
-    } catch (err: any) {
-      errorToast("Error", err.message || "Could not load amenities.");
+    } catch (err: unknown) {
+      errorToast("Error", err instanceof Error ? err.message : "Could not load amenities.");
     } finally {
       setLoading(false);
     }
@@ -52,19 +62,18 @@ export default function RoomAmenitiesPage() {
 
   const handleOpenCreate = () => {
     setEditingAmenity(null);
-    setNameInput("");
+    amenityForm.reset({ name: "" });
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (amenity: RoomAmenity) => {
     setEditingAmenity(amenity);
-    setNameInput(amenity.name);
+    amenityForm.reset({ name: amenity.name });
     setIsModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = nameInput.trim();
+  const handleSubmit = async (values: { name: string }) => {
+    const trimmed = values.name.trim();
     if (!trimmed) {
       errorToast("Validation", "Amenity name cannot be empty.");
       return;
@@ -95,11 +104,11 @@ export default function RoomAmenitiesPage() {
       }
 
       setIsModalOpen(false);
-      setNameInput("");
+      amenityForm.reset({ name: "" });
       setEditingAmenity(null);
       await loadAmenities();
-    } catch (err: any) {
-      errorToast("Save Failed", err.message);
+    } catch (err: unknown) {
+      errorToast("Save Failed", err instanceof Error ? err.message : "Failed to save amenity.");
     } finally {
       setSubmitting(false);
     }
@@ -126,8 +135,8 @@ export default function RoomAmenitiesPage() {
       successToast("Amenity Deleted", `Amenity "${confirmDeleteAmenity.name}" removed.`);
       setConfirmDeleteAmenity(null);
       await loadAmenities();
-    } catch (err: any) {
-      errorToast("Delete Error", err.message);
+    } catch (err: unknown) {
+      errorToast("Delete Error", err instanceof Error ? err.message : "Failed to delete amenity.");
     } finally {
       setDeletingId(null);
     }
@@ -168,12 +177,12 @@ export default function RoomAmenitiesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <input
+          <Input
             type="text"
             placeholder="Search amenities (e.g., Ocean View, High-Speed WiFi)..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-border bg-background pl-10 pr-4 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-xl border border-border bg-background pl-10 pr-4 py-2 h-9 text-xs text-foreground placeholder:text-muted-foreground shadow-none"
           />
         </div>
 
@@ -261,53 +270,52 @@ export default function RoomAmenitiesPage() {
       )}
 
       {/* Create / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-foreground">
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-md rounded-2xl p-6 gap-4">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-foreground">
               {editingAmenity ? "Edit Amenity Name" : "Create New Amenity"}
-            </h3>
-            <p className="text-xs text-muted-foreground">
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
               Enter the title of the amenity as it will be seen by guests and staff.
-            </p>
+            </DialogDescription>
+          </DialogHeader>
 
-            <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-                  Amenity Name
-                </label>
-                <input
-                  type="text"
-                  autoFocus
-                  required
-                  placeholder="e.g. Nespresso Coffee Machine, Jacuzzi"
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </div>
+          <form onSubmit={amenityForm.handleSubmit(handleSubmit)} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                Amenity Name
+              </label>
+              <Input
+                type="text"
+                autoFocus
+                required
+                placeholder="e.g. Nespresso Coffee Machine, Jacuzzi"
+                {...amenityForm.register("name", { required: true })}
+                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 h-10 text-sm text-foreground shadow-none"
+              />
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                >
-                  {submitting && <Loader2 className="size-3.5 animate-spin" />}
-                  {editingAmenity ? "Update Amenity" : "Save Amenity"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="rounded-xl border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+              >
+                {submitting && <Loader2 className="size-3.5 animate-spin" />}
+                {editingAmenity ? "Update Amenity" : "Save Amenity"}
+              </button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Confirmation for Amenity Deletion */}
       <ConfirmModal

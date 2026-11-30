@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import { useReactToPrint } from "react-to-print";
 import {
   FileText,
@@ -11,6 +12,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AppSelect } from "@/components/ui/app-select";
 import { errorToast, successToast } from "@/components/ui/toast";
 import {
   BookingConfirmationSheet,
@@ -53,6 +58,18 @@ const SAMPLE_PREVIEW_BOOKING: PrintableBookingData = {
   specialRequests: "High-floor quiet suite with early airport pickup request.",
   nights: 3,
 };
+
+const LAYOUT_STYLE_OPTIONS = [
+  { value: "editorial", label: "Editorial Standard" },
+  { value: "executive", label: "Executive Framed Folio" },
+  { value: "compact", label: "Compact Receipt" },
+];
+
+const ACCENT_TONE_OPTIONS = [
+  { value: "slate", label: "Classic Charcoal" },
+  { value: "emerald", label: "Velora Emerald" },
+  { value: "amber", label: "Warm Gold" },
+];
 
 const TEMPLATE_SECTION_OPTIONS: ReadonlyArray<{
   key: keyof Pick<
@@ -111,9 +128,6 @@ function stripResponseMeta(
 }
 
 export function ConfirmationTemplateTab({ hotelInfo }: Props) {
-  const [template, setTemplate] = useState<ConfirmationPrintTemplateConfig>(
-    DEFAULT_CONFIRMATION_PRINT_TEMPLATE
-  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -121,11 +135,21 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
   const [isCustomized, setIsCustomized] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
+  const form = useForm<ConfirmationPrintTemplateConfig>({
+    defaultValues: DEFAULT_CONFIRMATION_PRINT_TEMPLATE,
+  });
+
+  const watchedValues = useWatch({ control: form.control });
+  const liveTemplate: ConfirmationPrintTemplateConfig = {
+    ...DEFAULT_CONFIRMATION_PRINT_TEMPLATE,
+    ...watchedValues,
+  };
+
   const previewSheetRef = useRef<HTMLDivElement>(null);
 
   const triggerTestPrint = useReactToPrint({
     contentRef: previewSheetRef,
-    documentTitle: `Velora-Template-Preview-${template.layoutStyle}`,
+    documentTitle: `Velora-Template-Preview-${liveTemplate.layoutStyle}`,
   });
 
   useEffect(() => {
@@ -133,7 +157,7 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
     void getConfirmationPrintTemplate()
       .then((res) => {
         if (!active) return;
-        setTemplate(stripResponseMeta(res));
+        form.reset(stripResponseMeta(res));
         setIsCustomized(Boolean(res.isCustomized));
         setUpdatedAt(res.updatedAt ?? null);
       })
@@ -151,12 +175,10 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [form]);
 
-  async function handleSaveTemplate(e: React.FormEvent) {
-    e.preventDefault();
-
-    if (!template.documentTitle.trim()) {
+  async function handleSaveTemplate(values: ConfirmationPrintTemplateConfig) {
+    if (!values.documentTitle.trim()) {
       errorToast("Validation Error", "Document title is required.");
       return;
     }
@@ -164,12 +186,12 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
     setSaving(true);
     try {
       const saved = await updateConfirmationPrintTemplate({
-        ...template,
-        documentTitle: template.documentTitle.trim(),
-        headerSubnote: template.headerSubnote.trim(),
-        footerMessage: template.footerMessage.trim(),
+        ...values,
+        documentTitle: values.documentTitle.trim(),
+        headerSubnote: values.headerSubnote.trim(),
+        footerMessage: values.footerMessage.trim(),
       });
-      setTemplate(stripResponseMeta(saved));
+      form.reset(stripResponseMeta(saved));
       setIsCustomized(Boolean(saved.isCustomized));
       setUpdatedAt(saved.updatedAt ?? null);
       successToast(
@@ -190,7 +212,7 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
     setResetting(true);
     try {
       const resetRes = await resetConfirmationPrintTemplate();
-      setTemplate(stripResponseMeta(resetRes));
+      form.reset(stripResponseMeta(resetRes));
       setIsCustomized(false);
       setUpdatedAt(null);
       successToast(
@@ -222,7 +244,7 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
       <div className="grid gap-6 xl:grid-cols-12">
         {/* Admin Template Settings Form */}
         <form
-          onSubmit={handleSaveTemplate}
+          onSubmit={form.handleSubmit(handleSaveTemplate)}
           className="xl:col-span-5 rounded-2xl border border-border bg-card p-6 shadow-xs space-y-5 h-fit"
         >
           <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
@@ -264,15 +286,12 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
               <label className="block font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Document Title
               </label>
-              <input
+              <Input
                 type="text"
                 maxLength={120}
                 required
-                value={template.documentTitle}
-                onChange={(e) =>
-                  setTemplate((p) => ({ ...p, documentTitle: e.target.value }))
-                }
-                className="h-10 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...form.register("documentTitle", { required: true })}
+                className="h-10 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground shadow-none"
               />
             </div>
 
@@ -280,15 +299,12 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
               <label className="block font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Header Subnote (Optional)
               </label>
-              <input
+              <Input
                 type="text"
                 maxLength={180}
                 placeholder="e.g. Concierge Direct Desk • 24/7 Guest Support"
-                value={template.headerSubnote}
-                onChange={(e) =>
-                  setTemplate((p) => ({ ...p, headerSubnote: e.target.value }))
-                }
-                className="h-10 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...form.register("headerSubnote")}
+                className="h-10 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground shadow-none"
               />
             </div>
 
@@ -297,40 +313,36 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
                 <label className="block font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                   Layout Style
                 </label>
-                <select
-                  value={template.layoutStyle}
-                  onChange={(e) =>
-                    setTemplate((p) => ({
-                      ...p,
-                      layoutStyle: e.target.value as PrintTemplateLayoutStyle,
-                    }))
-                  }
-                  className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                >
-                  <option value="editorial">Editorial Standard</option>
-                  <option value="executive">Executive Framed Folio</option>
-                  <option value="compact">Compact Receipt</option>
-                </select>
+                <Controller
+                  control={form.control}
+                  name="layoutStyle"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={(v) => field.onChange(v as PrintTemplateLayoutStyle)}
+                      options={LAYOUT_STYLE_OPTIONS}
+                      className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+                    />
+                  )}
+                />
               </div>
 
               <div>
                 <label className="block font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                   Accent Color
                 </label>
-                <select
-                  value={template.accentTone}
-                  onChange={(e) =>
-                    setTemplate((p) => ({
-                      ...p,
-                      accentTone: e.target.value as PrintTemplateAccentTone,
-                    }))
-                  }
-                  className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                >
-                  <option value="slate">Classic Charcoal</option>
-                  <option value="emerald">Velora Emerald</option>
-                  <option value="amber">Warm Gold</option>
-                </select>
+                <Controller
+                  control={form.control}
+                  name="accentTone"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={(v) => field.onChange(v as PrintTemplateAccentTone)}
+                      options={ACCENT_TONE_OPTIONS}
+                      className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+                    />
+                  )}
+                />
               </div>
             </div>
 
@@ -338,14 +350,11 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
               <label className="block font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Footer Note
               </label>
-              <textarea
+              <Textarea
                 rows={3}
                 maxLength={500}
-                value={template.footerMessage}
-                onChange={(e) =>
-                  setTemplate((p) => ({ ...p, footerMessage: e.target.value }))
-                }
-                className="w-full rounded-xl border border-border bg-background p-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...form.register("footerMessage")}
+                className="w-full rounded-xl border border-border bg-background p-3 text-sm text-foreground shadow-none"
               />
             </div>
 
@@ -359,13 +368,16 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
                     key={item.key}
                     className="flex items-start gap-2.5 cursor-pointer select-none"
                   >
-                    <input
-                      type="checkbox"
-                      checked={template[item.key]}
-                      onChange={(e) =>
-                        setTemplate((p) => ({ ...p, [item.key]: e.target.checked }))
-                      }
-                      className="mt-0.5 size-4 rounded accent-primary"
+                    <Controller
+                      control={form.control}
+                      name={item.key}
+                      render={({ field }) => (
+                        <Checkbox
+                          checked={Boolean(field.value)}
+                          onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                          className="mt-0.5"
+                        />
+                      )}
                     />
                     <span>
                       <span className="block font-medium text-foreground">
@@ -438,7 +450,7 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
               </p>
             </div>
             <span className="rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-              {template.layoutStyle.toUpperCase()} &bull; {template.accentTone.toUpperCase()}
+              {liveTemplate.layoutStyle.toUpperCase()} &bull; {liveTemplate.accentTone.toUpperCase()}
             </span>
           </div>
 
@@ -447,7 +459,7 @@ export function ConfirmationTemplateTab({ hotelInfo }: Props) {
               ref={previewSheetRef}
               booking={SAMPLE_PREVIEW_BOOKING}
               hotelInfo={hotelInfo}
-              template={template}
+              template={liveTemplate}
             />
           </div>
         </div>

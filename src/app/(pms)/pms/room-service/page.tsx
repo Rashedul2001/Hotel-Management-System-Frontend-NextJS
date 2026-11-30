@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Image from "next/image";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import {
   UtensilsCrossed,
   Plus,
@@ -14,15 +15,16 @@ import {
   ChefHat,
   ShoppingBag,
   Building,
-  Check,
-  X,
   Loader2,
-  CreditCard,
-  DollarSign,
   Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
 import { formatBdTime } from "@/lib/date-utils";
 import { toast } from "sonner";
@@ -104,15 +106,20 @@ export default function PMSRoomServicePage() {
   // Order Create / Edit Modal State
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<RoomServiceOrder | null>(null);
-  const [orderFormDestination, setOrderFormDestination] = useState("Room 101");
-  const [orderFormItemsSummary, setOrderFormItemsSummary] = useState("");
-  const [orderFormTotal, setOrderFormTotal] = useState("850");
-  const [orderFormPaymentMethod, setOrderFormPaymentMethod] = useState("RoomCharge");
-  const [orderFormOrderCategory, setOrderFormOrderCategory] = useState("InRoomDining");
-  const [orderFormStatus, setOrderFormStatus] = useState("Pending");
-  const [orderFormPaymentStatus, setOrderFormPaymentStatus] = useState("RoomCharge");
-  const [orderFormGuestName, setOrderFormGuestName] = useState("");
   const [submittingOrder, setSubmittingOrder] = useState(false);
+
+  const orderForm = useForm({
+    defaultValues: {
+      destination: "Room 101",
+      itemsSummary: "",
+      total: "850",
+      paymentMethod: "RoomCharge",
+      orderCategory: "InRoomDining",
+      status: "Pending",
+      paymentStatus: "RoomCharge",
+      guestName: "",
+    },
+  });
 
   // Order Delete State
   const [deleteOrderConfirmId, setDeleteOrderConfirmId] = useState<string | null>(null);
@@ -128,17 +135,23 @@ export default function PMSRoomServicePage() {
   // Food Create / Edit Modal State
   const [foodModalOpen, setFoodModalOpen] = useState(false);
   const [editingFood, setEditingFood] = useState<FoodItem | null>(null);
-  const [formName, setFormName] = useState("");
-  const [formDesc, setFormDesc] = useState("");
-  const [formCategory, setFormCategory] = useState("Main Courses");
-  const [formSubCategory, setFormSubCategory] = useState("");
-  const [formPrice, setFormPrice] = useState("1200");
-  const [formImage, setFormImage] = useState("");
-  const [formAvailable, setFormAvailable] = useState(true);
-  const [formVeg, setFormVeg] = useState(false);
-  const [formSpicy, setFormSpicy] = useState(false);
-  const [formPrepTime, setFormPrepTime] = useState("20");
   const [submittingFood, setSubmittingFood] = useState(false);
+
+  const foodForm = useForm({
+    defaultValues: {
+      name: "",
+      description: "",
+      category: "Main Courses",
+      subCategory: "",
+      price: "1200",
+      imageUrl: "",
+      isAvailable: true,
+      isVegetarian: false,
+      isSpicy: false,
+      prepTime: "20",
+    },
+  });
+  const watchedFoodCategory = useWatch({ control: foodForm.control, name: "category" }) || "Main Courses";
 
   // Food Delete State
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -229,40 +242,43 @@ export default function PMSRoomServicePage() {
   const openOrderModal = (item?: RoomServiceOrder) => {
     if (item) {
       setEditingOrder(item);
-      setOrderFormDestination(item.destination);
-      setOrderFormItemsSummary(item.itemsSummary);
-      setOrderFormTotal(String(item.totalAmount));
-      setOrderFormPaymentMethod(item.paymentMethod || "RoomCharge");
-      setOrderFormOrderCategory(item.orderCategory || "InRoomDining");
-      setOrderFormStatus(item.status);
-      setOrderFormPaymentStatus(item.paymentStatus);
-      setOrderFormGuestName(item.guestName || "");
+      orderForm.reset({
+        destination: item.destination,
+        itemsSummary: item.itemsSummary,
+        total: String(item.totalAmount),
+        paymentMethod: item.paymentMethod || "RoomCharge",
+        orderCategory: item.orderCategory || "InRoomDining",
+        status: item.status,
+        paymentStatus: item.paymentStatus,
+        guestName: item.guestName || "",
+      });
     } else {
       setEditingOrder(null);
-      setOrderFormDestination("Room 101");
-      setOrderFormItemsSummary("");
-      setOrderFormTotal("850");
-      setOrderFormPaymentMethod("RoomCharge");
-      setOrderFormOrderCategory("InRoomDining");
-      setOrderFormStatus("Pending");
-      setOrderFormPaymentStatus("RoomCharge");
-      setOrderFormGuestName("");
+      orderForm.reset({
+        destination: "Room 101",
+        itemsSummary: "",
+        total: "850",
+        paymentMethod: "RoomCharge",
+        orderCategory: "InRoomDining",
+        status: "Pending",
+        paymentStatus: "RoomCharge",
+        guestName: "",
+      });
     }
     setOrderModalOpen(true);
   };
 
   // Save Order (Create or Update)
-  const handleSaveOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!orderFormDestination.trim()) {
+  const handleSaveOrder = orderForm.handleSubmit(async (values) => {
+    if (!values.destination.trim()) {
       toast.error("Destination or Room number is required.");
       return;
     }
-    if (!orderFormItemsSummary.trim()) {
+    if (!values.itemsSummary.trim()) {
       toast.error("Items summary is required.");
       return;
     }
-    const totalNum = parseFloat(orderFormTotal);
+    const totalNum = parseFloat(values.total);
     if (isNaN(totalNum) || totalNum <= 0) {
       toast.error("Please enter a valid order amount.");
       return;
@@ -271,14 +287,14 @@ export default function PMSRoomServicePage() {
     setSubmittingOrder(true);
     try {
       const payload = {
-        destination: orderFormDestination.trim(),
-        itemsSummary: orderFormItemsSummary.trim(),
+        destination: values.destination.trim(),
+        itemsSummary: values.itemsSummary.trim(),
         totalAmount: totalNum,
-        paymentMethod: orderFormPaymentMethod,
-        orderCategory: orderFormOrderCategory,
-        status: orderFormStatus,
-        paymentStatus: orderFormPaymentStatus,
-        guestName: orderFormGuestName.trim() || undefined,
+        paymentMethod: values.paymentMethod,
+        orderCategory: values.orderCategory,
+        status: values.status,
+        paymentStatus: values.paymentStatus,
+        guestName: values.guestName.trim() || undefined,
       };
 
       if (editingOrder) {
@@ -323,7 +339,7 @@ export default function PMSRoomServicePage() {
     } finally {
       setSubmittingOrder(false);
     }
-  };
+  });
 
   // Delete Order
   const handleDeleteOrder = async (id: string) => {
@@ -345,40 +361,43 @@ export default function PMSRoomServicePage() {
   const openFoodModal = (item?: FoodItem) => {
     if (item) {
       setEditingFood(item);
-      setFormName(item.name);
-      setFormDesc(item.description || "");
-      setFormCategory(item.category);
-      setFormSubCategory(item.subCategory || "");
-      setFormPrice(String(item.price));
-      setFormImage(item.imageUrl || "");
-      setFormAvailable(item.isAvailable);
-      setFormVeg(item.isVegetarian);
-      setFormSpicy(item.isSpicy);
-      setFormPrepTime(String(item.preparationTimeMinutes || 20));
+      foodForm.reset({
+        name: item.name,
+        description: item.description || "",
+        category: item.category,
+        subCategory: item.subCategory || "",
+        price: String(item.price),
+        imageUrl: item.imageUrl || "",
+        isAvailable: item.isAvailable,
+        isVegetarian: item.isVegetarian,
+        isSpicy: item.isSpicy,
+        prepTime: String(item.preparationTimeMinutes || 20),
+      });
     } else {
       setEditingFood(null);
-      setFormName("");
-      setFormDesc("");
-      setFormCategory("Main Courses");
-      setFormSubCategory(SUBCATEGORIES["Main Courses"]?.[0] || "");
-      setFormPrice("1200");
-      setFormImage("");
-      setFormAvailable(true);
-      setFormVeg(false);
-      setFormSpicy(false);
-      setFormPrepTime("20");
+      foodForm.reset({
+        name: "",
+        description: "",
+        category: "Main Courses",
+        subCategory: SUBCATEGORIES["Main Courses"]?.[0] || "",
+        price: "1200",
+        imageUrl: "",
+        isAvailable: true,
+        isVegetarian: false,
+        isSpicy: false,
+        prepTime: "20",
+      });
     }
     setFoodModalOpen(true);
   };
 
   // Save Food item (POST or PUT)
-  const handleSaveFood = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formName.trim()) {
+  const handleSaveFood = foodForm.handleSubmit(async (values) => {
+    if (!values.name.trim()) {
       toast.error("Dish name is required.");
       return;
     }
-    const priceNum = parseFloat(formPrice);
+    const priceNum = parseFloat(values.price);
     if (isNaN(priceNum) || priceNum <= 0) {
       toast.error("Please enter a valid price.");
       return;
@@ -387,16 +406,16 @@ export default function PMSRoomServicePage() {
     setSubmittingFood(true);
     try {
       const payload = {
-        name: formName.trim(),
-        description: formDesc.trim(),
-        category: formCategory.trim(),
-        subCategory: formSubCategory.trim(),
+        name: values.name.trim(),
+        description: values.description.trim(),
+        category: values.category.trim(),
+        subCategory: values.subCategory.trim(),
         price: priceNum,
-        imageUrl: formImage.trim(),
-        isAvailable: formAvailable,
-        isVegetarian: formVeg,
-        isSpicy: formSpicy,
-        preparationTimeMinutes: parseInt(formPrepTime) || 20,
+        imageUrl: values.imageUrl.trim(),
+        isAvailable: values.isAvailable,
+        isVegetarian: values.isVegetarian,
+        isSpicy: values.isSpicy,
+        preparationTimeMinutes: parseInt(values.prepTime) || 20,
       };
 
       if (editingFood) {
@@ -408,7 +427,7 @@ export default function PMSRoomServicePage() {
         if (!res.ok) throw new Error("Could not update item.");
         const updated = await res.json();
         setFoods((prev) => prev.map((f) => (f.id === editingFood.id ? updated : f)));
-        toast.success(`Dish '${formName}' updated.`);
+        toast.success(`Dish '${values.name}' updated.`);
       } else {
         const res = await apiFetch("/api/food", {
           method: "POST",
@@ -418,7 +437,7 @@ export default function PMSRoomServicePage() {
         if (!res.ok) throw new Error("Could not create item.");
         const created = await res.json();
         setFoods((prev) => [created, ...prev]);
-        toast.success(`Dish '${formName}' added to menu.`);
+        toast.success(`Dish '${values.name}' added to menu.`);
       }
       setFoodModalOpen(false);
     } catch (err: unknown) {
@@ -426,7 +445,7 @@ export default function PMSRoomServicePage() {
     } finally {
       setSubmittingFood(false);
     }
-  };
+  });
 
   // Delete food item
   const handleDeleteFood = async (id: string) => {
@@ -529,79 +548,71 @@ export default function PMSRoomServicePage() {
       </div>
 
       {/* Primary Tabs */}
-      <div className="flex items-center gap-2 border-b border-border pb-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab("orders")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-            activeTab === "orders"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <ShoppingBag className="size-4" />
-          In-Room Dining Orders ({orders.length})
-          {activeOrdersCount > 0 && (
-            <span className="size-2 rounded-full bg-amber-400 animate-pulse ml-1" />
-          )}
-        </button>
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as "orders" | "menu")}
+        className="gap-0 border-b border-border pb-2"
+      >
+        <TabsList className="h-auto w-auto justify-start bg-transparent p-0 gap-2">
+          <TabsTrigger
+            value="orders"
+            className="flex-none flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary dark:data-active:bg-primary data-active:text-primary-foreground dark:data-active:text-primary-foreground data-active:shadow-sm"
+          >
+            <ShoppingBag className="size-4" />
+            In-Room Dining Orders ({orders.length})
+            {activeOrdersCount > 0 && (
+              <span className="size-2 rounded-full bg-amber-400 animate-pulse ml-1" />
+            )}
+          </TabsTrigger>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("menu")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-            activeTab === "menu"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <ChefHat className="size-4" />
-          Menu Catalog & F&B CRUD ({foods.length})
-        </button>
-      </div>
+          <TabsTrigger
+            value="menu"
+            className="flex-none flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary dark:data-active:bg-primary data-active:text-primary-foreground dark:data-active:text-primary-foreground data-active:shadow-sm"
+          >
+            <ChefHat className="size-4" />
+            Menu Catalog & F&B CRUD ({foods.length})
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* TAB 1: LIVE ORDERS */}
       {activeTab === "orders" && (
         <div className="space-y-4">
           {/* Order Filters: Status and Category */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                { id: "all", label: "All Orders" },
-                { id: "pending", label: "Pending Kitchen" },
-                { id: "inpreparation", label: "In Preparation" },
-                { id: "delivered", label: "Delivered to Room" },
-                { id: "cancelled", label: "Cancelled" },
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setOrderStatusFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    orderStatusFilter === f.id
-                      ? "bg-secondary text-secondary-foreground font-bold border border-border"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              value={orderStatusFilter}
+              onValueChange={setOrderStatusFilter}
+              className="gap-0"
+            >
+              <TabsList className="h-auto w-auto flex-wrap justify-start bg-transparent p-0 gap-2">
+                {[
+                  { id: "all", label: "All Orders" },
+                  { id: "pending", label: "Pending Kitchen" },
+                  { id: "inpreparation", label: "In Preparation" },
+                  { id: "delivered", label: "Delivered to Room" },
+                  { id: "cancelled", label: "Cancelled" },
+                ].map((f) => (
+                  <TabsTrigger
+                    key={f.id}
+                    value={f.id}
+                    className="flex-none px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground data-active:bg-secondary dark:data-active:bg-secondary data-active:text-secondary-foreground dark:data-active:text-secondary-foreground data-active:font-bold data-active:border-border!"
+                  >
+                    {f.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
 
             {/* Category Filter */}
             <div className="flex items-center gap-2 text-xs">
               <span className="text-muted-foreground font-medium">Category:</span>
-              <select
+              <AppSelect
                 value={orderCategoryFilter}
-                onChange={(e) => setOrderCategoryFilter(e.target.value)}
+                onValueChange={setOrderCategoryFilter}
+                options={ORDER_CATEGORIES.map((cat) => ({ value: cat, label: cat }))}
                 className="h-8 rounded-lg border border-input bg-background px-2.5 text-xs font-semibold"
-              >
-                {ORDER_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
@@ -761,25 +772,26 @@ export default function PMSRoomServicePage() {
         <div className="space-y-4">
           {/* Main Category Tabs */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    setSelectedSubCategory("All");
-                  }}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                    selectedCategory === cat
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              value={selectedCategory}
+              onValueChange={(val) => {
+                setSelectedCategory(val);
+                setSelectedSubCategory("All");
+              }}
+              className="gap-0"
+            >
+              <TabsList className="h-auto w-auto justify-start bg-transparent p-0 gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                {CATEGORIES.map((cat) => (
+                  <TabsTrigger
+                    key={cat}
+                    value={cat}
+                    className="flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary dark:data-active:bg-primary data-active:text-primary-foreground dark:data-active:text-primary-foreground data-active:shadow-sm"
+                  >
+                    {cat}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
 
             <div className="w-full sm:w-64">
               <Input
@@ -793,36 +805,32 @@ export default function PMSRoomServicePage() {
 
           {/* SubCategory Filter Tabs (when a specific category is chosen) */}
           {selectedCategory !== "All" && SUBCATEGORIES[selectedCategory] && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-border/60">
-              <span className="text-[11px] font-semibold text-muted-foreground mr-1 flex items-center gap-1">
-                <Tag className="size-3" /> Subcategory:
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedSubCategory("All")}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition ${
-                  selectedSubCategory === "All"
-                    ? "bg-secondary text-secondary-foreground font-bold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                All
-              </button>
-              {SUBCATEGORIES[selectedCategory].map((sub) => (
-                <button
-                  key={sub}
-                  type="button"
-                  onClick={() => setSelectedSubCategory(sub)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition ${
-                    selectedSubCategory === sub
-                      ? "bg-secondary text-secondary-foreground font-bold"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+            <Tabs
+              value={selectedSubCategory}
+              onValueChange={setSelectedSubCategory}
+              className="gap-0 border-b border-border/60 pb-1"
+            >
+              <TabsList className="h-auto w-auto justify-start bg-transparent p-0 gap-1.5 overflow-x-auto">
+                <span className="text-[11px] font-semibold text-muted-foreground mr-1 flex items-center gap-1 shrink-0">
+                  <Tag className="size-3" /> Subcategory:
+                </span>
+                <TabsTrigger
+                  value="All"
+                  className="flex-none px-2.5 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground data-active:bg-secondary dark:data-active:bg-secondary data-active:text-secondary-foreground dark:data-active:text-secondary-foreground data-active:font-bold"
                 >
-                  {sub}
-                </button>
-              ))}
-            </div>
+                  All
+                </TabsTrigger>
+                {SUBCATEGORIES[selectedCategory].map((sub) => (
+                  <TabsTrigger
+                    key={sub}
+                    value={sub}
+                    className="flex-none px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-active:bg-secondary dark:data-active:bg-secondary data-active:text-secondary-foreground dark:data-active:text-secondary-foreground data-active:font-bold"
+                  >
+                    {sub}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -929,409 +937,428 @@ export default function PMSRoomServicePage() {
       )}
 
       {/* FOOD MODAL (CREATE / EDIT) */}
-      {foodModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-        >
-          <div className="fixed inset-0" onClick={() => setFoodModalOpen(false)} />
+      <Dialog open={foodModalOpen} onOpenChange={setFoodModalOpen}>
+        <DialogContent className="w-full max-w-lg sm:max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl max-h-[90vh] overflow-y-auto gap-0">
+          <DialogHeader className="border-b border-border pb-3 mb-4 pr-8">
+            <DialogTitle className="font-bold text-foreground text-base flex items-center gap-2">
+              <ChefHat className="size-5 text-primary" />
+              {editingFood ? "Edit Menu Dish" : "Create New Menu Dish"}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Create or update menu dish details, pricing, and dietary flags.
+            </DialogDescription>
+          </DialogHeader>
 
-          <div className="relative w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl z-10 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
-              <h3 className="font-bold text-foreground text-base flex items-center gap-2">
-                <ChefHat className="size-5 text-primary" />
-                {editingFood ? "Edit Menu Dish" : "Create New Menu Dish"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setFoodModalOpen(false)}
-                className="size-7 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-4" />
-              </button>
+          <form onSubmit={handleSaveFood} className="space-y-4 text-xs">
+            <div>
+              <label className="font-semibold text-foreground block mb-1">Dish Name *</label>
+              <Input
+                required
+                {...foodForm.register("name")}
+                placeholder="e.g. Bogura Special Sweet Curd (Mishti Doi)"
+                className="h-9 text-xs md:text-xs"
+              />
             </div>
 
-            <form onSubmit={handleSaveFood} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="font-semibold text-foreground block mb-1">Dish Name *</label>
+                <label className="font-semibold text-foreground block mb-1">Category *</label>
+                <Controller
+                  control={foodForm.control}
+                  name="category"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={(newCat) => {
+                        field.onChange(newCat);
+                        foodForm.setValue("subCategory", SUBCATEGORIES[newCat]?.[0] || "");
+                      }}
+                      options={[
+                        { value: "Breakfast", label: "Breakfast" },
+                        { value: "Main Courses", label: "Main Courses" },
+                        { value: "Snacks", label: "Snacks" },
+                        { value: "Curd & Dairy", label: "Curd & Dairy" },
+                        { value: "Desserts", label: "Desserts" },
+                        { value: "Beverages", label: "Beverages" },
+                      ]}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
+                    />
+                  )}
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-foreground block mb-1">SubCategory</label>
                 <Input
+                  {...foodForm.register("subCategory")}
+                  placeholder="e.g. Traditional Sweet Curd"
+                  list="subcategory-suggestions"
+                  className="h-9 text-xs md:text-xs"
+                />
+                <datalist id="subcategory-suggestions">
+                  {SUBCATEGORIES[watchedFoodCategory]?.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="font-semibold text-foreground block mb-1">Price (BDT ৳) *</label>
+                <Input
+                  type="number"
                   required
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder="e.g. Bogura Special Sweet Curd (Mishti Doi)"
-                  className="h-9 text-xs"
+                  min="1"
+                  {...foodForm.register("price")}
+                  className="h-9 text-xs md:text-xs"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">Category *</label>
-                  <select
-                    value={formCategory}
-                    onChange={(e) => {
-                      const newCat = e.target.value;
-                      setFormCategory(newCat);
-                      setFormSubCategory(SUBCATEGORIES[newCat]?.[0] || "");
-                    }}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-                  >
-                    <option value="Breakfast">Breakfast</option>
-                    <option value="Main Courses">Main Courses</option>
-                    <option value="Snacks">Snacks</option>
-                    <option value="Curd & Dairy">Curd & Dairy</option>
-                    <option value="Desserts">Desserts</option>
-                    <option value="Beverages">Beverages</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">SubCategory</label>
-                  <Input
-                    value={formSubCategory}
-                    onChange={(e) => setFormSubCategory(e.target.value)}
-                    placeholder="e.g. Traditional Sweet Curd"
-                    list="subcategory-suggestions"
-                    className="h-9 text-xs"
-                  />
-                  <datalist id="subcategory-suggestions">
-                    {SUBCATEGORIES[formCategory]?.map((s) => (
-                      <option key={s} value={s} />
-                    ))}
-                  </datalist>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">Price (BDT ৳) *</label>
-                  <Input
-                    type="number"
-                    required
-                    min="1"
-                    value={formPrice}
-                    onChange={(e) => setFormPrice(e.target.value)}
-                    className="h-9 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">Preparation Time (Mins)</label>
-                  <Input
-                    type="number"
-                    min="1"
-                    max="180"
-                    value={formPrepTime}
-                    onChange={(e) => setFormPrepTime(e.target.value)}
-                    className="h-9 text-xs"
-                  />
-                </div>
-              </div>
-
               <div>
-                <label className="font-semibold text-foreground block mb-1">Image URL</label>
+                <label className="font-semibold text-foreground block mb-1">Preparation Time (Mins)</label>
                 <Input
-                  value={formImage}
-                  onChange={(e) => setFormImage(e.target.value)}
-                  placeholder="https://images.unsplash.com/photo-..."
-                  className="h-9 text-xs"
+                  type="number"
+                  min="1"
+                  max="180"
+                  {...foodForm.register("prepTime")}
+                  className="h-9 text-xs md:text-xs"
                 />
               </div>
+            </div>
 
-              <div>
-                <label className="font-semibold text-foreground block mb-1">Description</label>
-                <textarea
-                  rows={3}
-                  value={formDesc}
-                  onChange={(e) => setFormDesc(e.target.value)}
-                  placeholder="Artisanal ingredients, culinary notes, presentation..."
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+            <div>
+              <label className="font-semibold text-foreground block mb-1">Image URL</label>
+              <Input
+                {...foodForm.register("imageUrl")}
+                placeholder="https://images.unsplash.com/photo-..."
+                className="h-9 text-xs md:text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="font-semibold text-foreground block mb-1">Description</label>
+              <Textarea
+                rows={3}
+                {...foodForm.register("description")}
+                placeholder="Artisanal ingredients, culinary notes, presentation..."
+                className="w-full rounded-md border border-input bg-background p-2 text-xs md:text-xs"
+              />
+            </div>
+
+            <div className="flex items-center gap-6 pt-1 border-t border-border">
+              <div className="flex items-center gap-2">
+                <Controller
+                  control={foodForm.control}
+                  name="isVegetarian"
+                  render={({ field }) => (
+                    <Checkbox
+                      id="food-veg"
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(checked === true)}
+                    />
+                  )}
                 />
-              </div>
-
-              <div className="flex items-center gap-6 pt-1 border-t border-border">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formVeg}
-                    onChange={(e) => setFormVeg(e.target.checked)}
-                    className="rounded border-border size-4"
-                  />
-                  <span className="font-medium text-foreground flex items-center gap-1">
-                    <Leaf className="size-3 text-emerald-600" /> Vegetarian
-                  </span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formSpicy}
-                    onChange={(e) => setFormSpicy(e.target.checked)}
-                    className="rounded border-border size-4"
-                  />
-                  <span className="font-medium text-foreground flex items-center gap-1">
-                    <Flame className="size-3 text-rose-600" /> Spicy
-                  </span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer ml-auto">
-                  <input
-                    type="checkbox"
-                    checked={formAvailable}
-                    onChange={(e) => setFormAvailable(e.target.checked)}
-                    className="rounded border-border size-4"
-                  />
-                  <span className="font-medium text-foreground">Available to Order</span>
+                <label htmlFor="food-veg" className="font-medium text-foreground flex items-center gap-1 cursor-pointer">
+                  <Leaf className="size-3 text-emerald-600" /> Vegetarian
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setFoodModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={submittingFood}
-                  className="bg-primary text-primary-foreground font-semibold"
-                >
-                  {submittingFood ? "Saving..." : editingFood ? "Update Dish" : "Create Dish"}
-                </Button>
+              <div className="flex items-center gap-2">
+                <Controller
+                  control={foodForm.control}
+                  name="isSpicy"
+                  render={({ field }) => (
+                    <Checkbox
+                      id="food-spicy"
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(checked === true)}
+                    />
+                  )}
+                />
+                <label htmlFor="food-spicy" className="font-medium text-foreground flex items-center gap-1 cursor-pointer">
+                  <Flame className="size-3 text-rose-600" /> Spicy
+                </label>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+
+              <div className="flex items-center gap-2 ml-auto">
+                <Controller
+                  control={foodForm.control}
+                  name="isAvailable"
+                  render={({ field }) => (
+                    <Checkbox
+                      id="food-available"
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(checked === true)}
+                    />
+                  )}
+                />
+                <label htmlFor="food-available" className="font-medium text-foreground cursor-pointer">
+                  Available to Order
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setFoodModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={submittingFood}
+                className="bg-primary text-primary-foreground font-semibold"
+              >
+                {submittingFood ? "Saving..." : editingFood ? "Update Dish" : "Create Dish"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* ORDER CREATE / EDIT MODAL (PMS) */}
-      {orderModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-        >
-          <div className="fixed inset-0" onClick={() => setOrderModalOpen(false)} />
+      <Dialog open={orderModalOpen} onOpenChange={setOrderModalOpen}>
+        <DialogContent className="w-full max-w-lg sm:max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl max-h-[90vh] overflow-y-auto gap-0">
+          <DialogHeader className="border-b border-border pb-3 mb-4 pr-8">
+            <DialogTitle className="font-bold text-foreground text-base flex items-center gap-2">
+              <ShoppingBag className="size-5 text-primary" />
+              {editingOrder ? `Edit Order #${editingOrder.orderNumber}` : "Create In-Room Dining Order"}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Create or edit in-room dining order items, billing method, and status.
+            </DialogDescription>
+          </DialogHeader>
 
-          <div className="relative w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl z-10 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
-              <h3 className="font-bold text-foreground text-base flex items-center gap-2">
-                <ShoppingBag className="size-5 text-primary" />
-                {editingOrder ? `Edit Order #${editingOrder.orderNumber}` : "Create In-Room Dining Order"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setOrderModalOpen(false)}
-                className="size-7 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-4" />
-              </button>
+          <form onSubmit={handleSaveOrder} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="font-semibold text-foreground block mb-1">Destination / Room *</label>
+                <Input
+                  required
+                  {...orderForm.register("destination")}
+                  placeholder="e.g. Room 302 or Poolside"
+                  className="h-9 text-xs md:text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-foreground block mb-1">Order Category *</label>
+                <Controller
+                  control={orderForm.control}
+                  name="orderCategory"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={[
+                        { value: "InRoomDining", label: "InRoomDining" },
+                        { value: "Restaurant", label: "Restaurant" },
+                        { value: "Snacks & Refreshment", label: "Snacks & Refreshment" },
+                        { value: "Beverages & Bar", label: "Beverages & Bar" },
+                        { value: "VIP Amenities", label: "VIP Amenities" },
+                      ]}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
+                    />
+                  )}
+                />
+              </div>
             </div>
 
-            <form onSubmit={handleSaveOrder} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">Destination / Room *</label>
-                  <Input
-                    required
-                    value={orderFormDestination}
-                    onChange={(e) => setOrderFormDestination(e.target.value)}
-                    placeholder="e.g. Room 302 or Poolside"
-                    className="h-9 text-xs"
-                  />
-                </div>
+            <div>
+              <label className="font-semibold text-foreground block mb-1">Items Summary *</label>
+              <Textarea
+                required
+                rows={3}
+                {...orderForm.register("itemsSummary")}
+                placeholder="e.g. 2x Wagyu Ribeye, 1x Bogura Sweet Curd, 1x Fresh Orange Juice"
+                className="w-full rounded-md border border-input bg-background p-2 text-xs md:text-xs"
+              />
+            </div>
 
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">Order Category *</label>
-                  <select
-                    value={orderFormOrderCategory}
-                    onChange={(e) => setOrderFormOrderCategory(e.target.value)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-                  >
-                    <option value="InRoomDining">InRoomDining</option>
-                    <option value="Restaurant">Restaurant</option>
-                    <option value="Snacks & Refreshment">Snacks & Refreshment</option>
-                    <option value="Beverages & Bar">Beverages & Bar</option>
-                    <option value="VIP Amenities">VIP Amenities</option>
-                  </select>
-                </div>
-              </div>
-
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="font-semibold text-foreground block mb-1">Items Summary *</label>
-                <textarea
-                  required
-                  rows={3}
-                  value={orderFormItemsSummary}
-                  onChange={(e) => setOrderFormItemsSummary(e.target.value)}
-                  placeholder="e.g. 2x Wagyu Ribeye, 1x Bogura Sweet Curd, 1x Fresh Orange Juice"
-                  className="w-full rounded-md border border-input bg-background p-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">Total Amount (BDT ৳) *</label>
-                  <Input
-                    type="number"
-                    required
-                    min="1"
-                    value={orderFormTotal}
-                    onChange={(e) => setOrderFormTotal(e.target.value)}
-                    className="h-9 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">Payment Method</label>
-                  <select
-                    value={orderFormPaymentMethod}
-                    onChange={(e) => setOrderFormPaymentMethod(e.target.value)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-                  >
-                    <option value="RoomCharge">Room Charge (Pay at Checkout)</option>
-                    <option value="Cash">Cash at Delivery</option>
-                    <option value="Card">POS Card at Delivery</option>
-                    <option value="SSLCommerz">SSLCommerz Online</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">Order Status</label>
-                  <select
-                    value={orderFormStatus}
-                    onChange={(e) => setOrderFormStatus(e.target.value)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-                  >
-                    <option value="Pending">Pending Kitchen</option>
-                    <option value="InPreparation">In Preparation</option>
-                    <option value="Delivered">Delivered to Room</option>
-                    <option value="Cancelled">Cancelled</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-semibold text-foreground block mb-1">Payment Status</label>
-                  <select
-                    value={orderFormPaymentStatus}
-                    onChange={(e) => setOrderFormPaymentStatus(e.target.value)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-                  >
-                    <option value="RoomCharge">RoomCharge (Folio)</option>
-                    <option value="PendingPayment">PendingPayment (Pay at Door)</option>
-                    <option value="Paid">Paid (Settled)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="font-semibold text-foreground block mb-1">Guest Name (Optional)</label>
+                <label className="font-semibold text-foreground block mb-1">Total Amount (BDT ৳) *</label>
                 <Input
-                  value={orderFormGuestName}
-                  onChange={(e) => setOrderFormGuestName(e.target.value)}
-                  placeholder="e.g. John Doe"
-                  className="h-9 text-xs"
+                  type="number"
+                  required
+                  min="1"
+                  {...orderForm.register("total")}
+                  className="h-9 text-xs md:text-xs"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setOrderModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={submittingOrder}
-                  className="bg-primary text-primary-foreground font-semibold"
-                >
-                  {submittingOrder ? "Saving..." : editingOrder ? "Update Order" : "Create Order"}
-                </Button>
+              <div>
+                <label className="font-semibold text-foreground block mb-1">Payment Method</label>
+                <Controller
+                  control={orderForm.control}
+                  name="paymentMethod"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={[
+                        { value: "RoomCharge", label: "Room Charge (Pay at Checkout)" },
+                        { value: "Cash", label: "Cash at Delivery" },
+                        { value: "Card", label: "POS Card at Delivery" },
+                        { value: "SSLCommerz", label: "SSLCommerz Online" },
+                      ]}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
+                    />
+                  )}
+                />
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="font-semibold text-foreground block mb-1">Order Status</label>
+                <Controller
+                  control={orderForm.control}
+                  name="status"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={[
+                        { value: "Pending", label: "Pending Kitchen" },
+                        { value: "InPreparation", label: "In Preparation" },
+                        { value: "Delivered", label: "Delivered to Room" },
+                        { value: "Cancelled", label: "Cancelled" },
+                      ]}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
+                    />
+                  )}
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-foreground block mb-1">Payment Status</label>
+                <Controller
+                  control={orderForm.control}
+                  name="paymentStatus"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={[
+                        { value: "RoomCharge", label: "RoomCharge (Folio)" },
+                        { value: "PendingPayment", label: "PendingPayment (Pay at Door)" },
+                        { value: "Paid", label: "Paid (Settled)" },
+                      ]}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
+                    />
+                  )}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-semibold text-foreground block mb-1">Guest Name (Optional)</label>
+              <Input
+                {...orderForm.register("guestName")}
+                placeholder="e.g. John Doe"
+                className="h-9 text-xs md:text-xs"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setOrderModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={submittingOrder}
+                className="bg-primary text-primary-foreground font-semibold"
+              >
+                {submittingOrder ? "Saving..." : editingOrder ? "Update Order" : "Create Order"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* DELETE ORDER CONFIRM MODAL */}
-      {deleteOrderConfirmId && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      <Dialog
+        open={Boolean(deleteOrderConfirmId)}
+        onOpenChange={(open) => {
+          if (!open && !deletingOrder) setDeleteOrderConfirmId(null);
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="w-full max-w-sm sm:max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl text-xs space-y-3 gap-0"
         >
-          <div className="fixed inset-0" onClick={() => setDeleteOrderConfirmId(null)} />
-          <div className="relative w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl z-10 text-xs space-y-3">
-            <h4 className="text-sm font-bold text-foreground">Delete Order?</h4>
-            <p className="text-muted-foreground">
-              Are you sure you want to permanently delete this order from the system?
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setDeleteOrderConfirmId(null)}
-                disabled={deletingOrder}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => handleDeleteOrder(deleteOrderConfirmId)}
-                disabled={deletingOrder}
-              >
-                {deletingOrder ? "Deleting..." : "Delete Order"}
-              </Button>
-            </div>
+          <DialogTitle className="text-sm font-bold text-foreground">Delete Order?</DialogTitle>
+          <DialogDescription className="text-muted-foreground text-xs">
+            Are you sure you want to permanently delete this order from the system?
+          </DialogDescription>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDeleteOrderConfirmId(null)}
+              disabled={deletingOrder}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => deleteOrderConfirmId && handleDeleteOrder(deleteOrderConfirmId)}
+              disabled={deletingOrder}
+            >
+              {deletingOrder ? "Deleting..." : "Delete Order"}
+            </Button>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* DELETE FOOD CONFIRM MODAL */}
-      {deleteConfirmId && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      <Dialog
+        open={Boolean(deleteConfirmId)}
+        onOpenChange={(open) => {
+          if (!open && !deletingFood) setDeleteConfirmId(null);
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="w-full max-w-sm sm:max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl text-xs space-y-3 gap-0"
         >
-          <div className="fixed inset-0" onClick={() => setDeleteConfirmId(null)} />
-          <div className="relative w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl z-10 text-xs space-y-3">
-            <h4 className="text-sm font-bold text-foreground">Delete Food Item?</h4>
-            <p className="text-muted-foreground">
-              Are you sure you want to permanently delete this item from the kitchen catalog?
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setDeleteConfirmId(null)}
-                disabled={deletingFood}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => handleDeleteFood(deleteConfirmId)}
-                disabled={deletingFood}
-              >
-                {deletingFood ? "Deleting..." : "Delete Dish"}
-              </Button>
-            </div>
+          <DialogTitle className="text-sm font-bold text-foreground">Delete Food Item?</DialogTitle>
+          <DialogDescription className="text-muted-foreground text-xs">
+            Are you sure you want to permanently delete this item from the kitchen catalog?
+          </DialogDescription>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDeleteConfirmId(null)}
+              disabled={deletingFood}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => deleteConfirmId && handleDeleteFood(deleteConfirmId)}
+              disabled={deletingFood}
+            >
+              {deletingFood ? "Deleting..." : "Delete Dish"}
+            </Button>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

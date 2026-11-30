@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useRef } from "react";
 import Image from "next/image";
+import { useForm, Controller } from "react-hook-form";
 import {
   Image as ImageIcon,
   UploadCloud,
@@ -12,10 +13,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
-  Filter,
   CheckCircle2,
-  AlertCircle,
-  ExternalLink,
   X,
 } from "lucide-react";
 import {
@@ -26,6 +24,18 @@ import {
   type GalleryImageItem,
 } from "@/lib/gallery-api";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { successToast, errorToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 
@@ -37,6 +47,23 @@ const DEFAULT_CATEGORIES = [
   "Exterior",
   "Experiences",
 ];
+
+const GALLERY_CATEGORY_OPTIONS = [
+  { value: "Rooms", label: "Rooms" },
+  { value: "Dining", label: "Dining" },
+  { value: "Wellness", label: "Wellness" },
+  { value: "Exterior", label: "Exterior" },
+  { value: "Experiences", label: "Experiences" },
+];
+
+type GalleryFormValues = {
+  manualUrl: string;
+  title: string;
+  category: string;
+  description: string;
+  isFeatured: boolean;
+  displayOrder: number;
+};
 
 export default function PMSGalleryPage() {
   const [images, setImages] = useState<GalleryImageItem[]>([]);
@@ -50,12 +77,6 @@ export default function PMSGalleryPage() {
   const [uploadMode, setUploadMode] = useState<"file" | "url">("file");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [manualUrl, setManualUrl] = useState("");
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("Rooms");
-  const [description, setDescription] = useState("");
-  const [isFeatured, setIsFeatured] = useState(false);
-  const [displayOrder, setDisplayOrder] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -65,6 +86,17 @@ export default function PMSGalleryPage() {
   // Delete modal state
   const [imageToDelete, setImageToDelete] = useState<GalleryImageItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const addForm = useForm<GalleryFormValues>({
+    defaultValues: {
+      manualUrl: "",
+      title: "",
+      category: "Rooms",
+      description: "",
+      isFeatured: false,
+      displayOrder: 0,
+    },
+  });
 
   // Fetch pictures
   const loadGallery = async () => {
@@ -76,12 +108,11 @@ export default function PMSGalleryPage() {
       ]);
       setImages(fetchedImages);
 
-      // Merge categories
       const catSet = new Set(DEFAULT_CATEGORIES);
       fetchedCategories.forEach((c) => catSet.add(c));
       setCategories(Array.from(catSet));
-    } catch (err: any) {
-      errorToast("Gallery Error", err.message || "Failed to load gallery pictures.");
+    } catch (err: unknown) {
+      errorToast("Gallery Error", err instanceof Error ? err.message : "Failed to load gallery pictures.");
     } finally {
       setLoading(false);
     }
@@ -131,19 +162,19 @@ export default function PMSGalleryPage() {
     setSelectedFile(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
-    setManualUrl("");
-    setTitle("");
-    setCategory("Rooms");
-    setDescription("");
-    setIsFeatured(false);
-    setDisplayOrder(0);
+    addForm.reset({
+      manualUrl: "",
+      title: "",
+      category: "Rooms",
+      description: "",
+      isFeatured: false,
+      displayOrder: 0,
+    });
     setSubmitting(false);
   };
 
-  const handleAddSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!title.trim()) {
+  const handleAddSubmit = async (values: GalleryFormValues) => {
+    if (!values.title.trim()) {
       errorToast("Title Required", "Please enter a title for the picture.");
       return;
     }
@@ -153,7 +184,7 @@ export default function PMSGalleryPage() {
       return;
     }
 
-    if (uploadMode === "url" && !manualUrl.trim()) {
+    if (uploadMode === "url" && !values.manualUrl.trim()) {
       errorToast("URL Required", "Please enter an image URL.");
       return;
     }
@@ -162,22 +193,22 @@ export default function PMSGalleryPage() {
       setSubmitting(true);
       const newImage = await createGalleryImage({
         file: uploadMode === "file" ? selectedFile : null,
-        imageUrl: uploadMode === "url" ? manualUrl.trim() : null,
-        title: title.trim(),
-        category: category.trim(),
-        description: description.trim(),
-        featured: isFeatured,
-        displayOrder: Number(displayOrder) || 0,
+        imageUrl: uploadMode === "url" ? values.manualUrl.trim() : null,
+        title: values.title.trim(),
+        category: values.category.trim(),
+        description: values.description.trim(),
+        featured: values.isFeatured,
+        displayOrder: Number(values.displayOrder) || 0,
       });
 
       setImages((prev) => [newImage, ...prev]);
       successToast(
         "Picture Uploaded",
-        `"${title}" was added to the hotel gallery and Cloudinary successfully.`
+        `"${values.title}" was added to the hotel gallery and Cloudinary successfully.`
       );
       handleCloseAddModal();
-    } catch (err: any) {
-      errorToast("Upload Failed", err.message || "Failed to add picture.");
+    } catch (err: unknown) {
+      errorToast("Upload Failed", err instanceof Error ? err.message : "Failed to add picture.");
     } finally {
       setSubmitting(false);
     }
@@ -194,14 +225,13 @@ export default function PMSGalleryPage() {
         `"${imageToDelete.title}" has been deleted from the gallery and Cloudinary.`
       );
       setImageToDelete(null);
-    } catch (err: any) {
-      errorToast("Delete Failed", err.message || "Failed to delete picture.");
+    } catch (err: unknown) {
+      errorToast("Delete Failed", err instanceof Error ? err.message : "Failed to delete picture.");
     } finally {
       setIsDeleting(false);
     }
   };
 
-  // Stats
   const totalCount = images.length;
   const featuredCount = images.filter((img) => img.featured).length;
 
@@ -282,39 +312,33 @@ export default function PMSGalleryPage() {
 
       {/* Category Pills & Search */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-2">
-        {/* Categories */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {categories.map((cat) => {
-            const active = selectedCategory.toLowerCase() === cat.toLowerCase();
-            return (
-              <button
+        <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="min-w-0">
+          <TabsList className="h-auto bg-transparent p-0 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            {categories.map((cat) => (
+              <TabsTrigger
                 key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
-                  active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/40"
-                }`}
+                value={cat}
+                className="h-auto flex-none shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold border border-border! bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 data-active:bg-primary data-active:text-primary-foreground data-active:border-primary! data-active:shadow-xs dark:data-active:bg-primary dark:data-active:text-primary-foreground"
               >
                 {cat}
-              </button>
-            );
-          })}
-        </div>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
         {/* Search */}
         <div className="relative min-w-[240px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input
+          <Input
             type="text"
             placeholder="Search by title, caption..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full pl-9 pr-7 py-1.5 h-8 text-xs rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground shadow-none"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery("")}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
@@ -370,7 +394,6 @@ export default function PMSGalleryPage() {
               key={img.id}
               className="group relative flex flex-col rounded-2xl border border-border bg-card overflow-hidden shadow-2xs hover:shadow-md hover:border-primary/40 transition-all duration-200"
             >
-              {/* Image Preview Container */}
               <div className="relative aspect-video w-full overflow-hidden bg-muted">
                 <Image
                   src={img.imageUrl || img.src}
@@ -380,10 +403,8 @@ export default function PMSGalleryPage() {
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                 />
 
-                {/* Gradient overlay */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 opacity-60 group-hover:opacity-80 transition-opacity" />
 
-                {/* Top Badges */}
                 <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 z-10">
                   <span className="rounded-full bg-black/60 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider border border-white/10">
                     {img.category}
@@ -396,7 +417,6 @@ export default function PMSGalleryPage() {
                   )}
                 </div>
 
-                {/* Quick Hover Actions */}
                 <div className="absolute inset-0 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 backdrop-blur-xs">
                   <button
                     type="button"
@@ -417,7 +437,6 @@ export default function PMSGalleryPage() {
                 </div>
               </div>
 
-              {/* Card Body */}
               <div className="p-3.5 flex flex-col flex-1">
                 <h3 className="text-xs font-bold text-foreground line-clamp-1 group-hover:text-primary transition-colors">
                   {img.title}
@@ -447,301 +466,276 @@ export default function PMSGalleryPage() {
       )}
 
       {/* Add Picture Modal */}
-      {isAddModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
-        >
-          <div className="relative w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-border pb-4 mb-4">
-              <div>
-                <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-                  <ImageIcon className="h-5 w-5 text-primary" />
-                  Add Gallery Picture
-                </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Upload to Cloudinary or specify an image URL.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleCloseAddModal}
-                disabled={submitting}
-                className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+      <Dialog
+        open={isAddModalOpen}
+        onOpenChange={(open) => {
+          if (!open && !submitting) handleCloseAddModal();
+        }}
+      >
+        <DialogContent className="sm:max-w-lg rounded-3xl p-6 gap-4 max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="border-b border-border pb-4 text-left">
+            <DialogTitle className="text-lg font-bold text-foreground flex items-center gap-2">
+              <ImageIcon className="h-5 w-5 text-primary" />
+              Add Gallery Picture
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+              Upload to Cloudinary or specify an image URL.
+            </DialogDescription>
+          </DialogHeader>
 
-            {/* Mode switch */}
-            <div className="flex rounded-xl bg-muted/60 p-1 mb-4 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setUploadMode("file")}
-                className={`flex-1 py-1.5 rounded-lg transition ${
-                  uploadMode === "file"
-                    ? "bg-background text-foreground shadow-2xs font-bold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+          <Tabs
+            value={uploadMode}
+            onValueChange={(v) => setUploadMode(v as "file" | "url")}
+          >
+            <TabsList className="grid grid-cols-2 w-full rounded-xl bg-muted/60 p-1 h-auto text-xs font-semibold">
+              <TabsTrigger
+                value="file"
+                className="h-auto py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground data-active:bg-background data-active:text-foreground data-active:shadow-2xs data-active:font-bold dark:data-active:bg-background"
               >
                 Upload File (Cloudinary)
-              </button>
-              <button
-                type="button"
-                onClick={() => setUploadMode("url")}
-                className={`flex-1 py-1.5 rounded-lg transition ${
-                  uploadMode === "url"
-                    ? "bg-background text-foreground shadow-2xs font-bold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+              </TabsTrigger>
+              <TabsTrigger
+                value="url"
+                className="h-auto py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground data-active:bg-background data-active:text-foreground data-active:shadow-2xs data-active:font-bold dark:data-active:bg-background"
               >
                 Image URL
-              </button>
-            </div>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-            <form onSubmit={handleAddSubmit} className="space-y-4">
-              {/* File Upload Box */}
-              {uploadMode === "file" ? (
-                <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
-                    Select Picture File <span className="text-destructive">*</span>
-                  </label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
+          <form onSubmit={addForm.handleSubmit(handleAddSubmit)} className="space-y-4">
+            {uploadMode === "file" ? (
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Select Picture File <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
 
-                  {previewUrl ? (
-                    <div className="relative aspect-video rounded-2xl overflow-hidden border border-border bg-muted">
-                      <Image
-                        src={previewUrl}
-                        alt="Preview"
-                        fill
-                        className="object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedFile(null);
-                          if (previewUrl) URL.revokeObjectURL(previewUrl);
-                          setPreviewUrl(null);
-                          if (fileInputRef.current) fileInputRef.current.value = "";
-                        }}
-                        className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white hover:bg-destructive transition"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div
-                      onClick={() => fileInputRef.current?.click()}
-                      className="cursor-pointer rounded-2xl border-2 border-dashed border-border hover:border-primary/60 bg-muted/20 hover:bg-primary/5 p-6 text-center transition-all"
+                {previewUrl ? (
+                  <div className="relative aspect-video rounded-2xl overflow-hidden border border-border bg-muted">
+                    <Image
+                      src={previewUrl}
+                      alt="Preview"
+                      fill
+                      unoptimized={previewUrl.startsWith("blob:") || previewUrl.startsWith("data:")}
+                      className="object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedFile(null);
+                        if (previewUrl) URL.revokeObjectURL(previewUrl);
+                        setPreviewUrl(null);
+                        if (fileInputRef.current) fileInputRef.current.value = "";
+                      }}
+                      className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white hover:bg-destructive transition"
                     >
-                      <UploadCloud className="mx-auto h-8 w-8 text-primary mb-2" />
-                      <p className="text-xs font-bold text-foreground">
-                        Click to browse image
-                      </p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        Supports JPEG, PNG, and WebP (up to 15 MB)
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
-                    Direct Image URL <span className="text-destructive">*</span>
-                  </label>
-                  <input
-                    type="url"
-                    placeholder="https://images.unsplash.com/..."
-                    value={manualUrl}
-                    onChange={(e) => setManualUrl(e.target.value)}
-                    required
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-              )}
-
-              {/* Title */}
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
-                  Picture Title <span className="text-destructive">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. The Presidential Suite"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-
-              {/* Category & Display Order */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
-                    Category <span className="text-destructive">*</span>
-                  </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="cursor-pointer rounded-2xl border-2 border-dashed border-border hover:border-primary/60 bg-muted/20 hover:bg-primary/5 p-6 text-center transition-all"
                   >
-                    <option value="Rooms">Rooms</option>
-                    <option value="Dining">Dining</option>
-                    <option value="Wellness">Wellness</option>
-                    <option value="Exterior">Exterior</option>
-                    <option value="Experiences">Experiences</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">
-                    Display Order (optional)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={displayOrder}
-                    onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 0)}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-              </div>
-
-              {/* Description / Caption */}
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1">
-                  Caption / Description (optional)
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="A spacious retreat with panoramic sea views and refined bespoke details..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-                />
-              </div>
-
-              {/* Featured Checkbox */}
-              <label className="flex items-center gap-2.5 cursor-pointer select-none rounded-xl border border-border p-3 hover:bg-muted/30 transition">
-                <input
-                  type="checkbox"
-                  checked={isFeatured}
-                  onChange={(e) => setIsFeatured(e.target.checked)}
-                  className="rounded border-input text-primary focus:ring-primary h-4 w-4"
-                />
-                <div>
-                  <p className="text-xs font-bold text-foreground">
-                    Prominent Gallery Tile (Featured)
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Showcases this picture in large 2x2 featured grids on the guest gallery.
-                  </p>
-                </div>
-              </label>
-
-              {/* Action buttons */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCloseAddModal}
-                  disabled={submitting}
-                  className="rounded-xl text-xs"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={submitting}
-                  className="rounded-xl text-xs font-bold gap-1.5 shadow-sm"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Uploading to Cloudinary...
-                    </>
-                  ) : (
-                    <>
-                      <UploadCloud className="h-3.5 w-3.5" />
-                      Save Picture
-                    </>
-                  )}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Preview Full Size Modal */}
-      {previewImage && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setPreviewImage(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4 sm:p-8"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-w-4xl w-full rounded-2xl overflow-hidden bg-card border border-border shadow-2xl"
-          >
-            <div className="relative aspect-video w-full bg-black">
-              <Image
-                src={previewImage.imageUrl || previewImage.src}
-                alt={previewImage.title}
-                fill
-                className="object-contain"
-              />
-              <button
-                type="button"
-                onClick={() => setPreviewImage(null)}
-                className="absolute top-3 right-3 rounded-full bg-black/70 p-2 text-white hover:bg-black transition"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="p-4 sm:p-5 flex items-start justify-between gap-4">
-              <div>
-                <span className="rounded-full bg-primary/10 text-primary px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                  {previewImage.category}
-                </span>
-                <h3 className="text-base font-bold text-foreground mt-1">
-                  {previewImage.title}
-                </h3>
-                {previewImage.description && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {previewImage.description}
-                  </p>
+                    <UploadCloud className="mx-auto h-8 w-8 text-primary mb-2" />
+                    <p className="text-xs font-bold text-foreground">
+                      Click to browse image
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Supports JPEG, PNG, and WebP (up to 15 MB)
+                    </p>
+                  </div>
                 )}
               </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Direct Image URL <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  type="url"
+                  placeholder="https://images.unsplash.com/..."
+                  required
+                  {...addForm.register("manualUrl")}
+                  className="w-full rounded-xl border border-input bg-background px-3 h-9 text-xs text-foreground shadow-none"
+                />
+              </div>
+            )}
 
+            <div>
+              <label className="block text-xs font-bold text-foreground mb-1">
+                Picture Title <span className="text-destructive">*</span>
+              </label>
+              <Input
+                type="text"
+                placeholder="e.g. The Presidential Suite"
+                required
+                {...addForm.register("title", { required: true })}
+                className="w-full rounded-xl border border-input bg-background px-3 h-9 text-xs text-foreground shadow-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Category <span className="text-destructive">*</span>
+                </label>
+                <Controller
+                  control={addForm.control}
+                  name="category"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={GALLERY_CATEGORY_OPTIONS}
+                      className="w-full rounded-xl border border-input bg-background px-3 h-9 text-xs text-foreground"
+                    />
+                  )}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Display Order (optional)
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  {...addForm.register("displayOrder", { valueAsNumber: true })}
+                  className="w-full rounded-xl border border-input bg-background px-3 h-9 text-xs text-foreground shadow-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-foreground mb-1">
+                Caption / Description (optional)
+              </label>
+              <Textarea
+                rows={2}
+                placeholder="A spacious retreat with panoramic sea views and refined bespoke details..."
+                {...addForm.register("description")}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground resize-none shadow-none"
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 cursor-pointer select-none rounded-xl border border-border p-3 hover:bg-muted/30 transition">
+              <Controller
+                control={addForm.control}
+                name="isFeatured"
+                render={({ field }) => (
+                  <Checkbox
+                    checked={Boolean(field.value)}
+                    onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                  />
+                )}
+              />
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  Prominent Gallery Tile (Featured)
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Showcases this picture in large 2x2 featured grids on the guest gallery.
+                </p>
+              </div>
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
               <Button
-                variant="destructive"
+                type="button"
+                variant="outline"
                 size="sm"
-                onClick={() => {
-                  const toDelete = previewImage;
-                  setPreviewImage(null);
-                  setImageToDelete(toDelete);
-                }}
-                className="rounded-xl text-xs gap-1.5 shrink-0"
+                onClick={handleCloseAddModal}
+                disabled={submitting}
+                className="rounded-xl text-xs"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Delete
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={submitting}
+                className="rounded-xl text-xs font-bold gap-1.5 shadow-sm"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Uploading to Cloudinary...
+                  </>
+                ) : (
+                  <>
+                    <UploadCloud className="h-3.5 w-3.5" />
+                    Save Picture
+                  </>
+                )}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Preview Full Size Modal */}
+      <Dialog open={Boolean(previewImage)} onOpenChange={(o) => !o && setPreviewImage(null)}>
+        <DialogContent
+          showCloseButton={false}
+          className="sm:max-w-4xl w-full rounded-2xl overflow-hidden bg-card border border-border shadow-2xl p-0 gap-0"
+        >
+          {previewImage && (
+            <>
+              <div className="relative aspect-video w-full bg-black">
+                <Image
+                  src={previewImage.imageUrl || previewImage.src}
+                  alt={previewImage.title}
+                  fill
+                  className="object-contain"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPreviewImage(null)}
+                  className="absolute top-3 right-3 rounded-full bg-black/70 p-2 text-white hover:bg-black transition"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="p-4 sm:p-5 flex items-start justify-between gap-4">
+                <div>
+                  <span className="rounded-full bg-primary/10 text-primary px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                    {previewImage.category}
+                  </span>
+                  <DialogTitle className="text-base font-bold text-foreground mt-1">
+                    {previewImage.title}
+                  </DialogTitle>
+                  {previewImage.description && (
+                    <DialogDescription className="text-xs text-muted-foreground mt-1">
+                      {previewImage.description}
+                    </DialogDescription>
+                  )}
+                </div>
+
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    const toDelete = previewImage;
+                    setPreviewImage(null);
+                    setImageToDelete(toDelete);
+                  }}
+                  className="rounded-xl text-xs gap-1.5 shrink-0"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Custom Confirmation Modal for Deleting */}
       <ConfirmModal

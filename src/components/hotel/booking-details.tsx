@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import {
@@ -32,6 +33,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { errorToast, infoToast, successToast } from "@/components/ui/toast";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
 import { calculateNights, formatDisplayDate, normalizeToBdAmPm } from "@/lib/date-utils";
 import { DEFAULT_HOTEL_INFO, safeLoad } from "@/lib/public-hotel-api";
@@ -445,14 +447,15 @@ export default function BookingDetails({
 
         {/* Confirmation hero */}
         <section className="mb-8 overflow-hidden rounded-3xl border bg-card shadow-sm">
-          <div className="relative">
-            <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/30 to-transparent" />
-
-            <img
+          <div className="relative h-[260px] w-full sm:h-[340px]">
+            <Image
               src={booking.roomImage}
               alt={booking.roomName}
-              className="h-[260px] w-full object-cover sm:h-[340px]"
+              fill
+              sizes="(max-width: 1024px) 100vw, 1200px"
+              className="object-cover"
             />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/30 to-transparent" />
 
             <div className="absolute inset-0 flex items-end">
               <div className="p-6 text-white sm:p-8 lg:p-10">
@@ -638,11 +641,15 @@ export default function BookingDetails({
               </div>
 
               <div className="grid gap-6 sm:grid-cols-[180px_1fr]">
-                <img
-                  src={booking.roomImage}
-                  alt={booking.roomName}
-                  className="h-44 w-full rounded-2xl object-cover sm:h-32"
-                />
+                <div className="relative h-44 w-full overflow-hidden rounded-2xl sm:h-32">
+                  <Image
+                    src={booking.roomImage}
+                    alt={booking.roomName}
+                    fill
+                    sizes="180px"
+                    className="object-cover"
+                  />
+                </div>
 
                 <div>
                   <div className="grid gap-3 text-sm sm:grid-cols-3">
@@ -973,10 +980,22 @@ export default function BookingDetails({
       </div>
 
       {/* CANCELLATION POLICY & REFUND MODAL */}
-      {cancelModalOpen && currentBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          {refundNotice ? (
-            <div className="w-full max-w-lg rounded-3xl border border-emerald-500/30 bg-card p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200 text-center">
+      <Dialog
+        open={Boolean(cancelModalOpen && currentBooking)}
+        onOpenChange={(open) => {
+          if (!open && !cancelling) {
+            setCancelModalOpen(false);
+            setRefundNotice(null);
+          }
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="w-full max-w-lg sm:max-w-lg rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl gap-4"
+        >
+          <DialogTitle className="sr-only">Reservation Cancellation</DialogTitle>
+          {currentBooking && (refundNotice ? (
+            <div className="space-y-5 text-center">
               <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="size-10" />
               </div>
@@ -1033,7 +1052,7 @@ export default function BookingDetails({
               </button>
             </div>
           ) : (
-            <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-xl space-y-4">
+            <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <h3 className="text-xl font-bold text-foreground">Cancel Reservation</h3>
                 <span className="text-xs font-mono font-semibold text-muted-foreground">
@@ -1132,9 +1151,9 @@ export default function BookingDetails({
                 </button>
               </div>
             </div>
-          )}
-        </div>
-      )}
+          ))}
+        </DialogContent>
+      </Dialog>
 
       {/* Hidden Printable Confirmation Sheet rendered via react-to-print */}
       <div className="sr-only" aria-hidden="true">

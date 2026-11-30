@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import {
   Mail,
   Send,
@@ -10,15 +11,9 @@ import {
   RefreshCw,
   Search,
   MessageSquare,
-  Sparkles,
   User,
   Phone,
-  Calendar,
-  X,
   Loader2,
-  Check,
-  AlertCircle,
-  ExternalLink,
 } from "lucide-react";
 import {
   getContactMessages,
@@ -28,6 +23,10 @@ import {
 } from "@/lib/contact-api";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { formatBdDateTime } from "@/lib/date-utils";
 import { successToast, errorToast } from "@/components/ui/toast";
 
@@ -37,22 +36,24 @@ export default function PMSContactMessagesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Selected message for viewing/replying
   const [selectedMessage, setSelectedMessage] = useState<ContactMessageItem | null>(null);
-  const [replyText, setReplyText] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
 
-  // Delete modal state
   const [messageToDelete, setMessageToDelete] = useState<ContactMessageItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const replyForm = useForm<{ replyText: string }>({
+    defaultValues: { replyText: "" },
+  });
+  const watchedReply = useWatch({ control: replyForm.control, name: "replyText" }) || "";
 
   const loadMessages = async () => {
     try {
       setLoading(true);
       const data = await getContactMessages();
       setMessages(data);
-    } catch (err: any) {
-      errorToast("Inquiries Error", err.message || "Failed to load inquiries.");
+    } catch (err: unknown) {
+      errorToast("Inquiries Error", err instanceof Error ? err.message : "Failed to load inquiries.");
     } finally {
       setLoading(false);
     }
@@ -62,7 +63,6 @@ export default function PMSContactMessagesPage() {
     loadMessages();
   }, []);
 
-  // Stats
   const totalCount = messages.length;
   const pendingCount = messages.filter((m) => m.status === "Pending").length;
   const repliedCount = messages.filter((m) => m.status === "Replied").length;
@@ -88,27 +88,26 @@ export default function PMSContactMessagesPage() {
 
   const handleOpenDetail = (msg: ContactMessageItem) => {
     setSelectedMessage(msg);
-    setReplyText(msg.replyMessage || "");
+    replyForm.reset({ replyText: msg.replyMessage || "" });
   };
 
   const handleCloseDetail = () => {
     setSelectedMessage(null);
-    setReplyText("");
+    replyForm.reset({ replyText: "" });
     setSendingReply(false);
   };
 
-  const handleSendReply = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendReply = async (values: { replyText: string }) => {
     if (!selectedMessage) return;
 
-    if (!replyText.trim()) {
+    if (!values.replyText.trim()) {
       errorToast("Reply Required", "Please enter a message to reply to the guest.");
       return;
     }
 
     try {
       setSendingReply(true);
-      const updated = await replyContactMessage(selectedMessage.id, replyText.trim());
+      const updated = await replyContactMessage(selectedMessage.id, values.replyText.trim());
 
       setMessages((prev) =>
         prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m))
@@ -120,8 +119,8 @@ export default function PMSContactMessagesPage() {
         "Reply Dispatched",
         `Your reply was emailed to ${updated.email} and posted to their in-app notifications.`
       );
-    } catch (err: any) {
-      errorToast("Reply Failed", err.message || "Failed to transmit reply.");
+    } catch (err: unknown) {
+      errorToast("Reply Failed", err instanceof Error ? err.message : "Failed to transmit reply.");
     } finally {
       setSendingReply(false);
     }
@@ -139,8 +138,8 @@ export default function PMSContactMessagesPage() {
       }
       successToast("Inquiry Deleted", "The contact inquiry has been removed.");
       setMessageToDelete(null);
-    } catch (err: any) {
-      errorToast("Delete Failed", err.message || "Failed to delete inquiry.");
+    } catch (err: unknown) {
+      errorToast("Delete Failed", err instanceof Error ? err.message : "Failed to delete inquiry.");
     } finally {
       setIsDeleting(false);
     }
@@ -211,38 +210,32 @@ export default function PMSContactMessagesPage() {
 
       {/* Filter Tabs & Search */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {[
-            { id: "all", label: "All Inquiries" },
-            { id: "pending", label: `Pending (${pendingCount})` },
-            { id: "replied", label: `Replied (${repliedCount})` },
-          ].map((tab) => {
-            const active = statusFilter === tab.id;
-            return (
-              <button
+        <Tabs value={statusFilter} onValueChange={setStatusFilter} className="min-w-0">
+          <TabsList className="h-auto bg-transparent p-0 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            {[
+              { id: "all", label: "All Inquiries" },
+              { id: "pending", label: `Pending (${pendingCount})` },
+              { id: "replied", label: `Replied (${repliedCount})` },
+            ].map((tab) => (
+              <TabsTrigger
                 key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
-                  active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/40"
-                }`}
+                value={tab.id}
+                className="h-auto flex-none shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold border border-border! bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 data-active:bg-primary data-active:text-primary-foreground data-active:border-primary! data-active:shadow-xs dark:data-active:bg-primary dark:data-active:text-primary-foreground"
               >
                 {tab.label}
-              </button>
-            );
-          })}
-        </div>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
         <div className="relative min-w-[260px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input
+          <Input
             type="text"
             placeholder="Search by name, email, subject..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full pl-9 pr-3 py-1.5 h-8 text-xs rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground shadow-none"
           />
         </div>
       </div>
@@ -375,16 +368,11 @@ export default function PMSContactMessagesPage() {
       )}
 
       {/* View & Reply Detail Modal */}
-      {selectedMessage && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
-        >
-          <div className="relative w-full max-w-2xl rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="flex items-start justify-between border-b border-border pb-4 mb-5">
-              <div>
+      <Dialog open={Boolean(selectedMessage)} onOpenChange={(o) => !o && handleCloseDetail()}>
+        <DialogContent className="sm:max-w-2xl rounded-3xl p-6 sm:p-7 max-h-[90vh] overflow-y-auto gap-0">
+          {selectedMessage && (
+            <>
+              <div className="border-b border-border pb-4 mb-5 pr-8">
                 <div className="flex items-center gap-2">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
@@ -399,148 +387,131 @@ export default function PMSContactMessagesPage() {
                     {selectedMessage.inquiryType}
                   </span>
                 </div>
-                <h2 className="text-lg font-bold text-foreground mt-2">
+                <DialogTitle className="text-lg font-bold text-foreground mt-2">
                   {selectedMessage.subject}
-                </h2>
+                </DialogTitle>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCloseDetail}
-                className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Guest Info Box */}
-            <div className="rounded-2xl border border-border bg-muted/30 p-4 mb-5 space-y-2 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                    Guest Name
-                  </span>
-                  <p className="font-semibold text-foreground text-sm mt-0.5">
-                    {selectedMessage.fullName}
-                  </p>
-                </div>
-
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                    Email Address
-                  </span>
-                  <a
-                    href={`mailto:${selectedMessage.email}`}
-                    className="font-semibold text-primary hover:underline text-xs mt-0.5 block truncate"
-                  >
-                    {selectedMessage.email}
-                  </a>
-                </div>
-
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                    Phone Number
-                  </span>
-                  <p className="font-semibold text-foreground text-xs mt-0.5">
-                    {selectedMessage.phone || "Not provided"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>Received: {formatBdDateTime(selectedMessage.createdAt)}</span>
-                <span>Inquiry #{selectedMessage.id}</span>
-              </div>
-            </div>
-
-            {/* Guest Message Body */}
-            <div className="mb-6">
-              <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                Inquiry Message
-              </label>
-              <div className="rounded-2xl border border-border bg-background p-4 text-xs text-foreground leading-relaxed whitespace-pre-wrap">
-                {selectedMessage.message}
-              </div>
-            </div>
-
-            {/* Previous Reply if Replied */}
-            {selectedMessage.replyMessage && (
-              <div className="mb-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-                <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-300 font-bold mb-1.5">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Reply sent by {selectedMessage.repliedBy || "Concierge"}
-                  </span>
-                  {selectedMessage.repliedAt && (
-                    <span className="text-[10px] opacity-75 font-normal">
-                      {formatBdDateTime(selectedMessage.repliedAt)}
+              <div className="rounded-2xl border border-border bg-muted/30 p-4 mb-5 space-y-2 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
+                      Guest Name
                     </span>
-                  )}
-                </div>
-                <p className="text-xs text-foreground whitespace-pre-wrap leading-relaxed">
-                  {selectedMessage.replyMessage}
-                </p>
-              </div>
-            )}
+                    <p className="font-semibold text-foreground text-sm mt-0.5">
+                      {selectedMessage.fullName}
+                    </p>
+                  </div>
 
-            {/* Reply Form */}
-            <form onSubmit={handleSendReply} className="space-y-4">
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    {selectedMessage.status === "Replied" ? "Update or Send Another Reply" : "Compose Response to Guest"}
-                  </label>
-                  <span className="text-[11px] text-muted-foreground">
-                    Dispatches via Free SMTP & In-App Notification
-                  </span>
-                </div>
-
-                {/* Quick response helpers */}
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {[
-                    "Thank you for contacting Hotel Velora. We would be delighted to assist you.",
-                    "Your reservation inquiry has been approved. Our team has reserved your room.",
-                    "Airport shuttle service is confirmed. Our driver will meet you at arrivals.",
-                  ].map((preset, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setReplyText(preset)}
-                      className="rounded-lg border border-border bg-muted/40 hover:bg-muted px-2.5 py-1 text-[10px] text-muted-foreground hover:text-foreground transition truncate max-w-[280px]"
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
+                      Email Address
+                    </span>
+                    <a
+                      href={`mailto:${selectedMessage.email}`}
+                      className="font-semibold text-primary hover:underline text-xs mt-0.5 block truncate"
                     >
-                      {preset}
-                    </button>
-                  ))}
+                      {selectedMessage.email}
+                    </a>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
+                      Phone Number
+                    </span>
+                    <p className="font-semibold text-foreground text-xs mt-0.5">
+                      {selectedMessage.phone || "Not provided"}
+                    </p>
+                  </div>
                 </div>
 
-                <textarea
-                  rows={4}
-                  required
-                  placeholder={`Write your reply to ${selectedMessage.fullName}...`}
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  className="w-full rounded-2xl border border-input bg-background p-3.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none leading-relaxed"
-                />
+                <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Received: {formatBdDateTime(selectedMessage.createdAt)}</span>
+                  <span>Inquiry #{selectedMessage.id}</span>
+                </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center justify-between pt-2 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCloseDetail}
-                  disabled={sendingReply}
-                  className="rounded-xl text-xs"
-                >
-                  Close
-                </Button>
+              <div className="mb-6">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                  Inquiry Message
+                </label>
+                <div className="rounded-2xl border border-border bg-background p-4 text-xs text-foreground leading-relaxed whitespace-pre-wrap">
+                  {selectedMessage.message}
+                </div>
+              </div>
 
-                <div className="flex items-center gap-2">
+              {selectedMessage.replyMessage && (
+                <div className="mb-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+                  <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-300 font-bold mb-1.5">
+                    <span className="flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4" />
+                      Reply sent by {selectedMessage.repliedBy || "Concierge"}
+                    </span>
+                    {selectedMessage.repliedAt && (
+                      <span className="text-[10px] opacity-75 font-normal">
+                        {formatBdDateTime(selectedMessage.repliedAt)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-foreground whitespace-pre-wrap leading-relaxed">
+                    {selectedMessage.replyMessage}
+                  </p>
+                </div>
+              )}
+
+              <form onSubmit={replyForm.handleSubmit(handleSendReply)} className="space-y-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {selectedMessage.status === "Replied" ? "Update or Send Another Reply" : "Compose Response to Guest"}
+                    </label>
+                    <span className="text-[11px] text-muted-foreground">
+                      Dispatches via Free SMTP & In-App Notification
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {[
+                      "Thank you for contacting Hotel Velora. We would be delighted to assist you.",
+                      "Your reservation inquiry has been approved. Our team has reserved your room.",
+                      "Airport shuttle service is confirmed. Our driver will meet you at arrivals.",
+                    ].map((preset, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => replyForm.setValue("replyText", preset, { shouldDirty: true })}
+                        className="rounded-lg border border-border bg-muted/40 hover:bg-muted px-2.5 py-1 text-[10px] text-muted-foreground hover:text-foreground transition truncate max-w-[280px]"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+
+                  <Textarea
+                    rows={4}
+                    required
+                    placeholder={`Write your reply to ${selectedMessage.fullName}...`}
+                    {...replyForm.register("replyText", { required: true })}
+                    className="w-full rounded-2xl border border-input bg-background p-3.5 text-xs text-foreground resize-none leading-relaxed shadow-none"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-border">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCloseDetail}
+                    disabled={sendingReply}
+                    className="rounded-xl text-xs"
+                  >
+                    Close
+                  </Button>
+
                   <Button
                     type="submit"
                     size="sm"
-                    disabled={sendingReply || !replyText.trim()}
+                    disabled={sendingReply || !watchedReply.trim()}
                     className="rounded-xl text-xs font-bold gap-1.5 shadow-sm"
                   >
                     {sendingReply ? (
@@ -556,11 +527,11 @@ export default function PMSContactMessagesPage() {
                     )}
                   </Button>
                 </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal

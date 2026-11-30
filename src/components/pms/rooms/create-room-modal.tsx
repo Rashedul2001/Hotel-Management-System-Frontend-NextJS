@@ -22,6 +22,15 @@ import {
 } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import Image from "next/image";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -232,28 +241,6 @@ export default function CreateRoomModal({
     };
   }, [newPreviews]);
 
-  // Prevent background scroll
-  useEffect(() => {
-    if (!open) return;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [open]);
-
-  // Escape key handler
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isSubmitting) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, isSubmitting, onClose]);
-
   // Add new photos
   const addImages = useCallback(
     (files: File[]) => {
@@ -435,32 +422,28 @@ export default function CreateRoomModal({
     }
   };
 
-  if (!open) return null;
-
   return (
-    <div
-      className="z-50 fixed inset-0 flex justify-center items-center bg-black/60 backdrop-blur-sm p-3 sm:p-6"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !isSubmitting) onClose();
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !isSubmitting) onClose();
       }}
-      role="dialog"
-      aria-modal="true"
     >
-      <div
-        className="flex flex-col bg-card shadow-2xl border border-border rounded-2xl w-full max-w-5xl max-h-[94vh] overflow-hidden text-card-foreground"
-        onMouseDown={(e) => e.stopPropagation()}
+      <DialogContent
+        showCloseButton={false}
+        className="flex flex-col bg-card shadow-2xl border border-border rounded-2xl w-full sm:max-w-5xl max-h-[94vh] overflow-hidden text-card-foreground p-0 gap-0"
       >
         {/* Header */}
         <div className="flex justify-between items-center px-4 sm:px-6 py-4 border-b border-border shrink-0 bg-card">
           <div>
-            <h2 className="font-semibold text-lg sm:text-xl tracking-tight text-foreground">
+            <DialogTitle className="font-semibold text-lg sm:text-xl tracking-tight text-foreground">
               {modalTitle}
-            </h2>
-            <p className="mt-0.5 text-muted-foreground text-xs sm:text-sm">
+            </DialogTitle>
+            <DialogDescription className="mt-0.5 text-muted-foreground text-xs sm:text-sm">
               {isEditing
                 ? "Update room information, configure amenities, and manage photos."
                 : "Add room details, configure amenities, set pricing and upload photos."}
-            </p>
+            </DialogDescription>
           </div>
 
           <button
@@ -488,7 +471,7 @@ export default function CreateRoomModal({
                 required
                 error={errors.roomNumber?.message}
               >
-                <input
+                <Input
                   {...register("roomNumber", {
                     required: "Room number is required.",
                     pattern: {
@@ -497,16 +480,16 @@ export default function CreateRoomModal({
                     },
                   })}
                   type="number"
-                  min="1"
-                  step="1"
-                  className="input"
+                  min={1}
+                  step={1}
+                  className="min-h-11 h-11 rounded-xl border border-border bg-background px-3.5 text-sm shadow-none"
                   placeholder="e.g. 204"
                 />
               </Field>
 
               {/* Room Name */}
               <Field label="Room Name" required error={errors.name?.message}>
-                <input
+                <Input
                   {...register("name", {
                     required: "Room name is required.",
                     minLength: {
@@ -518,7 +501,7 @@ export default function CreateRoomModal({
                       message: "Room name cannot exceed 120 characters.",
                     },
                   })}
-                  className="input"
+                  className="min-h-11 h-11 rounded-xl border border-border bg-background px-3.5 text-sm shadow-none"
                   placeholder="e.g. Deluxe Ocean View Suite"
                 />
               </Field>
@@ -534,7 +517,10 @@ export default function CreateRoomModal({
                       value={field.value || "Standard"}
                       onValueChange={field.onChange}
                     >
-                      <SelectTrigger className="input">
+                      <SelectTrigger
+                        size="unset"
+                        className="w-full min-h-11 h-11 rounded-xl border border-border bg-background px-3.5 text-sm shadow-none"
+                      >
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
@@ -551,7 +537,7 @@ export default function CreateRoomModal({
 
               {/* Floor */}
               <Field label="Floor" required error={errors.floor?.message}>
-                <input
+                <Input
                   {...register("floor", {
                     valueAsNumber: true,
                     required: "Floor is required.",
@@ -559,10 +545,10 @@ export default function CreateRoomModal({
                     max: { value: 200, message: "Floor cannot exceed 200." },
                   })}
                   type="number"
-                  min="1"
-                  max="200"
-                  step="1"
-                  className="input"
+                  min={1}
+                  max={200}
+                  step={1}
+                  className="min-h-11 h-11 rounded-xl border border-border bg-background px-3.5 text-sm shadow-none"
                   placeholder="2"
                 />
               </Field>
@@ -577,7 +563,10 @@ export default function CreateRoomModal({
                       value={field.value || "Available"}
                       onValueChange={field.onChange}
                     >
-                      <SelectTrigger className="input">
+                      <SelectTrigger
+                        size="unset"
+                        className="w-full min-h-11 h-11 rounded-xl border border-border bg-background px-3.5 text-sm shadow-none"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -594,11 +583,16 @@ export default function CreateRoomModal({
 
               {/* Featured on Landing Page */}
               <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 p-3 sm:col-span-2">
-                <input
-                  type="checkbox"
-                  id="isFeatured"
-                  {...register("isFeatured")}
-                  className="size-4 rounded accent-primary cursor-pointer"
+                <Controller
+                  name="isFeatured"
+                  control={control}
+                  render={({ field }) => (
+                    <Checkbox
+                      id="isFeatured"
+                      checked={Boolean(field.value)}
+                      onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                    />
+                  )}
                 />
                 <label htmlFor="isFeatured" className="text-xs text-foreground font-medium cursor-pointer">
                   Feature this room on the guest landing page
@@ -615,10 +609,10 @@ export default function CreateRoomModal({
                 error={errors.price?.message}
               >
                 <div className="relative">
-                  <span className="top-1/2 left-3 absolute font-medium text-muted-foreground text-sm -translate-y-1/2 pointer-events-none">
+                  <span className="top-1/2 left-3 z-10 absolute font-medium text-muted-foreground text-sm -translate-y-1/2 pointer-events-none">
                     ৳
                   </span>
-                  <input
+                  <Input
                     {...register("price", {
                       valueAsNumber: true,
                       required: "Price is required.",
@@ -632,9 +626,9 @@ export default function CreateRoomModal({
                       },
                     })}
                     type="number"
-                    min="1"
-                    step="1"
-                    className="pl-6! input"
+                    min={1}
+                    step={1}
+                    className="min-h-11 h-11 rounded-xl border border-border bg-background pl-7 pr-3.5 text-sm shadow-none"
                     placeholder="150"
                   />
                 </div>
@@ -647,8 +641,8 @@ export default function CreateRoomModal({
                 error={errors.capacity?.message}
               >
                 <div className="relative">
-                  <Users className="top-1/2 left-3 absolute w-4 h-4 text-muted-foreground -translate-y-1/2 pointer-events-none" />
-                  <input
+                  <Users className="top-1/2 left-3 z-10 absolute w-4 h-4 text-muted-foreground -translate-y-1/2 pointer-events-none" />
+                  <Input
                     {...register("capacity", {
                       valueAsNumber: true,
                       required: "Maximum guests is required.",
@@ -656,10 +650,10 @@ export default function CreateRoomModal({
                       max: { value: 20, message: "Maximum capacity is 20." },
                     })}
                     type="number"
-                    min="1"
-                    max="20"
-                    step="1"
-                    className="pl-8! input"
+                    min={1}
+                    max={20}
+                    step={1}
+                    className="min-h-11 h-11 rounded-xl border border-border bg-background pl-9 pr-3.5 text-sm shadow-none"
                     placeholder="2"
                   />
                 </div>
@@ -667,7 +661,7 @@ export default function CreateRoomModal({
 
               {/* Room Size */}
               <Field label="Room Size (m²)" required error={errors.size?.message}>
-                <input
+                <Input
                   {...register("size", {
                     valueAsNumber: true,
                     required: "Room size is required.",
@@ -675,10 +669,10 @@ export default function CreateRoomModal({
                     max: { value: 2000, message: "Size cannot exceed 2000 m²." },
                   })}
                   type="number"
-                  min="1"
-                  max="2000"
-                  step="1"
-                  className="input"
+                  min={1}
+                  max={2000}
+                  step={1}
+                  className="min-h-11 h-11 rounded-xl border border-border bg-background px-3.5 text-sm shadow-none"
                   placeholder="35"
                 />
               </Field>
@@ -690,8 +684,8 @@ export default function CreateRoomModal({
                 error={errors.bedCount?.message}
               >
                 <div className="relative">
-                  <BedDouble className="top-1/2 left-3 absolute w-4 h-4 text-muted-foreground -translate-y-1/2 pointer-events-none" />
-                  <input
+                  <BedDouble className="top-1/2 left-3 z-10 absolute w-4 h-4 text-muted-foreground -translate-y-1/2 pointer-events-none" />
+                  <Input
                     {...register("bedCount", {
                       valueAsNumber: true,
                       required: "Bed count is required.",
@@ -699,10 +693,10 @@ export default function CreateRoomModal({
                       max: { value: 10, message: "Maximum bed count is 10." },
                     })}
                     type="number"
-                    min="1"
-                    max="10"
-                    step="1"
-                    className="pl-8! input"
+                    min={1}
+                    max={10}
+                    step={1}
+                    className="min-h-11 h-11 rounded-xl border border-border bg-background pl-9 pr-3.5 text-sm shadow-none"
                     placeholder="1"
                   />
                 </div>
@@ -718,7 +712,10 @@ export default function CreateRoomModal({
                       value={field.value || "Queen"}
                       onValueChange={field.onChange}
                     >
-                      <SelectTrigger className="input">
+                      <SelectTrigger
+                        size="unset"
+                        className="w-full min-h-11 h-11 rounded-xl border border-border bg-background px-3.5 text-sm shadow-none"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -741,7 +738,7 @@ export default function CreateRoomModal({
                 description="Give guests a clear overview of the room, atmosphere, and highlights."
               />
               <div className="mt-3">
-                <textarea
+                <Textarea
                   {...register("description", {
                     required: "Room description is required.",
                     minLength: {
@@ -754,7 +751,7 @@ export default function CreateRoomModal({
                     },
                   })}
                   rows={4}
-                  className="min-h-28 resize-y input"
+                  className="min-h-28 resize-y rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm shadow-none"
                   placeholder="Describe the room, its atmosphere, furnishings and views..."
                 />
                 {errors.description && (
@@ -774,11 +771,11 @@ export default function CreateRoomModal({
 
               <div className="mt-3">
                 <div className="flex sm:flex-row flex-col gap-2">
-                  <input
+                  <Input
                     value={amenityInput}
                     onChange={(e) => setAmenityInput(e.target.value)}
                     onKeyDown={handleAmenityKeyDown}
-                    className="flex-1 input"
+                    className="flex-1 min-h-11 h-11 rounded-xl border border-border bg-background px-3.5 text-sm shadow-none"
                     placeholder="e.g. Balcony, Mini Bar, Ocean View"
                   />
 
@@ -857,13 +854,13 @@ export default function CreateRoomModal({
               />
 
               <div className="mt-3">
-                <input
+                <Input
                   ref={fileInputRef}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   multiple
                   onChange={handleFileChange}
-                  className="hidden"
+                  className="sr-only"
                 />
 
                 <div
@@ -1075,8 +1072,8 @@ export default function CreateRoomModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

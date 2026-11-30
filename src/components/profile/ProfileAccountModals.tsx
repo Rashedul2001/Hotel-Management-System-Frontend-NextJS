@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useForm } from "react-hook-form";
 import {
   AlertTriangle,
   BellRing,
@@ -17,6 +18,13 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { errorToast, successToast } from "@/components/ui/toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import type { PushPermissionState } from "@/lib/push-notifications";
 import type { NotificationPreferences } from "@/types/profile";
 
@@ -30,20 +38,13 @@ function ModalShell({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className="profile-modal-backdrop"
-      role="presentation"
-      onMouseDown={onClose}
-    >
-      <div
-        className="profile-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onMouseDown={(event) => event.stopPropagation()}
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
+        className="profile-modal max-w-md sm:max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl gap-4"
       >
         <div className="profile-modal-header">
-          <h2>{title}</h2>
+          <DialogTitle>{title}</DialogTitle>
           <button
             type="button"
             className="profile-icon-button"
@@ -54,8 +55,8 @@ function ModalShell({
           </button>
         </div>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -71,29 +72,32 @@ export function ChangeEmailModal({
   onEmailChanged: (newEmail: string) => Promise<void> | void;
 }) {
   const [step, setStep] = useState<"request" | "confirm">("request");
-  const [newEmail, setNewEmail] = useState("");
-  const [currentPassword, setCurrentPassword] = useState("");
+  const [requestedEmail, setRequestedEmail] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [code, setCode] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  async function handleRequest(event: React.FormEvent) {
-    event.preventDefault();
-    const trimmedEmail = newEmail.trim();
+  const requestForm = useForm<{ newEmail: string; currentPassword: string }>({
+    defaultValues: { newEmail: "", currentPassword: "" },
+  });
+
+  const confirmForm = useForm<{ code: string }>({
+    defaultValues: { code: "" },
+  });
+
+  async function handleRequest(values: { newEmail: string; currentPassword: string }) {
+    const trimmedEmail = values.newEmail.trim();
     if (!trimmedEmail) {
       setErrorMessage("Please enter a valid new email address.");
       return;
     }
 
-    setSubmitting(true);
     setErrorMessage(null);
     try {
       const res = await apiFetch("/api/profile/change-email/request", {
         method: "POST",
         body: JSON.stringify({
           newEmail: trimmedEmail,
-          currentPassword: currentPassword.trim() || null,
+          currentPassword: values.currentPassword.trim() || null,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -104,32 +108,29 @@ export function ChangeEmailModal({
         return;
       }
 
+      setRequestedEmail(trimmedEmail);
       successToast(data?.message || `Verification code sent to ${trimmedEmail}.`);
       setStep("confirm");
     } catch {
       const msg = "Network error while requesting email change.";
       setErrorMessage(msg);
       errorToast(msg);
-    } finally {
-      setSubmitting(false);
     }
   }
 
-  async function handleConfirm(event: React.FormEvent) {
-    event.preventDefault();
-    const trimmedCode = code.trim();
+  async function handleConfirm(values: { code: string }) {
+    const trimmedCode = values.code.trim();
     if (!trimmedCode) {
       setErrorMessage("Enter the 6-digit verification code sent to your new email.");
       return;
     }
 
-    setSubmitting(true);
     setErrorMessage(null);
     try {
       const res = await apiFetch("/api/profile/change-email/confirm", {
         method: "POST",
         body: JSON.stringify({
-          newEmail: newEmail.trim(),
+          newEmail: requestedEmail,
           code: trimmedCode,
         }),
       });
@@ -141,7 +142,7 @@ export function ChangeEmailModal({
         return;
       }
 
-      const updatedEmail = data?.email || newEmail.trim();
+      const updatedEmail = data?.email || requestedEmail;
       successToast(data?.message || "Your email address has been updated.");
       await onEmailChanged(updatedEmail);
       onClose();
@@ -149,15 +150,19 @@ export function ChangeEmailModal({
       const msg = "Network error while verifying email change.";
       setErrorMessage(msg);
       errorToast(msg);
-    } finally {
-      setSubmitting(false);
     }
   }
+
+  const requesting = requestForm.formState.isSubmitting;
+  const confirming = confirmForm.formState.isSubmitting;
 
   return (
     <ModalShell title="Change email address" onClose={onClose}>
       {step === "request" ? (
-        <form className="profile-modal-form" onSubmit={handleRequest}>
+        <form
+          className="profile-modal-form"
+          onSubmit={requestForm.handleSubmit(handleRequest)}
+        >
           <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
             Current email: <strong className="text-foreground">{currentEmail}</strong>
           </div>
@@ -167,13 +172,13 @@ export function ChangeEmailModal({
               <Mail size={15} />
               New email address
             </span>
-            <input
+            <Input
               type="email"
               required
               autoComplete="email"
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
               placeholder="name@example.com"
+              {...requestForm.register("newEmail", { required: true })}
+              className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
             />
           </label>
 
@@ -184,14 +189,13 @@ export function ChangeEmailModal({
                 Current password
               </span>
               <div className="relative flex items-center">
-                <input
+                <Input
                   type={showPassword ? "text" : "password"}
                   required
                   autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="pr-10"
                   placeholder="Confirm your current password"
+                  {...requestForm.register("currentPassword", { required: hasPassword })}
+                  className="h-10 rounded-xl border border-border bg-background px-3 pr-10 text-sm"
                 />
                 <button
                   type="button"
@@ -216,36 +220,39 @@ export function ChangeEmailModal({
               type="button"
               onClick={onClose}
               className="profile-button profile-button-secondary"
-              disabled={submitting}
+              disabled={requesting}
             >
               Cancel
             </button>
             <button
               type="submit"
               className="profile-button profile-button-primary"
-              disabled={submitting}
+              disabled={requesting}
             >
-              {submitting ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />}
-              {submitting ? "Sending code..." : "Send verification code"}
+              {requesting ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />}
+              {requesting ? "Sending code..." : "Send verification code"}
             </button>
           </div>
         </form>
       ) : (
-        <form className="profile-modal-form" onSubmit={handleConfirm}>
+        <form
+          className="profile-modal-form"
+          onSubmit={confirmForm.handleSubmit(handleConfirm)}
+        >
           <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
-            Enter the 6-digit code sent to <strong className="text-foreground">{newEmail.trim()}</strong>.
+            Enter the 6-digit code sent to <strong className="text-foreground">{requestedEmail}</strong>.
           </div>
 
           <label className="profile-field">
             <span className="profile-field-label">Verification code</span>
-            <input
+            <Input
               type="text"
               inputMode="numeric"
               maxLength={10}
               required
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
               placeholder="6-digit verification code"
+              {...confirmForm.register("code", { required: true })}
+              className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
             />
           </label>
 
@@ -259,17 +266,17 @@ export function ChangeEmailModal({
                 setErrorMessage(null);
               }}
               className="profile-button profile-button-secondary"
-              disabled={submitting}
+              disabled={confirming}
             >
               Back
             </button>
             <button
               type="submit"
               className="profile-button profile-button-primary"
-              disabled={submitting}
+              disabled={confirming}
             >
-              {submitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-              {submitting ? "Updating email..." : "Confirm email change"}
+              {confirming ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+              {confirming ? "Updating email..." : "Confirm email change"}
             </button>
           </div>
         </form>
@@ -289,29 +296,39 @@ export function DeleteAccountModal({
   onClose: () => void;
   onDeleted: () => Promise<void> | void;
 }) {
-  const [currentPassword, setCurrentPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [confirmationText, setConfirmationText] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const {
+    register,
+    watch,
+    handleSubmit,
+    formState: { isSubmitting },
+  } = useForm<{ currentPassword: string; confirmationText: string }>({
+    defaultValues: { currentPassword: "", confirmationText: "" },
+  });
+
+  const confirmationText = watch("confirmationText");
+  const currentPassword = watch("currentPassword");
 
   const canSubmit =
     confirmationText.trim().toUpperCase() === "DELETE" &&
     (!hasPassword || currentPassword.trim().length > 0) &&
-    !submitting;
+    !isSubmitting;
 
-  async function handleDelete(event: React.FormEvent) {
-    event.preventDefault();
+  async function handleDelete(values: {
+    currentPassword: string;
+    confirmationText: string;
+  }) {
     if (!canSubmit) return;
 
-    setSubmitting(true);
     setErrorMessage(null);
     try {
       const res = await apiFetch("/api/profile/delete-account", {
         method: "POST",
         body: JSON.stringify({
-          currentPassword: currentPassword.trim() || null,
-          confirmationText: confirmationText.trim().toUpperCase(),
+          currentPassword: values.currentPassword.trim() || null,
+          confirmationText: values.confirmationText.trim().toUpperCase(),
         }),
       });
       const data = await res.json().catch(() => null);
@@ -329,14 +346,12 @@ export function DeleteAccountModal({
       const msg = "Network error while deleting your account.";
       setErrorMessage(msg);
       errorToast(msg);
-    } finally {
-      setSubmitting(false);
     }
   }
 
   return (
     <ModalShell title="Delete account" onClose={onClose}>
-      <form className="profile-modal-form" onSubmit={handleDelete}>
+      <form className="profile-modal-form" onSubmit={handleSubmit(handleDelete)}>
         <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive space-y-1">
           <div className="flex items-center gap-2 font-semibold">
             <AlertTriangle size={15} />
@@ -355,14 +370,13 @@ export function DeleteAccountModal({
               Current password
             </span>
             <div className="relative flex items-center">
-              <input
+              <Input
                 type={showPassword ? "text" : "password"}
                 required
                 autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="pr-10"
                 placeholder="Enter your password"
+                {...register("currentPassword")}
+                className="h-10 rounded-xl border border-border bg-background px-3 pr-10 text-sm"
               />
               <button
                 type="button"
@@ -378,12 +392,12 @@ export function DeleteAccountModal({
 
         <label className="profile-field">
           <span className="profile-field-label">Type DELETE to confirm</span>
-          <input
+          <Input
             type="text"
             required
-            value={confirmationText}
-            onChange={(e) => setConfirmationText(e.target.value)}
             placeholder="DELETE"
+            {...register("confirmationText")}
+            className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
           />
         </label>
 
@@ -394,7 +408,7 @@ export function DeleteAccountModal({
             type="button"
             onClick={onClose}
             className="profile-button profile-button-secondary"
-            disabled={submitting}
+            disabled={isSubmitting}
           >
             Cancel
           </button>
@@ -403,8 +417,8 @@ export function DeleteAccountModal({
             disabled={!canSubmit}
             className="profile-danger-button"
           >
-            {submitting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
-            {submitting ? "Deleting..." : "Permanently delete account"}
+            {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+            {isSubmitting ? "Deleting..." : "Permanently delete account"}
           </button>
         </div>
       </form>
@@ -459,20 +473,16 @@ export function NotificationPreferenceSwitches({
               <p className="text-[11px] text-muted-foreground font-normal">{row.hint}</p>
             )}
           </div>
-          <input
-            type="checkbox"
+          <Switch
             checked={Boolean(preferences[row.key])}
-            onChange={(event) =>
+            onCheckedChange={(checked) =>
               onChange({
                 ...preferences,
                 securityAlerts: true,
-                [row.key]: event.target.checked,
+                [row.key]: checked,
               })
             }
           />
-          <span className="profile-switch" aria-hidden="true">
-            <span />
-          </span>
         </label>
       ))}
 
@@ -481,10 +491,7 @@ export function NotificationPreferenceSwitches({
           <span>Security alerts</span>
           <Lock size={12} className="text-muted-foreground" />
         </div>
-        <input type="checkbox" checked readOnly disabled />
-        <span className="profile-switch" aria-hidden="true">
-          <span />
-        </span>
+        <Switch checked disabled />
       </label>
 
       {preferences.pushNotificationsEnabled && (
@@ -530,10 +537,10 @@ export function NotificationPreferenceSwitches({
         </div>
       )}
 
-      <div className="profile-note">
-        <ShieldCheck size={16} />
-        Security alerts cannot be disabled from this page.
-      </div>
+      <p className="profile-switch-note">
+        <ShieldCheck size={14} /> Security and verification notifications are
+        always active.
+      </p>
     </div>
   );
 }

@@ -1,22 +1,23 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import {
   Users,
   ShieldCheck,
-  AlertCircle,
-  Clock4,
-  CheckCircle2,
-  XCircle,
   RefreshCw,
   Search,
   Building2,
   ArrowRightLeft,
-  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   getStaffList,
   updateStaffStatus,
@@ -32,7 +33,6 @@ export default function EmploymentStatusPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Status transition modal
   const [targetStaff, setTargetStaff] = useState<StaffMember | null>(null);
   const [newStatus, setNewStatus] = useState("");
   const [updating, setUpdating] = useState(false);
@@ -102,7 +102,6 @@ export default function EmploymentStatusPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -122,31 +121,26 @@ export default function EmploymentStatusPage() {
 
       {/* Tabs & Search */}
       <div className="p-4 rounded-2xl bg-card border border-border shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        {/* Status Category Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
-          {STATUS_TABS.map((tab) => {
-            const count =
-              tab === "All"
-                ? staffList.length
-                : staffList.filter((s) => s.status.toLowerCase() === tab.toLowerCase()).length;
-            const isSelected = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                  isSelected
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {tab} ({count})
-              </button>
-            );
-          })}
-        </div>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full sm:w-auto min-w-0">
+          <TabsList className="h-auto bg-transparent p-0 flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            {STATUS_TABS.map((tab) => {
+              const count =
+                tab === "All"
+                  ? staffList.length
+                  : staffList.filter((s) => s.status.toLowerCase() === tab.toLowerCase()).length;
+              return (
+                <TabsTrigger
+                  key={tab}
+                  value={tab}
+                  className="h-auto flex-none px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+                >
+                  {tab} ({count})
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
 
-        {/* Search */}
         <div className="relative w-full sm:w-64">
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
           <Input
@@ -158,7 +152,6 @@ export default function EmploymentStatusPage() {
         </div>
       </div>
 
-      {/* Staff Status Table */}
       <div className="rounded-2xl bg-card border border-border shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -245,42 +238,44 @@ export default function EmploymentStatusPage() {
       </div>
 
       {/* Transition Status Dialog */}
-      {targetStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-sm rounded-2xl bg-card border border-border shadow-2xl p-6">
-            <h3 className="text-base font-bold text-foreground">Change Employment Status</h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              Transition status for <span className="font-semibold text-foreground">{targetStaff.fullName}</span> ({targetStaff.staffCode}).
-            </p>
+      <Dialog open={Boolean(targetStaff)} onOpenChange={(o) => !o && !updating && setTargetStaff(null)}>
+        <DialogContent className="sm:max-w-sm rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
+          {targetStaff && (
+            <>
+              <DialogTitle className="text-base font-bold text-foreground">Change Employment Status</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground mt-1">
+                Transition status for <span className="font-semibold text-foreground">{targetStaff.fullName}</span> ({targetStaff.staffCode}).
+              </DialogDescription>
 
-            <div className="mt-4 space-y-2">
-              {["Active", "On Leave", "Probation", "Suspended", "Terminated"].map((st) => (
-                <div
-                  key={st}
-                  onClick={() => setNewStatus(st)}
-                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                    newStatus === st
-                      ? "border-primary bg-primary/10 text-foreground font-semibold"
-                      : "border-border hover:bg-muted/40 text-muted-foreground"
-                  }`}
-                >
-                  <span className="text-xs">{st}</span>
-                  {newStatus === st && <span className="text-xs text-primary font-bold">Selected</span>}
-                </div>
-              ))}
-            </div>
+              <div className="mt-4 space-y-2">
+                {["Active", "On Leave", "Probation", "Suspended", "Terminated"].map((st) => (
+                  <div
+                    key={st}
+                    onClick={() => setNewStatus(st)}
+                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                      newStatus === st
+                        ? "border-primary bg-primary/10 text-foreground font-semibold"
+                        : "border-border hover:bg-muted/40 text-muted-foreground"
+                    }`}
+                  >
+                    <span className="text-xs">{st}</span>
+                    {newStatus === st && <span className="text-xs text-primary font-bold">Selected</span>}
+                  </div>
+                ))}
+              </div>
 
-            <div className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-5">
-              <Button variant="outline" size="sm" onClick={() => setTargetStaff(null)} disabled={updating}>
-                Cancel
-              </Button>
-              <Button size="sm" onClick={handleStatusTransition} disabled={updating}>
-                {updating ? "Updating..." : "Confirm Transition"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-5">
+                <Button variant="outline" size="sm" onClick={() => setTargetStaff(null)} disabled={updating}>
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={handleStatusTransition} disabled={updating}>
+                  {updating ? "Updating..." : "Confirm Transition"}
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

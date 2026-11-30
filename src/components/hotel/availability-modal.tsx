@@ -18,6 +18,12 @@ import { formatCurrency } from "@/lib/utils";
 import { DatePicker } from "@/components/ui/date-picker";
 import { formatDateToDDMMYYYY } from "@/lib/date-utils";
 import { addDays } from "date-fns";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface AvailabilityModalProps {
   isOpen: boolean;
@@ -45,8 +51,6 @@ export function AvailabilityModal({
   const [draftCheckIn, setDraftCheckIn] = useState<Date | undefined>(checkInDate);
   const [draftCheckOut, setDraftCheckOut] = useState<Date | undefined>(checkOutDate);
 
-  if (!isOpen) return null;
-
   const handleDateChange = (inDate: Date | undefined, outDate: Date | undefined) => {
     setDraftCheckIn(inDate);
     setDraftCheckOut(outDate);
@@ -57,12 +61,16 @@ export function AvailabilityModal({
   const checkOutStr = draftCheckOut ? formatDateToDDMMYYYY(draftCheckOut) : "";
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div className="relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-3xl bg-background border border-border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+      <DialogContent
+        showCloseButton={false}
+        className="w-full max-w-3xl sm:max-w-3xl max-h-[90vh] flex flex-col rounded-3xl bg-background border border-border p-0 gap-0 shadow-2xl overflow-hidden"
+      >
         {/* Header */}
         <div className="flex items-start justify-between p-6 border-b border-border bg-muted/30">
           <div className="flex items-start gap-4">
@@ -73,14 +81,14 @@ export function AvailabilityModal({
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">
                 Stay Availability
               </p>
-              <h2 className="text-xl sm:text-2xl font-serif font-semibold text-foreground mt-0.5">
+              <DialogTitle className="text-xl sm:text-2xl font-serif font-semibold text-foreground mt-0.5">
                 Room unavailable for selected dates
-              </h2>
-              <p className="text-sm text-muted-foreground mt-1 max-w-xl">
+              </DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground mt-1 max-w-xl">
                 <span className="font-medium text-foreground">{originalRoom.name}</span> is
                 currently reserved for these dates. You can select different dates or
                 enjoy one of these wonderful available rooms in the same category:
-              </p>
+              </DialogDescription>
             </div>
           </div>
 
@@ -265,7 +273,7 @@ export function AvailabilityModal({
             Close
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useForm, Controller } from "react-hook-form";
 import { CheckCircle2, HandCoins, Plus, RefreshCw, XCircle } from "lucide-react";
 import {
   createFundRequest,
@@ -15,8 +16,29 @@ import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
+type FundRequestFormValues = {
+  title: string;
+  category: string;
+  amount: string;
+  description: string;
+};
+
+type RejectFundFormValues = {
+  reason: string;
+};
+
+const FUND_CATEGORY_OPTIONS = [
+  { value: "InventoryPurchase", label: "Inventory Purchase" },
+  { value: "KitchenSupplies", label: "Kitchen Supplies" },
+  { value: "HousekeepingSupplies", label: "Housekeeping Supplies" },
+  { value: "Maintenance", label: "Maintenance Parts" },
+  { value: "Operations", label: "General Operations" },
+];
 
 export default function FundRequestsPage() {
   const { user } = useAuth();
@@ -28,13 +50,22 @@ export default function FundRequestsPage() {
   const [loading, setLoading] = useState(true);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("InventoryPurchase");
-  const [amount, setAmount] = useState("");
-  const [description, setDescription] = useState("");
-
   const [rejectTarget, setRejectTarget] = useState<FundRequestItem | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
+
+  const createForm = useForm<FundRequestFormValues>({
+    defaultValues: {
+      title: "",
+      category: "InventoryPurchase",
+      amount: "",
+      description: "",
+    },
+  });
+
+  const rejectForm = useForm<RejectFundFormValues>({
+    defaultValues: {
+      reason: "",
+    },
+  });
 
   const loadRequests = useCallback(async () => {
     try {
@@ -52,20 +83,22 @@ export default function FundRequestsPage() {
     return () => window.clearTimeout(t);
   }, [loadRequests]);
 
-  const handleSubmitRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmitRequest = async (values: FundRequestFormValues) => {
     try {
       await createFundRequest({
-        title,
-        category,
-        amount: Number(amount),
-        description: description || undefined,
+        title: values.title,
+        category: values.category,
+        amount: Number(values.amount),
+        description: values.description || undefined,
       });
       toast.success("Fund request submitted to Finance!");
       setCreateOpen(false);
-      setTitle("");
-      setAmount("");
-      setDescription("");
+      createForm.reset({
+        title: "",
+        category: "InventoryPurchase",
+        amount: "",
+        description: "",
+      });
       window.dispatchEvent(new Event("velora:notifications-updated"));
       await loadRequests();
     } catch (err: unknown) {
@@ -84,14 +117,13 @@ export default function FundRequestsPage() {
     }
   };
 
-  const handleReject = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleReject = async (values: RejectFundFormValues) => {
     if (!rejectTarget) return;
     try {
-      await reviewFundRequest(rejectTarget.id, { action: "Reject", notes: rejectReason });
+      await reviewFundRequest(rejectTarget.id, { action: "Reject", notes: values.reason });
       toast.success("Request rejected.");
       setRejectTarget(null);
-      setRejectReason("");
+      rejectForm.reset({ reason: "" });
       window.dispatchEvent(new Event("velora:notifications-updated"));
       await loadRequests();
     } catch {
@@ -124,20 +156,19 @@ export default function FundRequestsPage() {
         </div>
       </div>
 
-      <div className="flex gap-1.5 flex-wrap">
-        {["all", "Pending", "Disbursed", "Rejected"].map((st) => (
-          <button
-            key={st}
-            type="button"
-            onClick={() => setStatusFilter(st)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
-              statusFilter === st ? "bg-primary text-primary-foreground" : "bg-card border border-border text-muted-foreground"
-            }`}
-          >
-            {st === "all" ? "All Requests" : st}
-          </button>
-        ))}
-      </div>
+      <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+        <TabsList className="h-auto bg-transparent p-0 flex gap-1.5 flex-wrap">
+          {["all", "Pending", "Disbursed", "Rejected"].map((st) => (
+            <TabsTrigger
+              key={st}
+              value={st}
+              className="h-auto flex-none px-3 py-1.5 rounded-xl text-xs font-semibold bg-card border border-border! text-muted-foreground data-active:bg-primary data-active:text-primary-foreground data-active:border-primary! dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+            >
+              {st === "all" ? "All Requests" : st}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       <div className="space-y-3">
         {loading ? (
@@ -185,7 +216,15 @@ export default function FundRequestsPage() {
                     <Button size="sm" onClick={() => handleDisburse(r)} className="rounded-xl text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white">
                       <CheckCircle2 className="w-3.5 h-3.5" /> Accept &amp; Disburse
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => setRejectTarget(r)} className="rounded-xl text-xs text-destructive">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        rejectForm.reset({ reason: "" });
+                        setRejectTarget(r);
+                      }}
+                      className="rounded-xl text-xs text-destructive"
+                    >
                       <XCircle className="w-3.5 h-3.5" />
                     </Button>
                   </div>
@@ -199,22 +238,41 @@ export default function FundRequestsPage() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader><DialogTitle>Submit Department Fund Request</DialogTitle></DialogHeader>
-          <form onSubmit={handleSubmitRequest} className="space-y-3 text-xs pt-2">
-            <Input required placeholder="Request Title (e.g. Fresh Seafood Restock)" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <form onSubmit={createForm.handleSubmit(handleSubmitRequest)} className="space-y-3 text-xs pt-2">
+            <Input
+              required
+              placeholder="Request Title (e.g. Fresh Seafood Restock)"
+              {...createForm.register("title", { required: true })}
+            />
             <div className="grid grid-cols-2 gap-3">
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3">
-                <option value="InventoryPurchase">Inventory Purchase</option>
-                <option value="KitchenSupplies">Kitchen Supplies</option>
-                <option value="HousekeepingSupplies">Housekeeping Supplies</option>
-                <option value="Maintenance">Maintenance Parts</option>
-                <option value="Operations">General Operations</option>
-              </select>
-              <Input type="number" min={1} required placeholder="Amount (BDT)" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Controller
+                control={createForm.control}
+                name="category"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={FUND_CATEGORY_OPTIONS}
+                    className="h-9 rounded-md px-3 text-xs"
+                  />
+                )}
+              />
+              <Input
+                type="number"
+                min={1}
+                required
+                placeholder="Amount (BDT)"
+                {...createForm.register("amount", { required: true })}
+              />
             </div>
-            <Textarea rows={3} placeholder="Justification, supplier quotes, and item list..." value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Textarea
+              rows={3}
+              placeholder="Justification, supplier quotes, and item list..."
+              {...createForm.register("description")}
+            />
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-              <Button type="submit">Submit to Finance</Button>
+              <Button type="submit" disabled={createForm.formState.isSubmitting}>Submit to Finance</Button>
             </div>
           </form>
         </DialogContent>
@@ -223,11 +281,16 @@ export default function FundRequestsPage() {
       <Dialog open={Boolean(rejectTarget)} onOpenChange={(o) => !o && setRejectTarget(null)}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader><DialogTitle>Reject Fund Request: {rejectTarget?.requestCode}</DialogTitle></DialogHeader>
-          <form onSubmit={handleReject} className="space-y-3 text-xs pt-2">
-            <Textarea required rows={3} placeholder="Provide reason for rejection..." value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} />
+          <form onSubmit={rejectForm.handleSubmit(handleReject)} className="space-y-3 text-xs pt-2">
+            <Textarea
+              required
+              rows={3}
+              placeholder="Provide reason for rejection..."
+              {...rejectForm.register("reason", { required: true })}
+            />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setRejectTarget(null)}>Cancel</Button>
-              <Button type="submit" variant="destructive">Confirm Reject</Button>
+              <Button type="submit" variant="destructive" disabled={rejectForm.formState.isSubmitting}>Confirm Reject</Button>
             </div>
           </form>
         </DialogContent>

@@ -2,27 +2,30 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { useForm } from "react-hook-form";
 import {
   BedDouble,
   Layers,
   ArrowRight,
-  Maximize,
   Users,
   Search,
   RotateCcw,
-  Sparkles,
   Plus,
   Edit2,
   Trash2,
-  CheckCircle2,
-  AlertCircle,
   Loader2,
-  DollarSign,
-  Building,
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
 
@@ -41,6 +44,14 @@ export interface RoomTypeData {
   avgPrice: number;
 }
 
+type RoomTypeFormValues = {
+  name: string;
+  basePrice: number;
+  defaultCapacity: number;
+  description: string;
+  imageUrl: string;
+};
+
 export default function RoomTypesPage() {
   const [types, setTypes] = useState<RoomTypeData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,18 +60,21 @@ export default function RoomTypesPage() {
   // Create / Edit modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingType, setEditingType] = useState<RoomTypeData | null>(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    basePrice: 12000,
-    defaultCapacity: 2,
-    description: "",
-    imageUrl: "",
-  });
   const [submitting, setSubmitting] = useState(false);
 
   // Delete modal state
   const [confirmDeleteType, setConfirmDeleteType] = useState<RoomTypeData | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const form = useForm<RoomTypeFormValues>({
+    defaultValues: {
+      name: "",
+      basePrice: 12000,
+      defaultCapacity: 2,
+      description: "",
+      imageUrl: "",
+    },
+  });
 
   const loadData = async () => {
     try {
@@ -71,8 +85,8 @@ export default function RoomTypesPage() {
       }
       const data = await res.json();
       setTypes(data);
-    } catch (err: any) {
-      errorToast("Error", err.message || "Failed to load room types.");
+    } catch (err: unknown) {
+      errorToast("Error", err instanceof Error ? err.message : "Failed to load room types.");
     } finally {
       setLoading(false);
     }
@@ -84,7 +98,7 @@ export default function RoomTypesPage() {
 
   const handleOpenCreate = () => {
     setEditingType(null);
-    setFormData({
+    form.reset({
       name: "",
       basePrice: 15000,
       defaultCapacity: 2,
@@ -96,7 +110,7 @@ export default function RoomTypesPage() {
 
   const handleOpenEdit = (type: RoomTypeData) => {
     setEditingType(type);
-    setFormData({
+    form.reset({
       name: type.name,
       basePrice: type.basePrice,
       defaultCapacity: type.defaultCapacity,
@@ -106,13 +120,12 @@ export default function RoomTypesPage() {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name.trim()) {
+  const handleSubmit = async (values: RoomTypeFormValues) => {
+    if (!values.name.trim()) {
       errorToast("Validation", "Room type name is required.");
       return;
     }
-    if (formData.basePrice < 100) {
+    if (values.basePrice < 100) {
       errorToast("Validation", "Base price must be at least ৳100.");
       return;
     }
@@ -120,11 +133,11 @@ export default function RoomTypesPage() {
     try {
       setSubmitting(true);
       const payload = {
-        name: formData.name.trim(),
-        basePrice: Math.round(Number(formData.basePrice)),
-        defaultCapacity: Math.round(Number(formData.defaultCapacity)),
-        description: formData.description.trim() || null,
-        imageUrl: formData.imageUrl.trim() || null,
+        name: values.name.trim(),
+        basePrice: Math.round(Number(values.basePrice)),
+        defaultCapacity: Math.round(Number(values.defaultCapacity)),
+        description: values.description.trim() || null,
+        imageUrl: values.imageUrl.trim() || null,
       };
 
       if (editingType) {
@@ -156,8 +169,8 @@ export default function RoomTypesPage() {
       setIsModalOpen(false);
       setEditingType(null);
       await loadData();
-    } catch (err: any) {
-      errorToast("Save Failed", err.message);
+    } catch (err: unknown) {
+      errorToast("Save Failed", err instanceof Error ? err.message : "Failed to save room type.");
     } finally {
       setSubmitting(false);
     }
@@ -180,8 +193,8 @@ export default function RoomTypesPage() {
       successToast("Room Type Deleted", `Category "${confirmDeleteType.name}" removed.`);
       setConfirmDeleteType(null);
       await loadData();
-    } catch (err: any) {
-      errorToast("Delete Error", err.message);
+    } catch (err: unknown) {
+      errorToast("Delete Error", err instanceof Error ? err.message : "Failed to delete room type.");
     } finally {
       setDeletingId(null);
     }
@@ -265,12 +278,12 @@ export default function RoomTypesPage() {
       {/* Search Bar */}
       <div className="relative max-w-md">
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-        <input
+        <Input
           type="text"
           placeholder="Filter room types..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-xl border border-border bg-card pl-10 pr-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          className="w-full rounded-xl border border-border bg-card pl-10 pr-4 py-2.5 h-10 text-xs text-foreground placeholder:text-muted-foreground shadow-none"
         />
       </div>
 
@@ -415,124 +428,108 @@ export default function RoomTypesPage() {
       )}
 
       {/* Create / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-border pb-4">
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-lg rounded-3xl p-6 gap-5 max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="border-b border-border pb-4 text-left">
+            <DialogTitle className="text-lg font-bold text-foreground">
+              {editingType ? `Edit Room Type: ${editingType.name}` : "Create New Room Type"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {editingType
+                ? "Updating this name will automatically update category on all assigned rooms."
+                : "Add a new room classification tier to your hotel system."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Type / Category Name *
+              </label>
+              <Input
+                type="text"
+                required
+                placeholder="e.g. Deluxe, Penthouse, Beachfront Villa"
+                {...form.register("name", { required: true })}
+                className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground shadow-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
               <div>
-                <h3 className="text-lg font-bold text-foreground">
-                  {editingType ? `Edit Room Type: ${editingType.name}` : "Create New Room Type"}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {editingType
-                    ? "Updating this name will automatically update category on all assigned rooms."
-                    : "Add a new room classification tier to your hotel system."}
-                </p>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                  Base Price (BDT ৳) *
+                </label>
+                <Input
+                  type="number"
+                  min={100}
+                  max={100000}
+                  step={100}
+                  required
+                  {...form.register("basePrice", { valueAsNumber: true, required: true })}
+                  className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground shadow-none"
+                />
               </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                  Default Capacity (Guests) *
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={10}
+                  required
+                  {...form.register("defaultCapacity", { valueAsNumber: true, required: true })}
+                  className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground shadow-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Tier Description
+              </label>
+              <Textarea
+                rows={3}
+                placeholder="Describe the atmosphere, features, and luxury standards of this tier..."
+                {...form.register("description")}
+                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground resize-none shadow-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Reference Image URL (Optional)
+              </label>
+              <Input
+                type="url"
+                placeholder="https://images.unsplash.com/..."
+                {...form.register("imageUrl")}
+                className="w-full rounded-xl border border-border bg-background px-3.5 h-10 text-xs text-foreground shadow-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="rounded-xl p-1.5 text-muted-foreground hover:bg-muted"
+                className="rounded-xl border border-border px-4 py-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted"
               >
-                ✕
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+              >
+                {submitting && <Loader2 className="size-3.5 animate-spin" />}
+                {editingType ? "Save Changes" : "Create Room Type"}
               </button>
             </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  Type / Category Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Deluxe, Penthouse, Beachfront Villa"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Base Price (BDT ৳) *
-                  </label>
-                  <input
-                    type="number"
-                    min="100"
-                    max="100000"
-                    step="100"
-                    required
-                    value={formData.basePrice}
-                    onChange={(e) => setFormData({ ...formData, basePrice: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Default Capacity (Guests) *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="10"
-                    required
-                    value={formData.defaultCapacity}
-                    onChange={(e) => setFormData({ ...formData, defaultCapacity: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  Tier Description
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Describe the atmosphere, features, and luxury standards of this tier..."
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary resize-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  Reference Image URL (Optional)
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://images.unsplash.com/..."
-                  value={formData.imageUrl}
-                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                >
-                  {submitting && <Loader2 className="size-3.5 animate-spin" />}
-                  {editingType ? "Save Changes" : "Create Room Type"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal

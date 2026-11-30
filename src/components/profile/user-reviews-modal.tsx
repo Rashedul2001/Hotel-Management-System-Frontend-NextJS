@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useForm, Controller } from "react-hook-form";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { Star, Trash2, Edit3, Check, X, BedDouble, AlertCircle, Loader2 } from "lucide-react";
 import { getMyReviews, updateReview, deleteReview, type ReviewItem } from "@/lib/settings-api";
 import { successToast, errorToast } from "@/components/ui/toast";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 interface UserReviewsModalProps {
   isOpen: boolean;
@@ -17,10 +20,12 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editRating, setEditRating] = useState<number>(5);
-  const [editComment, setEditComment] = useState<string>("");
-  const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const editForm = useForm<{ rating: number; comment: string }>({
+    defaultValues: { rating: 5, comment: "" },
+  });
+  const isSaving = editForm.formState.isSubmitting;
 
   useEffect(() => {
     if (isOpen) {
@@ -45,27 +50,27 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
 
   const startEdit = (review: ReviewItem) => {
     setEditingId(review.id);
-    setEditRating(review.rating);
-    setEditComment(review.comment);
+    editForm.reset({
+      rating: review.rating,
+      comment: review.comment,
+    });
   };
 
   const cancelEdit = () => {
     setEditingId(null);
-    setEditRating(5);
-    setEditComment("");
+    editForm.reset({ rating: 5, comment: "" });
   };
 
-  const handleSaveEdit = async (reviewId: number) => {
-    if (!editComment.trim()) {
+  const handleSaveEdit = async (reviewId: number, values: { rating: number; comment: string }) => {
+    if (!values.comment.trim()) {
       errorToast("Comment required", "Please provide a review comment.");
       return;
     }
 
-    setIsSaving(true);
     try {
       const updated = await updateReview(reviewId, {
-        rating: editRating,
-        comment: editComment.trim(),
+        rating: values.rating,
+        comment: values.comment.trim(),
       });
 
       setReviews((prev) =>
@@ -77,8 +82,6 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to update review.";
       errorToast("Update failed", msg);
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -101,30 +104,21 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-    >
-      <div
-        className="fixed inset-0"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div className="relative w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden z-10 animate-in zoom-in-95 duration-200">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
+        className="w-full max-w-2xl sm:max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden p-0 gap-0"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-muted/30">
           <div>
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+            <DialogTitle className="text-lg font-bold text-foreground flex items-center gap-2">
               <Star className="size-5 text-amber-500 fill-amber-500" />
               My Room Reviews
-            </h2>
+            </DialogTitle>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Manage your ratings and feedback. Changes directly update the room's live rating.
+              Manage your ratings and feedback. Changes directly update the room&apos;s live rating.
             </p>
           </div>
           <button
@@ -215,39 +209,47 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
                   </div>
 
                   {isEditing ? (
-                    <div className="space-y-3 pt-1 border-t border-border">
+                    <form
+                      onSubmit={editForm.handleSubmit((vals) => handleSaveEdit(review.id, vals))}
+                      className="space-y-3 pt-1 border-t border-border"
+                    >
                       <div>
                         <label className="text-xs font-semibold text-foreground mb-1 block">Rating</label>
-                        <div className="flex items-center gap-1.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                              key={star}
-                              type="button"
-                              onClick={() => setEditRating(star)}
-                              className="p-1 hover:scale-110 transition"
-                            >
-                              <Star
-                                className={`size-5 ${
-                                  star <= editRating
-                                    ? "text-amber-500 fill-amber-500"
-                                    : "text-muted-foreground/30 hover:text-amber-400"
-                                }`}
-                              />
-                            </button>
-                          ))}
-                          <span className="text-xs text-muted-foreground ml-2">
-                            {editRating} of 5 stars
-                          </span>
-                        </div>
+                        <Controller
+                          name="rating"
+                          control={editForm.control}
+                          render={({ field }) => (
+                            <div className="flex items-center gap-1.5">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <button
+                                  key={star}
+                                  type="button"
+                                  onClick={() => field.onChange(star)}
+                                  className="p-1 hover:scale-110 transition"
+                                >
+                                  <Star
+                                    className={`size-5 ${
+                                      star <= field.value
+                                        ? "text-amber-500 fill-amber-500"
+                                        : "text-muted-foreground/30 hover:text-amber-400"
+                                    }`}
+                                  />
+                                </button>
+                              ))}
+                              <span className="text-xs text-muted-foreground ml-2">
+                                {field.value} of 5 stars
+                              </span>
+                            </div>
+                          )}
+                        />
                       </div>
 
                       <div>
                         <label className="text-xs font-semibold text-foreground mb-1 block">Your Feedback</label>
-                        <textarea
+                        <Textarea
                           rows={3}
-                          value={editComment}
-                          onChange={(e) => setEditComment(e.target.value)}
-                          className="w-full rounded-lg border border-border bg-background p-2.5 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40 resize-none"
+                          {...editForm.register("comment", { required: true })}
+                          className="w-full rounded-lg border border-border bg-background p-2.5 text-xs md:text-xs text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 resize-none"
                           placeholder="Tell us about your stay..."
                         />
                       </div>
@@ -262,8 +264,7 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
                           Cancel
                         </button>
                         <button
-                          type="button"
-                          onClick={() => handleSaveEdit(review.id)}
+                          type="submit"
                           disabled={isSaving}
                           className="px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition flex items-center gap-1.5 disabled:opacity-50"
                         >
@@ -280,7 +281,7 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
                           )}
                         </button>
                       </div>
-                    </div>
+                    </form>
                   ) : (
                     <div>
                       <div className="flex items-center gap-1 mb-1.5">
@@ -316,7 +317,7 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
             Close
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

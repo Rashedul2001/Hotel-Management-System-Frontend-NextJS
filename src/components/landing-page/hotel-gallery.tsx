@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { FiArrowRight } from "react-icons/fi";
@@ -101,11 +102,12 @@ export function HotelGallery() {
                 index === 3 ? "col-span-2 aspect-[2/1]" : "aspect-square",
               ].join(" ")}
             >
-              <img
+              <Image
                 src={item.image}
                 alt={item.title}
-                loading="lazy"
-                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                fill
+                sizes="(max-width: 768px) 50vw, 33vw"
+                className="object-cover transition duration-700 group-hover:scale-105"
               />
 
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 transition group-hover:opacity-100" />

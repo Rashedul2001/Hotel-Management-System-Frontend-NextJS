@@ -1,18 +1,21 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import {
   Building2,
-  Users,
   RefreshCw,
   Search,
   ArrowRightLeft,
   Check,
-  Shield,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   getManagedUsers,
   assignUserDepartment,
@@ -30,7 +33,6 @@ export default function UserDepartmentAssignmentsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
-  // Reassign Dialog
   const [targetUser, setTargetUser] = useState<ManagedUser | null>(null);
   const [selectedDeptId, setSelectedDeptId] = useState("");
   const [saving, setSaving] = useState(false);
@@ -82,7 +84,6 @@ export default function UserDepartmentAssignmentsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -100,7 +101,6 @@ export default function UserDepartmentAssignmentsPage() {
         </Button>
       </div>
 
-      {/* Search Toolbar */}
       <div className="p-4 rounded-2xl bg-card border border-border shadow-sm flex items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
@@ -117,7 +117,6 @@ export default function UserDepartmentAssignmentsPage() {
         </span>
       </div>
 
-      {/* Users Assignments Table */}
       <div className="rounded-2xl bg-card border border-border shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -214,60 +213,62 @@ export default function UserDepartmentAssignmentsPage() {
       </div>
 
       {/* Assign Department Dialog */}
-      {targetUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-sm rounded-2xl bg-card border border-border shadow-2xl p-6">
-            <h3 className="text-base font-bold text-foreground">Assign Department Scope</h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              Select departmental unit for <span className="font-semibold text-foreground">{targetUser.fullName}</span>.
-            </p>
+      <Dialog open={Boolean(targetUser)} onOpenChange={(o) => !o && !saving && setTargetUser(null)}>
+        <DialogContent className="sm:max-w-sm rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
+          {targetUser && (
+            <>
+              <DialogTitle className="text-base font-bold text-foreground">Assign Department Scope</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground mt-1">
+                Select departmental unit for <span className="font-semibold text-foreground">{targetUser.fullName}</span>.
+              </DialogDescription>
 
-            <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
-              <div
-                onClick={() => setSelectedDeptId("")}
-                className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                  selectedDeptId === ""
-                    ? "border-primary bg-primary/10 text-foreground font-semibold"
-                    : "border-border hover:bg-muted/40 text-muted-foreground"
-                }`}
-              >
-                <span className="text-xs">No Department (General)</span>
-                {selectedDeptId === "" && <Check className="w-4 h-4 text-primary" />}
+              <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
+                <div
+                  onClick={() => setSelectedDeptId("")}
+                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                    selectedDeptId === ""
+                      ? "border-primary bg-primary/10 text-foreground font-semibold"
+                      : "border-border hover:bg-muted/40 text-muted-foreground"
+                  }`}
+                >
+                  <span className="text-xs">No Department (General)</span>
+                  {selectedDeptId === "" && <Check className="w-4 h-4 text-primary" />}
+                </div>
+
+                {departments.map((d) => {
+                  const isSelected = selectedDeptId === d.id;
+                  return (
+                    <div
+                      key={d.id}
+                      onClick={() => setSelectedDeptId(d.id)}
+                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                        isSelected
+                          ? "border-primary bg-primary/10 text-foreground font-semibold"
+                          : "border-border hover:bg-muted/40 text-muted-foreground"
+                      }`}
+                    >
+                      <div>
+                        <p className="text-xs text-foreground font-medium">{d.name}</p>
+                        <p className="text-[10px] text-muted-foreground font-mono">{d.code} • {d.location}</p>
+                      </div>
+                      {isSelected && <Check className="w-4 h-4 text-primary" />}
+                    </div>
+                  );
+                })}
               </div>
 
-              {departments.map((d) => {
-                const isSelected = selectedDeptId === d.id;
-                return (
-                  <div
-                    key={d.id}
-                    onClick={() => setSelectedDeptId(d.id)}
-                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                      isSelected
-                        ? "border-primary bg-primary/10 text-foreground font-semibold"
-                        : "border-border hover:bg-muted/40 text-muted-foreground"
-                    }`}
-                  >
-                    <div>
-                      <p className="text-xs text-foreground font-medium">{d.name}</p>
-                      <p className="text-[10px] text-muted-foreground font-mono">{d.code} • {d.location}</p>
-                    </div>
-                    {isSelected && <Check className="w-4 h-4 text-primary" />}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-5">
-              <Button variant="outline" size="sm" onClick={() => setTargetUser(null)} disabled={saving}>
-                Cancel
-              </Button>
-              <Button size="sm" onClick={handleAssignSave} disabled={saving}>
-                {saving ? "Saving..." : "Save Assignment"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="flex items-center justify-end gap-2 pt-4 border-t border-border mt-5">
+                <Button variant="outline" size="sm" onClick={() => setTargetUser(null)} disabled={saving}>
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={handleAssignSave} disabled={saving}>
+                  {saving ? "Saving..." : "Save Assignment"}
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

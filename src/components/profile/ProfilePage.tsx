@@ -12,7 +12,7 @@ import { apiFetch } from "@/lib/api";
 //_____________________________________________________________________________________//
 
 import { useEffect, useMemo, useRef, useState, useCallback, useSyncExternalStore } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -52,6 +52,10 @@ import {
 import { format, parseISO } from "date-fns";
 import { formatBdDateTime, formatDisplayDate } from "@/lib/date-utils";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { AppSelect } from "@/components/ui/app-select";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { UserReviewsModal } from "@/components/profile/user-reviews-modal";
 import { submitGuestRoomRequest } from "@/lib/housekeeping-api";
 import "@/styles/profile.css";
@@ -264,7 +268,7 @@ export default function ProfilePage({
     [profile.bookings],
   );
 
-  const { register, handleSubmit, reset, setValue, watch } = useForm({
+  const { register, control, handleSubmit, reset, setValue, watch } = useForm({
     defaultValues: {
       name: profile.name,
       preferredName: profile.preferredName ?? "",
@@ -665,7 +669,7 @@ export default function ProfilePage({
             >
               <Camera size={17} />
             </button>
-            <input
+            <Input
               ref={fileInputRef}
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -795,7 +799,7 @@ export default function ProfilePage({
                       icon={<UserRound size={16} />}
                       error={undefined}
                     >
-                      <input
+                      <Input
                         {...register("name", { required: "Name is required" })}
                       />
                     </Field>
@@ -803,14 +807,14 @@ export default function ProfilePage({
                       label="Preferred name"
                       icon={<UserRound size={16} />}
                     >
-                      <input
+                      <Input
                         {...register("preferredName")}
                         placeholder="How you like to be addressed"
                       />
                     </Field>
                     <Field label="Email address" icon={<Mail size={16} />}>
                       <div className="profile-input-with-status">
-                        <input value={profile.email} readOnly />
+                        <Input value={profile.email} readOnly />
                         {isEmailVerified ? (
                           <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 shrink-0">
                             <BadgeCheck
@@ -845,7 +849,7 @@ export default function ProfilePage({
                     </Field>
                     <Field label="Phone number" icon={<Phone size={16} />}>
                       <div className="profile-input-with-status">
-                        <input
+                        <Input
                           {...register("phoneNumber")}
                           type="tel"
                           autoComplete="tel"
@@ -874,14 +878,14 @@ export default function ProfilePage({
                       </small>
                     </Field>
                     <Field label="National ID" icon={<CreditCard size={16} />}>
-                      <input
+                      <Input
                         {...register("nationalId")}
                         autoComplete="off"
                         placeholder="National ID number"
                       />
                     </Field>
                     <Field label="Passport number" icon={<Globe2 size={16} />}>
-                      <input
+                      <Input
                         {...register("passportNumber")}
                         autoComplete="off"
                         placeholder="Passport number"
@@ -903,30 +907,33 @@ export default function ProfilePage({
                           );
                         }}
                         placeholder="Select date of birth"
+                        captionLayout="dropdown"
+                        startMonth={new Date(1940, 0)}
+                        endMonth={new Date()}
                         disabled={(date) => date > new Date()}
                         buttonClassName="h-10 rounded-lg text-sm bg-background border-border w-full justify-start text-left font-normal"
                       />
                     </Field>
                     <Field label="Address" icon={<MapPin size={16} />}>
-                      <input
+                      <Input
                         {...register("address")}
                         autoComplete="street-address"
                       />
                     </Field>
                     <Field label="City" icon={<MapPin size={16} />}>
-                      <input
+                      <Input
                         {...register("city")}
                         autoComplete="address-level2"
                       />
                     </Field>
                     <Field label="Country" icon={<Globe2 size={16} />}>
-                      <input
+                      <Input
                         {...register("country")}
                         autoComplete="country-name"
                       />
                     </Field>
                     <Field label="Postal code" icon={<MapPin size={16} />}>
-                      <input
+                      <Input
                         {...register("postalCode")}
                         autoComplete="postal-code"
                       />
@@ -934,7 +941,7 @@ export default function ProfilePage({
                   </div>
 
                   <Field label="About me" icon={<MessageSquare size={16} />}>
-                    <textarea {...register("about")} rows={4} maxLength={500} />
+                    <Textarea {...register("about")} rows={4} maxLength={500} />
                   </Field>
 
                   <div className="profile-form-divider" />
@@ -951,38 +958,82 @@ export default function ProfilePage({
 
                   <div className="profile-form-grid">
                     <Field label="Preferred room type">
-                      <select {...register("preferredRoomType")}>
-                        <option value="">No preference</option>
-                        <option value="Standard">Standard</option>
-                        <option value="Deluxe">Deluxe</option>
-                        <option value="Suite">Suite</option>
-                        <option value="Family">Family</option>
-                      </select>
+                      <Controller
+                        name="preferredRoomType"
+                        control={control}
+                        render={({ field }) => (
+                          <AppSelect
+                            value={field.value}
+                            onValueChange={field.onChange}
+                            className="min-h-[42px] rounded-[0.7rem] border-input bg-background text-[0.86rem]"
+                            options={[
+                              { value: "", label: "No preference" },
+                              { value: "Standard", label: "Standard" },
+                              { value: "Deluxe", label: "Deluxe" },
+                              { value: "Suite", label: "Suite" },
+                              { value: "Family", label: "Family" },
+                            ]}
+                          />
+                        )}
+                      />
                     </Field>
                     <Field label="Preferred bed type">
-                      <select {...register("preferredBedType")}>
-                        <option value="">No preference</option>
-                        <option value="Single">Single</option>
-                        <option value="Twin">Twin</option>
-                        <option value="Double">Double</option>
-                        <option value="King">King</option>
-                        <option value="Queen">Queen</option>
-                      </select>
+                      <Controller
+                        name="preferredBedType"
+                        control={control}
+                        render={({ field }) => (
+                          <AppSelect
+                            value={field.value}
+                            onValueChange={field.onChange}
+                            className="min-h-[42px] rounded-[0.7rem] border-input bg-background text-[0.86rem]"
+                            options={[
+                              { value: "", label: "No preference" },
+                              { value: "Single", label: "Single" },
+                              { value: "Twin", label: "Twin" },
+                              { value: "Double", label: "Double" },
+                              { value: "King", label: "King" },
+                              { value: "Queen", label: "Queen" },
+                            ]}
+                          />
+                        )}
+                      />
                     </Field>
                     <Field label="Preferred floor">
-                      <select {...register("preferredFloor")}>
-                        <option value="No preference">No preference</option>
-                        <option value="Low">Low</option>
-                        <option value="Middle">Middle</option>
-                        <option value="High">High</option>
-                      </select>
+                      <Controller
+                        name="preferredFloor"
+                        control={control}
+                        render={({ field }) => (
+                          <AppSelect
+                            value={field.value}
+                            onValueChange={field.onChange}
+                            className="min-h-[42px] rounded-[0.7rem] border-input bg-background text-[0.86rem]"
+                            options={[
+                              { value: "No preference", label: "No preference" },
+                              { value: "Low", label: "Low" },
+                              { value: "Middle", label: "Middle" },
+                              { value: "High", label: "High" },
+                            ]}
+                          />
+                        )}
+                      />
                     </Field>
                     <Field label="Smoking preference">
-                      <select {...register("smokingPreference")}>
-                        <option value="Non-smoking">Non-smoking</option>
-                        <option value="Smoking">Smoking</option>
-                        <option value="No preference">No preference</option>
-                      </select>
+                      <Controller
+                        name="smokingPreference"
+                        control={control}
+                        render={({ field }) => (
+                          <AppSelect
+                            value={field.value}
+                            onValueChange={field.onChange}
+                            className="min-h-[42px] rounded-[0.7rem] border-input bg-background text-[0.86rem]"
+                            options={[
+                              { value: "Non-smoking", label: "Non-smoking" },
+                              { value: "Smoking", label: "Smoking" },
+                              { value: "No preference", label: "No preference" },
+                            ]}
+                          />
+                        )}
+                      />
                     </Field>
                   </div>
 
@@ -990,7 +1041,7 @@ export default function ProfilePage({
                     label="Accessibility needs"
                     icon={<ShieldCheck size={16} />}
                   >
-                    <textarea
+                    <Textarea
                       {...register("accessibilityNeeds")}
                       rows={3}
                       maxLength={500}
@@ -2219,23 +2270,14 @@ function Modal({
   children: React.ReactNode;
   onClose: () => void;
 }) {
-  if (!open) return null;
-
   return (
-    <div
-      className="profile-modal-backdrop"
-      role="presentation"
-      onMouseDown={onClose}
-    >
-      <div
-        className="profile-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onMouseDown={(event) => event.stopPropagation()}
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
+        className="profile-modal max-w-md sm:max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl gap-4"
       >
         <div className="profile-modal-header">
-          <h2>{title}</h2>
+          <DialogTitle>{title}</DialogTitle>
           <button
             type="button"
             className="profile-icon-button"
@@ -2246,8 +2288,8 @@ function Modal({
           </button>
         </div>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -2304,7 +2346,7 @@ function PasswordModal({
           <>
             <Field label="Current password">
               <div className="relative flex items-center">
-                <input
+                <Input
                   {...register("currentPassword", {
                     required: hasPassword
                       ? "Current password is required"
@@ -2334,7 +2376,7 @@ function PasswordModal({
 
         <Field label="New password">
           <div className="relative flex items-center">
-            <input
+            <Input
               {...register("newPassword", {
                 required: "New password is required",
                 minLength: { value: 6, message: "Use at least 6 characters." },
@@ -2361,7 +2403,7 @@ function PasswordModal({
 
         <Field label="Confirm new password">
           <div className="relative flex items-center">
-            <input
+            <Input
               {...register("confirmPassword", {
                 required: "Please confirm the new password.",
                 validate: (value, formValues) =>
@@ -2420,16 +2462,22 @@ function EmailVerificationModal({
   onVerified: () => void;
 }) {
   const [step, setStep] = useState<"send" | "confirm">("send");
-  const [code, setCode] = useState("");
   const [sending, setSending] = useState(false);
   const [confirming, setConfirming] = useState(false);
+
+  const verifyForm = useForm({
+    defaultValues: {
+      code: "",
+    },
+  });
+  const watchedCode = useWatch({ control: verifyForm.control, name: "code" }) ?? "";
 
   useEffect(() => {
     if (open) {
       setStep("send");
-      setCode("");
+      verifyForm.reset({ code: "" });
     }
-  }, [open]);
+  }, [open, verifyForm]);
 
   const handleSendCode = async () => {
     setSending(true);
@@ -2459,8 +2507,7 @@ function EmailVerificationModal({
     }
   };
 
-  const handleConfirmCode = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmCode = verifyForm.handleSubmit(async ({ code }) => {
     if (!code.trim()) {
       errorToast(
         "Code Required",
@@ -2491,7 +2538,7 @@ function EmailVerificationModal({
     } finally {
       setConfirming(false);
     }
-  };
+  });
 
   return (
     <Modal open={open} title="Verify Email Address" onClose={onClose}>
@@ -2536,14 +2583,20 @@ function EmailVerificationModal({
             <label className="text-xs font-semibold text-foreground">
               6-Digit Code
             </label>
-            <input
-              type="text"
-              maxLength={6}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              placeholder="e.g. 123456"
-              className="w-full text-center tracking-widest font-mono text-lg py-2 border border-border rounded-lg bg-background text-foreground"
-              autoFocus
+            <Controller
+              control={verifyForm.control}
+              name="code"
+              render={({ field }) => (
+                <Input
+                  type="text"
+                  maxLength={6}
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value.replace(/\D/g, ""))}
+                  placeholder="e.g. 123456"
+                  className="w-full text-center tracking-widest font-mono text-lg py-2 h-11 border border-border rounded-lg bg-background text-foreground"
+                  autoFocus
+                />
+              )}
             />
           </div>
 
@@ -2557,7 +2610,7 @@ function EmailVerificationModal({
             </button>
             <button
               type="submit"
-              disabled={confirming || code.length < 6}
+              disabled={confirming || watchedCode.length < 6}
               className="profile-button profile-button-primary disabled:opacity-50"
             >
               {confirming ? "Verifying..." : "Confirm & Verify"}
@@ -2581,23 +2634,32 @@ function ResetPasswordModal({
   onPasswordResetSuccess?: () => void;
 }) {
   const [step, setStep] = useState<"send" | "confirm">("send");
-  const [code, setCode] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [sending, setSending] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [demoCode, setDemoCode] = useState<string | null>(null);
 
+  const resetForm = useForm({
+    defaultValues: {
+      code: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
+  const watchedResetCode = useWatch({ control: resetForm.control, name: "code" }) ?? "";
+  const watchedNewPassword = useWatch({ control: resetForm.control, name: "newPassword" }) ?? "";
+
   useEffect(() => {
     if (open) {
       setStep("send");
-      setCode("");
-      setNewPassword("");
-      setConfirmPassword("");
+      resetForm.reset({
+        code: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
       setDemoCode(null);
     }
-  }, [open]);
+  }, [open, resetForm]);
 
   const handleSendResetCode = async () => {
     setSending(true);
@@ -2628,8 +2690,7 @@ function ResetPasswordModal({
     }
   };
 
-  const handleConfirmReset = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmReset = resetForm.handleSubmit(async ({ code, newPassword, confirmPassword }) => {
     if (!code.trim()) {
       errorToast(
         "Validation Error",
@@ -2676,7 +2737,7 @@ function ResetPasswordModal({
     } finally {
       setConfirming(false);
     }
-  };
+  });
 
   return (
     <Modal open={open} title="Reset Password via Email" onClose={onClose}>
@@ -2731,14 +2792,20 @@ function ResetPasswordModal({
             <label className="text-xs font-semibold text-foreground">
               Verification Code
             </label>
-            <input
-              type="text"
-              maxLength={6}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              placeholder="e.g. 123456"
-              className="w-full text-center tracking-widest font-mono text-lg py-2 border border-border rounded-lg bg-background text-foreground"
-              autoFocus
+            <Controller
+              control={resetForm.control}
+              name="code"
+              render={({ field }) => (
+                <Input
+                  type="text"
+                  maxLength={6}
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value.replace(/\D/g, ""))}
+                  placeholder="e.g. 123456"
+                  className="w-full text-center tracking-widest font-mono text-lg py-2 h-11 border border-border rounded-lg bg-background text-foreground"
+                  autoFocus
+                />
+              )}
             />
           </div>
 
@@ -2747,12 +2814,17 @@ function ResetPasswordModal({
               New Password
             </label>
             <div className="relative flex items-center">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                className="w-full py-2 px-3 border border-border rounded-lg bg-background text-foreground pr-10 text-sm"
+              <Controller
+                control={resetForm.control}
+                name="newPassword"
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    type={showPassword ? "text" : "password"}
+                    placeholder="At least 6 characters"
+                    className="w-full h-10 py-2 px-3 border border-border rounded-lg bg-background text-foreground pr-10 text-sm"
+                  />
+                )}
               />
               <button
                 type="button"
@@ -2768,12 +2840,17 @@ function ResetPasswordModal({
             <label className="text-xs font-semibold text-foreground">
               Confirm New Password
             </label>
-            <input
-              type={showPassword ? "text" : "password"}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm password"
-              className="w-full py-2 px-3 border border-border rounded-lg bg-background text-foreground text-sm"
+            <Controller
+              control={resetForm.control}
+              name="confirmPassword"
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Confirm password"
+                  className="w-full h-10 py-2 px-3 border border-border rounded-lg bg-background text-foreground text-sm"
+                />
+              )}
             />
           </div>
 
@@ -2787,7 +2864,7 @@ function ResetPasswordModal({
             </button>
             <button
               type="submit"
-              disabled={confirming || code.length < 6 || newPassword.length < 6}
+              disabled={confirming || watchedResetCode.length < 6 || watchedNewPassword.length < 6}
               className="profile-button profile-button-primary disabled:opacity-50"
             >
               {confirming ? "Resetting..." : "Set New Password"}
@@ -2868,11 +2945,28 @@ function GuestRoomRequestModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [requestType, setRequestType] = useState<"Housekeeping" | "Amenity" | "Maintenance">("Housekeeping");
-  const [title, setTitle] = useState("");
-  const [details, setDetails] = useState("");
-  const [urgency, setUrgency] = useState<"Normal" | "Urgent">("Normal");
-  const [submitting, setSubmitting] = useState(false);
+  const {
+    register,
+    control,
+    setValue,
+    handleSubmit,
+    formState: { isSubmitting },
+  } = useForm<{
+    requestType: "Housekeeping" | "Amenity" | "Maintenance";
+    title: string;
+    details: string;
+    urgency: "Normal" | "Urgent";
+  }>({
+    defaultValues: {
+      requestType: "Housekeeping",
+      title: "",
+      details: "",
+      urgency: "Normal",
+    },
+  });
+
+  const requestType = useWatch({ control, name: "requestType" }) ?? "Housekeeping";
+  const title = useWatch({ control, name: "title" }) ?? "";
 
   const presets = {
     Housekeeping: ["Make Up Room / Clean Now", "Fresh Bed Linens & Sheets", "Evening Turndown Service", "Floor Vacuuming"],
@@ -2880,38 +2974,48 @@ function GuestRoomRequestModal({
     Maintenance: ["Air Conditioning / Heating Issue", "Bathroom Plumbing / Faucet Leak", "Lighting / Power Outlet Issue", "TV / Remote / Wi-Fi Glitch", "Door Lock / Keycard Check"],
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) {
+  const onSubmitRequest = async (values: {
+    requestType: "Housekeeping" | "Amenity" | "Maintenance";
+    title: string;
+    details: string;
+    urgency: "Normal" | "Urgent";
+  }) => {
+    if (!values.title.trim()) {
       errorToast("Please specify what assistance you require.");
       return;
     }
     try {
-      setSubmitting(true);
       const res = await submitGuestRoomRequest({
-        type: requestType,
-        title: title.trim(),
-        details: details.trim(),
-        urgency,
+        type: values.requestType,
+        title: values.title.trim(),
+        details: values.details.trim(),
+        urgency: values.urgency,
       });
       successToast(res.message || "Your request was received by hotel staff.");
       onSuccess();
     } catch (err: unknown) {
       errorToast(err instanceof Error ? err.message : "Failed to submit request.");
-    } finally {
-      setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-4">
+    <Dialog open onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
+        className="w-full max-w-lg sm:max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-4 gap-0"
+      >
         <div className="flex items-center justify-between border-b border-border pb-3">
-          <div className="flex items-center gap-2 text-primary font-bold text-sm">
+          <DialogTitle className="flex items-center gap-2 text-primary font-bold text-sm">
             <Sparkles className="size-4" />
             In-Room Guest Assistance
-          </div>
-          <button type="button" onClick={onClose} className="rounded-full p-1 text-muted-foreground hover:bg-muted">
+          </DialogTitle>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+            aria-label="Close assistance dialog"
+          >
             ✕
           </button>
         </div>
@@ -2922,15 +3026,15 @@ function GuestRoomRequestModal({
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmitRequest)} className="space-y-4">
           <div className="grid grid-cols-3 gap-2">
             {(["Housekeeping", "Amenity", "Maintenance"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => {
-                  setRequestType(t);
-                  setTitle("");
+                  setValue("requestType", t);
+                  setValue("title", "");
                 }}
                 className={`py-2 px-3 rounded-xl text-xs font-bold transition border cursor-pointer ${
                   requestType === t
@@ -2952,7 +3056,7 @@ function GuestRoomRequestModal({
                 <button
                   key={item}
                   type="button"
-                  onClick={() => setTitle(item)}
+                  onClick={() => setValue("title", item)}
                   className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
                     title === item
                       ? "bg-primary/10 border-primary text-primary font-bold"
@@ -2969,12 +3073,11 @@ function GuestRoomRequestModal({
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
               Request Title / Item *
             </label>
-            <input
+            <Input
               required
               placeholder="e.g. 2 Extra Bath Towels, Fix bathroom drain..."
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none"
+              {...register("title", { required: true })}
+              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs md:text-xs text-foreground"
             />
           </div>
 
@@ -2983,25 +3086,31 @@ function GuestRoomRequestModal({
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Urgency
               </label>
-              <select
-                value={urgency}
-                onChange={(e) => setUrgency(e.target.value as "Normal" | "Urgent")}
-                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-              >
-                <option value="Normal">Normal (Within 1 hour)</option>
-                <option value="Urgent">Urgent (Immediate attention)</option>
-              </select>
+              <Controller
+                name="urgency"
+                control={control}
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={(v) => field.onChange(v as "Normal" | "Urgent")}
+                    className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
+                    options={[
+                      { value: "Normal", label: "Normal (Within 1 hour)" },
+                      { value: "Urgent", label: "Urgent (Immediate attention)" },
+                    ]}
+                  />
+                )}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Notes / Room Instructions
               </label>
-              <input
+              <Input
                 placeholder="e.g. Please ring bell twice..."
-                value={details}
-                onChange={(e) => setDetails(e.target.value)}
-                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs text-foreground focus:outline-none"
+                {...register("details")}
+                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs md:text-xs text-foreground"
               />
             </div>
           </div>
@@ -3010,21 +3119,21 @@ function GuestRoomRequestModal({
             <button
               type="button"
               onClick={onClose}
-              disabled={submitting}
+              disabled={isSubmitting}
               className="px-4 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={isSubmitting}
               className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer shadow-xs"
             >
-              {submitting ? "Sending..." : "Submit to Hotel Staff"}
+              {isSubmitting ? "Sending..." : "Submit to Hotel Staff"}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

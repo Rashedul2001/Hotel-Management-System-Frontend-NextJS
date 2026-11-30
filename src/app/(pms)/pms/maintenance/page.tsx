@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import {
   Wrench,
   AlertTriangle,
@@ -13,7 +14,6 @@ import {
   User,
   Users,
   Check,
-  X,
   Loader2,
   Filter,
   Eye,
@@ -27,6 +27,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { AppSelect } from "@/components/ui/app-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
   getMaintenanceDashboard,
@@ -302,33 +306,28 @@ export default function PMSMaintenancePage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-border pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("orders")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-            activeTab === "orders"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <FileText className="size-4" />
-          Work Orders Queue
-        </button>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "orders" | "technicians")}
+      >
+        <TabsList className="h-auto bg-transparent p-0 flex items-center gap-2 border-b border-border pb-3 w-full justify-start rounded-none flex-wrap">
+          <TabsTrigger
+            value="orders"
+            className="h-auto flex-none px-4 py-2 rounded-xl text-xs font-bold gap-2 bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+          >
+            <FileText className="size-4" />
+            Work Orders Queue
+          </TabsTrigger>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("technicians")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-            activeTab === "technicians"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-muted text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Users className="size-4" />
-          Technicians & Engineering Staff
-        </button>
-      </div>
+          <TabsTrigger
+            value="technicians"
+            className="h-auto flex-none px-4 py-2 rounded-xl text-xs font-bold gap-2 bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+          >
+            <Users className="size-4" />
+            Technicians & Engineering Staff
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* TAB 1: WORK ORDERS QUEUE */}
       {activeTab === "orders" && (
@@ -345,29 +344,35 @@ export default function PMSMaintenancePage() {
                 />
               </div>
 
-              <select
-                value={severityFilter}
-                onChange={(e) => setSeverityFilter(e.target.value)}
-                className="h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground outline-none"
-              >
-                <option value="All">All Severities</option>
-                <option value="Critical">Critical (Room Blocked)</option>
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </select>
+              <div className="w-48">
+                <AppSelect
+                  value={severityFilter}
+                  onValueChange={setSeverityFilter}
+                  options={[
+                    { value: "All", label: "All Severities" },
+                    { value: "Critical", label: "Critical (Room Blocked)" },
+                    { value: "High", label: "High" },
+                    { value: "Medium", label: "Medium" },
+                    { value: "Low", label: "Low" },
+                  ]}
+                  className="h-10 rounded-xl px-3 text-xs font-semibold"
+                />
+              </div>
 
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground outline-none"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Open">Open</option>
-                <option value="InProgress">In Progress</option>
-                <option value="PendingParts">Pending Parts</option>
-                <option value="Resolved">Resolved</option>
-              </select>
+              <div className="w-40">
+                <AppSelect
+                  value={statusFilter}
+                  onValueChange={setStatusFilter}
+                  options={[
+                    { value: "All", label: "All Statuses" },
+                    { value: "Open", label: "Open" },
+                    { value: "InProgress", label: "In Progress" },
+                    { value: "PendingParts", label: "Pending Parts" },
+                    { value: "Resolved", label: "Resolved" },
+                  ]}
+                  className="h-10 rounded-xl px-3 text-xs font-semibold"
+                />
+              </div>
             </div>
 
             <Button
@@ -639,6 +644,16 @@ export default function PMSMaintenancePage() {
 // SUB-MODALS
 // -------------------------------------------------------------
 
+type CreateWorkOrderValues = {
+  title: string;
+  targetType: "room" | "public";
+  roomId: string;
+  customLocation: string;
+  severity: string;
+  technician: string;
+  description: string;
+};
+
 function CreateWorkOrderModal({
   rooms,
   staff,
@@ -650,43 +665,49 @@ function CreateWorkOrderModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [title, setTitle] = useState("");
-  const [targetType, setTargetType] = useState<"room" | "public">("room");
-  const [roomId, setRoomId] = useState("");
-  const [customLocation, setCustomLocation] = useState("");
-  const [severity, setSeverity] = useState("Medium");
-  const [technician, setTechnician] = useState("");
-  const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const selectedRoom = rooms.find((r) => r.id === roomId);
+  const form = useForm<CreateWorkOrderValues>({
+    defaultValues: {
+      title: "",
+      targetType: "room",
+      roomId: "",
+      customLocation: "",
+      severity: "Medium",
+      technician: "",
+      description: "",
+    },
+  });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) {
+  const targetType = useWatch({ control: form.control, name: "targetType" });
+  const severity = useWatch({ control: form.control, name: "severity" });
+
+  const handleSubmit = async (values: CreateWorkOrderValues) => {
+    if (!values.title.trim()) {
       toast.error("Please enter a work order title.");
       return;
     }
 
+    const selectedRoom = rooms.find((r) => r.id === values.roomId);
     const locationStr =
-      targetType === "room"
+      values.targetType === "room"
         ? selectedRoom
           ? `Room #${selectedRoom.roomNumber}`
           : "Hotel Room"
-        : customLocation.trim() || "Public Hotel Area";
+        : values.customLocation.trim() || "Public Hotel Area";
 
-    const matchedTech = staff.find((s) => s.fullName === technician);
+    const matchedTech = staff.find((s) => s.fullName === values.technician);
 
     try {
       setSubmitting(true);
       await createMaintenanceWorkOrder({
-        title: title.trim(),
+        title: values.title.trim(),
         location: locationStr,
-        roomId: targetType === "room" && roomId ? roomId : undefined,
-        severity,
-        assignedTechnician: technician || "Maintenance Staff",
+        roomId: values.targetType === "room" && values.roomId ? values.roomId : undefined,
+        severity: values.severity,
+        assignedTechnician: values.technician || "Maintenance Staff",
         assignedUserId: matchedTech?.userId || undefined,
-        description: description.trim(),
+        description: values.description.trim(),
       });
       window.dispatchEvent(new Event("velora:notifications-updated"));
       toast.success("Maintenance work order logged successfully!");
@@ -699,16 +720,13 @@ function CreateWorkOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-xl space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <h3 className="text-lg font-bold text-foreground">Log Maintenance Work Order</h3>
-          <button type="button" onClick={onClose} className="rounded-full p-1 text-muted-foreground hover:bg-muted">
-            ✕
-          </button>
-        </div>
+    <Dialog open onOpenChange={(o) => !o && !submitting && onClose()}>
+      <DialogContent className="sm:max-w-lg rounded-3xl border border-border bg-card p-6 shadow-xl gap-4">
+        <DialogHeader className="border-b border-border pb-3 text-left">
+          <DialogTitle className="text-lg font-bold text-foreground">Log Maintenance Work Order</DialogTitle>
+        </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
               Defect Title / Issue *
@@ -716,9 +734,8 @@ function CreateWorkOrderModal({
             <Input
               required
               placeholder="e.g. Master Bath Pressure Valve Leaking, HVAC Thermostat Error..."
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="rounded-xl"
+              {...form.register("title", { required: true })}
+              className="rounded-xl h-10"
             />
           </div>
 
@@ -727,14 +744,21 @@ function CreateWorkOrderModal({
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Location Type
               </label>
-              <select
-                value={targetType}
-                onChange={(e) => setTargetType(e.target.value as "room" | "public")}
-                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-              >
-                <option value="room">Hotel Guest Room</option>
-                <option value="public">Corridor / Public Area</option>
-              </select>
+              <Controller
+                control={form.control}
+                name="targetType"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={(v) => field.onChange(v as "room" | "public")}
+                    options={[
+                      { value: "room", label: "Hotel Guest Room" },
+                      { value: "public", label: "Corridor / Public Area" },
+                    ]}
+                    className="h-10 rounded-xl px-3 text-xs font-semibold"
+                  />
+                )}
+              />
             </div>
 
             <div>
@@ -743,19 +767,25 @@ function CreateWorkOrderModal({
                   <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                     Select Room *
                   </label>
-                  <select
-                    value={roomId}
-                    onChange={(e) => setRoomId(e.target.value)}
-                    required
-                    className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-                  >
-                    <option value="">-- Choose Room --</option>
-                    {rooms.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        Room #{r.roomNumber} - {r.name} [{r.status}]
-                      </option>
-                    ))}
-                  </select>
+                  <Controller
+                    control={form.control}
+                    name="roomId"
+                    render={({ field }) => (
+                      <AppSelect
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        required
+                        options={[
+                          { value: "", label: "-- Choose Room --" },
+                          ...rooms.map((r) => ({
+                            value: r.id,
+                            label: `Room #${r.roomNumber} - ${r.name} [${r.status}]`,
+                          })),
+                        ]}
+                        className="h-10 rounded-xl px-3 text-xs font-semibold"
+                      />
+                    )}
+                  />
                 </>
               ) : (
                 <>
@@ -765,9 +795,8 @@ function CreateWorkOrderModal({
                   <Input
                     required
                     placeholder="e.g. 2nd Floor Corridor East, Lobby Restroom..."
-                    value={customLocation}
-                    onChange={(e) => setCustomLocation(e.target.value)}
-                    className="rounded-xl"
+                    {...form.register("customLocation", { required: true })}
+                    className="rounded-xl h-10"
                   />
                 </>
               )}
@@ -779,34 +808,47 @@ function CreateWorkOrderModal({
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Severity
               </label>
-              <select
-                value={severity}
-                onChange={(e) => setSeverity(e.target.value)}
-                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-              >
-                <option value="Critical">Critical (Auto-Lock Room / Blocked)</option>
-                <option value="High">High (Maintenance Queue Lock)</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </select>
+              <Controller
+                control={form.control}
+                name="severity"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={[
+                      { value: "Critical", label: "Critical (Auto-Lock Room / Blocked)" },
+                      { value: "High", label: "High (Maintenance Queue Lock)" },
+                      { value: "Medium", label: "Medium" },
+                      { value: "Low", label: "Low" },
+                    ]}
+                    className="h-10 rounded-xl px-3 text-xs font-semibold"
+                  />
+                )}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Assign Technician
               </label>
-              <select
-                value={technician}
-                onChange={(e) => setTechnician(e.target.value)}
-                className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-              >
-                <option value="">-- Auto-assign (Maintenance Staff) --</option>
-                {staff.map((s) => (
-                  <option key={s.id} value={s.fullName}>
-                    {s.fullName}
-                  </option>
-                ))}
-              </select>
+              <Controller
+                control={form.control}
+                name="technician"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={[
+                      { value: "", label: "-- Auto-assign (Maintenance Staff) --" },
+                      ...staff.map((s) => ({
+                        value: s.fullName,
+                        label: s.fullName,
+                      })),
+                    ]}
+                    className="h-10 rounded-xl px-3 text-xs font-semibold"
+                  />
+                )}
+              />
             </div>
           </div>
 
@@ -824,12 +866,11 @@ function CreateWorkOrderModal({
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
               Defect Description & Diagnostic Notes
             </label>
-            <textarea
+            <Textarea
               rows={3}
               placeholder="Provide repair instructions, observed leak points, breaker box references..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-2xl border border-input bg-background p-3 text-xs text-foreground focus:outline-none"
+              {...form.register("description")}
+              className="w-full rounded-2xl border border-input bg-background p-3 text-xs text-foreground shadow-none"
             />
           </div>
 
@@ -842,8 +883,8 @@ function CreateWorkOrderModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -877,17 +918,14 @@ function ResolveModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-3xl border border-emerald-500/30 bg-card p-6 shadow-2xl space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <div className="flex items-center gap-2 text-emerald-600 font-bold text-sm">
+    <Dialog open onOpenChange={(o) => !o && !submitting && onClose()}>
+      <DialogContent className="sm:max-w-md rounded-3xl border border-emerald-500/30 bg-card p-6 shadow-2xl gap-4">
+        <DialogHeader className="border-b border-border pb-3 text-left">
+          <DialogTitle className="flex items-center gap-2 text-emerald-600 font-bold text-sm">
             <CheckCircle2 className="size-4" />
             Resolve Work Order
-          </div>
-          <button type="button" onClick={onClose} className="rounded-full p-1 text-muted-foreground hover:bg-muted">
-            ✕
-          </button>
-        </div>
+          </DialogTitle>
+        </DialogHeader>
 
         <div className="rounded-2xl border border-border bg-muted/40 p-3.5 space-y-1.5 text-xs">
           <p className="font-bold text-foreground text-sm">{order.title}</p>
@@ -900,15 +938,16 @@ function ResolveModal({
             <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
               Unlock Room to Status
             </label>
-            <select
+            <AppSelect
               value={nextRoomStatus}
-              onChange={(e) => setNextRoomStatus(e.target.value)}
-              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-            >
-              <option value="Cleaning">Cleaning (Recommended: Wipe down & sanitize after repair)</option>
-              <option value="Available">Available (Directly ready for check-in)</option>
-              <option value="Maintenance">Keep in Maintenance</option>
-            </select>
+              onValueChange={setNextRoomStatus}
+              options={[
+                { value: "Cleaning", label: "Cleaning (Recommended: Wipe down & sanitize after repair)" },
+                { value: "Available", label: "Available (Directly ready for check-in)" },
+                { value: "Maintenance", label: "Keep in Maintenance" },
+              ]}
+              className="h-10 rounded-xl px-3 text-xs font-semibold"
+            />
           </div>
         )}
 
@@ -916,12 +955,12 @@ function ResolveModal({
           <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
             Resolution Notes / Replaced Parts
           </label>
-          <textarea
+          <Textarea
             rows={3}
             placeholder="Replaced pressure gasket, recalibrated thermostat sensor, tested 100% operational..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full rounded-2xl border border-input bg-background p-3 text-xs text-foreground focus:outline-none"
+            className="w-full rounded-2xl border border-input bg-background p-3 text-xs text-foreground shadow-none"
           />
         </div>
 
@@ -938,8 +977,8 @@ function ResolveModal({
             {submitting ? "Resolving..." : "Confirm Resolution"}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -977,28 +1016,27 @@ function AssignTechnicianModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-xl space-y-4">
-        <h3 className="text-base font-bold text-foreground truncate">
-          Reassign: {order.title}
-        </h3>
+    <Dialog open onOpenChange={(o) => !o && !submitting && onClose()}>
+      <DialogContent className="sm:max-w-sm rounded-3xl border border-border bg-card p-6 shadow-xl gap-4">
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-base font-bold text-foreground truncate">
+            Reassign: {order.title}
+          </DialogTitle>
+        </DialogHeader>
 
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
             Select Technician
           </label>
-          <select
+          <AppSelect
             value={tech}
-            onChange={(e) => setTech(e.target.value)}
-            className="w-full h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
-          >
-            <option value="">-- Choose Technician --</option>
-            {staff.map((s) => (
-              <option key={s.id} value={s.fullName}>
-                {s.fullName}
-              </option>
-            ))}
-          </select>
+            onValueChange={setTech}
+            options={[
+              { value: "", label: "-- Choose Technician --" },
+              ...staff.map((s) => ({ value: s.fullName, label: s.fullName })),
+            ]}
+            className="h-10 rounded-xl px-3 text-xs font-semibold"
+          />
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
@@ -1009,7 +1047,7 @@ function AssignTechnicianModal({
             {submitting ? "Saving..." : "Save Assignment"}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

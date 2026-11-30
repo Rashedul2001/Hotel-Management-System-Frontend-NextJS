@@ -3,12 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useForm, Controller } from "react-hook-form";
 import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
   Clock,
   CreditCard,
   Info,
@@ -30,13 +30,10 @@ import { getOfferById, getActiveOffers, type OfferItem } from "@/lib/settings-ap
 import { useAuth } from "@/providers/AuthContext";
 import { useAuthModal } from "@/providers/auth-modal-context";
 import { DatePicker } from "@/components/ui/date-picker";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AppSelect } from "@/components/ui/app-select";
 import {
   formatDateToDDMMYYYY,
   parseDateString,
@@ -114,20 +111,41 @@ export default function CheckoutPage({
     setCheckOutDate(date);
   };
 
-  // Booking for someone else toggle
-  const [bookingForSomeoneElse, setBookingForSomeoneElse] = useState(false);
-
-  // Guest details
-  const [guest, setGuest] = useState({
-    fullName: "",
-    nidNumber: "",
-    email: "",
-    phone: "",
+  // Guest & booking form state managed by react-hook-form
+  const {
+    register: registerBooking,
+    control: bookingControl,
+    handleSubmit: handleBookingSubmit,
+    setValue: setBookingValue,
+    watch: watchBooking,
+    formState: { errors: bookingErrors },
+  } = useForm<{
+    bookingForSomeoneElse: boolean;
+    fullName: string;
+    nidNumber: string;
+    email: string;
+    phone: string;
+    specialRequests: string;
+    arrivalTime: string;
+    acceptTerms: boolean;
+  }>({
+    defaultValues: {
+      bookingForSomeoneElse: false,
+      fullName: "",
+      nidNumber: "",
+      email: "",
+      phone: "",
+      specialRequests: "",
+      arrivalTime: "",
+      acceptTerms: false,
+    },
   });
-
-  const [specialRequests, setSpecialRequests] = useState("");
-  const [arrivalTime, setArrivalTime] = useState("");
-  const [acceptTerms, setAcceptTerms] = useState(false);
+  const bookingForSomeoneElse = watchBooking("bookingForSomeoneElse");
+  const guestFullName = watchBooking("fullName");
+  const guestNidNumber = watchBooking("nidNumber");
+  const guestEmail = watchBooking("email");
+  const guestPhone = watchBooking("phone");
+  const specialRequestsVal = watchBooking("specialRequests");
 
   // Notify user via sonner toast if redirected back with a payment error
   useEffect(() => {
@@ -189,13 +207,11 @@ export default function CheckoutPage({
           if (isMounted) {
             const fullName = (profile.name || user?.fullName || "").trim();
 
-            setGuest((prev) => ({
-              ...prev,
-              fullName: prev.fullName || fullName,
-              nidNumber: prev.nidNumber || profile.nationalId || "",
-              email: prev.email || profile.email || user?.email || "",
-              phone: prev.phone || profile.phoneNumber || "",
-            }));
+            if (!guestFullName && fullName) setBookingValue("fullName", fullName);
+            if (!guestNidNumber && profile.nationalId) setBookingValue("nidNumber", profile.nationalId);
+            const fallbackEmail = profile.email || user?.email || "";
+            if (!guestEmail && fallbackEmail) setBookingValue("email", fallbackEmail);
+            if (!guestPhone && profile.phoneNumber) setBookingValue("phone", profile.phoneNumber);
 
             const stayPrefs: string[] = [];
             if (profile.preferredBedType) {
@@ -210,9 +226,9 @@ export default function CheckoutPage({
             if (profile.accessibilityNeeds?.trim()) {
               stayPrefs.push(`Accessibility: ${profile.accessibilityNeeds.trim()}`);
             }
-            if (stayPrefs.length > 0) {
+            if (stayPrefs.length > 0 && !specialRequestsVal) {
               const prefSummary = `Stay preferences — ${stayPrefs.join(", ")}`;
-              setSpecialRequests((prev) => prev || prefSummary);
+              setBookingValue("specialRequests", prefSummary);
             }
           }
         }
@@ -225,29 +241,33 @@ export default function CheckoutPage({
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated, bookingForSomeoneElse, user]);
+  }, [
+    isAuthenticated,
+    bookingForSomeoneElse,
+    user,
+    guestFullName,
+    guestNidNumber,
+    guestEmail,
+    guestPhone,
+    specialRequestsVal,
+    setBookingValue,
+  ]);
 
   // Handle toggling between self and other person
   const handleBookingForSomeoneElseChange = (checked: boolean) => {
-    setBookingForSomeoneElse(checked);
+    setBookingValue("bookingForSomeoneElse", checked);
     if (checked) {
-      // Clear fields for new guest
-      setGuest({
-        fullName: "",
-        nidNumber: "",
-        email: "",
-        phone: "",
-      });
+      setBookingValue("fullName", "");
+      setBookingValue("nidNumber", "");
+      setBookingValue("email", "");
+      setBookingValue("phone", "");
       infoToast("Guest Details", "Booking for someone else: please enter the guest's Full Name, NID Number, Email, and Phone Number.");
     } else {
-      // Re-populate from current user
       if (user) {
-        setGuest({
-          fullName: (user.fullName || "").trim(),
-          nidNumber: "",
-          email: user.email || "",
-          phone: "",
-        });
+        setBookingValue("fullName", (user.fullName || "").trim());
+        setBookingValue("nidNumber", "");
+        setBookingValue("email", user.email || "");
+        setBookingValue("phone", "");
         infoToast("Personal Details", "Switched to personal booking: profile details autofilled.");
       }
     }
@@ -320,16 +340,16 @@ export default function CheckoutPage({
     return formatDateToDDMMYYYY(date);
   };
 
-  const updateGuest = (field: keyof typeof guest, val: string) => {
-    setGuest((curr) => ({
-      ...curr,
-      [field]: val,
-    }));
-  };
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-
+  const onCheckoutSubmit = async (formValues: {
+    bookingForSomeoneElse: boolean;
+    fullName: string;
+    nidNumber: string;
+    email: string;
+    phone: string;
+    specialRequests: string;
+    arrivalTime: string;
+    acceptTerms: boolean;
+  }) => {
     if (!isAuthenticated) {
       infoToast("Sign In Required", "Please sign in or create an account to book this room.");
       openLogin();
@@ -357,21 +377,21 @@ export default function CheckoutPage({
     }
 
     if (
-      !guest.fullName.trim() ||
-      !guest.nidNumber.trim() ||
-      !guest.email.trim() ||
-      !guest.phone.trim()
+      !formValues.fullName.trim() ||
+      !formValues.nidNumber.trim() ||
+      !formValues.email.trim() ||
+      !formValues.phone.trim()
     ) {
       errorToast(
         "Missing Info",
-        bookingForSomeoneElse
+        formValues.bookingForSomeoneElse
           ? "Please provide the staying guest's full name, NID number, email, and phone number."
           : "Please complete your full name, NID number, email, and contact phone number."
       );
       return;
     }
 
-    if (!acceptTerms) {
+    if (!formValues.acceptTerms) {
       errorToast("Terms & Policy", "Please accept the reservation terms and policy to proceed.");
       return;
     }
@@ -379,22 +399,22 @@ export default function CheckoutPage({
     try {
       setSubmitting(true);
 
-      const nameParts = guest.fullName.trim().split(/\s+/);
+      const nameParts = formValues.fullName.trim().split(/\s+/);
       const payload = {
         roomId: room.id,
         checkInDate: formatDateToDDMMYYYY(checkInDate),
         checkOutDate: formatDateToDDMMYYYY(checkOutDate),
         guestsCount: guests,
         offerId: appliedOffer ? appliedOffer.id : undefined,
-        bookingForSomeoneElse,
-        guestFullName: guest.fullName.trim(),
+        bookingForSomeoneElse: formValues.bookingForSomeoneElse,
+        guestFullName: formValues.fullName.trim(),
         guestFirstName: nameParts[0] || "",
         guestLastName: nameParts.slice(1).join(" ") || "",
-        guestNidNumber: guest.nidNumber.trim(),
-        guestEmail: guest.email.trim(),
-        guestPhone: guest.phone.trim(),
-        specialRequests: specialRequests.trim(),
-        arrivalTime: arrivalTime.trim(),
+        guestNidNumber: formValues.nidNumber.trim(),
+        guestEmail: formValues.email.trim(),
+        guestPhone: formValues.phone.trim(),
+        specialRequests: formValues.specialRequests.trim(),
+        arrivalTime: formValues.arrivalTime.trim(),
       };
 
       const res = await apiFetch("/api/bookings", {
@@ -410,14 +430,16 @@ export default function CheckoutPage({
 
       if (data.gatewayPageUrl) {
         successToast("Reservation Lock", "15-minute hold active! Redirecting to payment...");
-        // Redirect directly to SSLCommerz payment portal
         window.location.href = data.gatewayPageUrl;
       } else {
         throw new Error("Payment gateway could not be initiated.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Booking error:", err);
-      errorToast("Booking Error", err.message || "An unexpected error occurred. Please try again.");
+      errorToast(
+        "Booking Error",
+        err instanceof Error ? err.message : "An unexpected error occurred. Please try again."
+      );
       setSubmitting(false);
     }
   };
@@ -528,7 +550,7 @@ export default function CheckoutPage({
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleBookingSubmit(onCheckoutSubmit)}>
           <div className="grid gap-8 lg:grid-cols-[1fr_380px] lg:items-start">
             {/* Left Form column */}
             <div className="space-y-6">
@@ -572,24 +594,22 @@ export default function CheckoutPage({
 
                   <div className="grid gap-2">
                     <label className="text-sm font-medium">Guests</label>
-                    <Select
+                    <AppSelect
                       value={String(guests)}
                       onValueChange={(val) => setGuests(parseInt(val || "1", 10))}
-                    >
-                      <SelectTrigger className="h-11! w-full rounded-xl border border-input bg-background px-3 text-sm transition justify-between">
-                        <SelectValue placeholder="1 guest" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Array.from(
-                          { length: Math.max(1, room?.capacity || 1) },
-                          (_, index) => index + 1
-                        ).map((count) => (
-                          <SelectItem key={count} value={String(count)}>
-                            {count} {count === 1 ? "guest" : "guests"}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      placeholder="1 guest"
+                      className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm transition justify-between"
+                      options={Array.from(
+                        { length: Math.max(1, room?.capacity || 1) },
+                        (_, index) => {
+                          const count = index + 1;
+                          return {
+                            value: String(count),
+                            label: `${count} ${count === 1 ? "guest" : "guests"}`,
+                          };
+                        }
+                      )}
+                    />
                   </div>
                 </div>
               </section>
@@ -612,13 +632,10 @@ export default function CheckoutPage({
                 {/* Booking for someone else checkbox */}
                 <div className="mt-6 rounded-2xl border border-border p-4 transition hover:border-primary/40">
                   <label className="flex cursor-pointer items-start gap-3">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={bookingForSomeoneElse}
-                      onChange={(event) =>
-                        handleBookingForSomeoneElseChange(event.target.checked)
-                      }
-                      className="mt-1 size-4 rounded accent-primary"
+                      onCheckedChange={handleBookingForSomeoneElseChange}
+                      className="mt-1"
                     />
 
                     <span>
@@ -661,29 +678,23 @@ export default function CheckoutPage({
                 <div className="mt-6 grid gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium">
                     Full Name <span className="text-destructive">*</span>
-                    <input
+                    <Input
                       type="text"
-                      value={guest.fullName}
-                      onChange={(event) =>
-                        updateGuest("fullName", event.target.value)
-                      }
                       placeholder="e.g. Rashedul Hasan"
-                      required
-                      className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
+                      aria-invalid={Boolean(bookingErrors.fullName)}
+                      {...registerBooking("fullName", { required: "Full Name is required" })}
+                      className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </label>
 
                   <label className="text-sm font-medium">
                     NID Number <span className="text-destructive">*</span>
-                    <input
+                    <Input
                       type="text"
-                      value={guest.nidNumber}
-                      onChange={(event) =>
-                        updateGuest("nidNumber", event.target.value)
-                      }
                       placeholder="e.g. 19901234567890"
-                      required
-                      className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
+                      aria-invalid={Boolean(bookingErrors.nidNumber)}
+                      {...registerBooking("nidNumber", { required: "NID Number is required" })}
+                      className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </label>
 
@@ -691,15 +702,12 @@ export default function CheckoutPage({
                     Email address <span className="text-destructive">*</span>
                     <div className="relative mt-2">
                       <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <input
+                      <Input
                         type="email"
-                        value={guest.email}
-                        onChange={(event) =>
-                          updateGuest("email", event.target.value)
-                        }
                         placeholder="guest@example.com"
-                        required
-                        className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm outline-none transition placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
+                        aria-invalid={Boolean(bookingErrors.email)}
+                        {...registerBooking("email", { required: "Email is required" })}
+                        className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     </div>
                   </label>
@@ -708,15 +716,12 @@ export default function CheckoutPage({
                     Phone number <span className="text-destructive">*</span>
                     <div className="relative mt-2">
                       <Phone className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <input
+                      <Input
                         type="tel"
-                        value={guest.phone}
-                        onChange={(event) =>
-                          updateGuest("phone", event.target.value)
-                        }
                         placeholder="+880 1XXXXXXXXX"
-                        required
-                        className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm outline-none transition placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
+                        aria-invalid={Boolean(bookingErrors.phone)}
+                        {...registerBooking("phone", { required: "Phone number is required" })}
+                        className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     </div>
                   </label>
@@ -730,38 +735,39 @@ export default function CheckoutPage({
                 <div className="mt-6 grid gap-5">
                   <div className="grid gap-2">
                     <label className="text-sm font-medium">Estimated arrival time (BD AM/PM)</label>
-                    <Select
-                      value={arrivalTime}
-                      onValueChange={(val) => setArrivalTime(val || "")}
-                    >
-                      <SelectTrigger className="h-11! w-full rounded-xl border border-input bg-background px-3 text-sm transition justify-between">
-                        <SelectValue placeholder="Select expected arrival time" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="12:00 AM – 6:00 AM">12:00 AM – 6:00 AM (Early Morning)</SelectItem>
-                        <SelectItem value="6:00 AM – 8:00 AM">6:00 AM – 8:00 AM</SelectItem>
-                        <SelectItem value="8:00 AM – 10:00 AM">8:00 AM – 10:00 AM</SelectItem>
-                        <SelectItem value="10:00 AM – 12:00 PM">10:00 AM – 12:00 PM</SelectItem>
-                        <SelectItem value="12:00 PM – 2:00 PM">12:00 PM – 2:00 PM</SelectItem>
-                        <SelectItem value="2:00 PM – 4:00 PM">2:00 PM – 4:00 PM</SelectItem>
-                        <SelectItem value="4:00 PM – 6:00 PM">4:00 PM – 6:00 PM</SelectItem>
-                        <SelectItem value="6:00 PM – 8:00 PM">6:00 PM – 8:00 PM</SelectItem>
-                        <SelectItem value="8:00 PM – 10:00 PM">8:00 PM – 10:00 PM</SelectItem>
-                        <SelectItem value="10:00 PM – 12:00 AM">10:00 PM – 12:00 AM</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Controller
+                      name="arrivalTime"
+                      control={bookingControl}
+                      render={({ field }) => (
+                        <AppSelect
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          placeholder="Select expected arrival time"
+                          className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm transition justify-between"
+                          options={[
+                            { value: "12:00 AM – 6:00 AM", label: "12:00 AM – 6:00 AM (Early Morning)" },
+                            { value: "6:00 AM – 8:00 AM", label: "6:00 AM – 8:00 AM" },
+                            { value: "8:00 AM – 10:00 AM", label: "8:00 AM – 10:00 AM" },
+                            { value: "10:00 AM – 12:00 PM", label: "10:00 AM – 12:00 PM" },
+                            { value: "12:00 PM – 2:00 PM", label: "12:00 PM – 2:00 PM" },
+                            { value: "2:00 PM – 4:00 PM", label: "2:00 PM – 4:00 PM" },
+                            { value: "4:00 PM – 6:00 PM", label: "4:00 PM – 6:00 PM" },
+                            { value: "6:00 PM – 8:00 PM", label: "6:00 PM – 8:00 PM" },
+                            { value: "8:00 PM – 10:00 PM", label: "8:00 PM – 10:00 PM" },
+                            { value: "10:00 PM – 12:00 AM", label: "10:00 PM – 12:00 AM" },
+                          ]}
+                        />
+                      )}
+                    />
                   </div>
 
                   <label className="text-sm font-medium">
                     Special requests (Optional)
-                    <textarea
-                      value={specialRequests}
-                      onChange={(event) =>
-                        setSpecialRequests(event.target.value)
-                      }
+                    <Textarea
                       rows={3}
                       placeholder="e.g. Quiet room, late check-in, extra towels..."
-                      className="mt-2 w-full resize-none rounded-xl border border-input bg-background px-3 py-3 text-sm outline-none transition placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
+                      {...registerBooking("specialRequests")}
+                      className="mt-2 w-full resize-none rounded-xl border border-input bg-background px-3 py-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </label>
                 </div>
@@ -818,11 +824,16 @@ export default function CheckoutPage({
               {/* Terms & Conditions */}
               <section className="rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-sm">
                 <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={acceptTerms}
-                    onChange={(event) => setAcceptTerms(event.target.checked)}
-                    className="mt-1 size-4 rounded accent-primary"
+                  <Controller
+                    name="acceptTerms"
+                    control={bookingControl}
+                    render={({ field }) => (
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        className="mt-1"
+                      />
+                    )}
                   />
                   <span className="text-sm leading-6 text-muted-foreground">
                     I agree to the Velora Hotels reservation policy, terms of

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { formatBDT } from "@/lib/dashboard-api";
 import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   ArrivalItem,
   DepartureItem,
@@ -78,49 +79,38 @@ export function ArrivalsDeparturesPanel({
         </div>
 
         {/* 3-way segmented tabs */}
-        <div className="grid grid-cols-3 rounded-xl border border-border/70 bg-background/80 p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab("arrivals")}
-            className={cn(
-              "flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all",
-              activeTab === "arrivals"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <LogIn className="size-3.5" />
-            <span>In ({arrivals.length})</span>
-          </button>
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) =>
+            setActiveTab(v as "arrivals" | "departures" | "upcoming")
+          }
+        >
+          <TabsList className="grid h-auto w-full grid-cols-3 rounded-xl border border-border/70 bg-background/80 p-1">
+            <TabsTrigger
+              value="arrivals"
+              className="h-auto flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs"
+            >
+              <LogIn className="size-3.5" />
+              <span>In ({arrivals.length})</span>
+            </TabsTrigger>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("departures")}
-            className={cn(
-              "flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all",
-              activeTab === "departures"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <LogOut className="size-3.5" />
-            <span>Out ({departures.length})</span>
-          </button>
+            <TabsTrigger
+              value="departures"
+              className="h-auto flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs"
+            >
+              <LogOut className="size-3.5" />
+              <span>Out ({departures.length})</span>
+            </TabsTrigger>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("upcoming")}
-            className={cn(
-              "flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all",
-              activeTab === "upcoming"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <BookmarkCheck className="size-3.5" />
-            <span>Next ({upcoming.length})</span>
-          </button>
-        </div>
+            <TabsTrigger
+              value="upcoming"
+              className="h-auto flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs"
+            >
+              <BookmarkCheck className="size-3.5" />
+              <span>Next ({upcoming.length})</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* Compact List Body (max 5 rows for zero bloat) */}
