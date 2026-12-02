@@ -1,7 +1,7 @@
 // app/contact/page.tsx
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'motion/react';
 import {
@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { openGoogleMapsDirections } from '@/lib/directions';
 import { submitContactMessage } from '@/lib/contact-api';
+import { getHotelInfo, type HotelInfoResponse } from '@/lib/settings-api';
+import { DEFAULT_DIRECT_DEPARTMENTS, DEFAULT_HOTEL_INFO } from '@/lib/public-hotel-api';
 import { successToast, errorToast } from '@/components/ui/toast';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -30,28 +32,7 @@ const INQUIRY_TYPES = [
     { id: 'events', label: 'Events & Weddings', icon: Building2 },
 ] as const;
 
-const DIRECT_CONTACTS = [
-    {
-        title: 'Front Desk & Support',
-        description: 'Available 24/7 for guest assistance and check-in inquiries.',
-        phone: '+880 1700-000001',
-        email: 'frontdesk@velorahotels.com',
-    },
-    {
-        title: 'Concierge Services',
-        description: 'Airport transfers, local tours, and customized guest itineraries.',
-        phone: '+880 1700-000002',
-        email: 'concierge@velorahotels.com',
-    },
-    {
-        title: 'Events & Catering',
-        description: 'Dedicated team for corporate conferences, weddings, and private galas.',
-        phone: '+880 1700-000003',
-        email: 'events@velorahotels.com',
-    },
-];
-
-function ClientMapIframe() {
+function ClientMapIframe({ address, hotelName }: { address: string; hotelName: string }) {
     const mounted = useSyncExternalStore(
         () => () => {},
         () => true,
@@ -61,21 +42,21 @@ function ClientMapIframe() {
     if (!mounted) {
         return (
             <div className="flex h-full w-full items-center justify-center bg-muted/40 text-xs text-muted-foreground">
-                Loading Hotel Velora interactive map…
+                Loading {hotelName} interactive map…
             </div>
         );
     }
 
     return (
         <iframe
-            title="Hotel Velora Location Map"
+            title={`${hotelName} Location Map`}
             width="100%"
             height="100%"
             style={{ border: 0 }}
             loading="lazy"
             allowFullScreen
             referrerPolicy="no-referrer-when-downgrade"
-            src="https://maps.google.com/maps?q=Sobujbag,+savar+bus+stand,+savar,+dhaka,+bangladesh&t=&z=15&ie=UTF8&iwloc=&output=embed"
+            src={`https://maps.google.com/maps?q=${encodeURIComponent(address)}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
         />
     );
 }
@@ -89,9 +70,32 @@ interface ContactFormValues {
 }
 
 export default function ContactPage() {
+    const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
     const [inquiryType, setInquiryType] = useState<string>('general');
     const [isSubmitted, setIsSubmitted] = useState(false);
     const [submittedName, setSubmittedName] = useState('');
+
+    useEffect(() => {
+        let active = true;
+        const load = () => {
+            getHotelInfo()
+                .then((info) => {
+                    if (active) setHotelInfo(info);
+                })
+                .catch(() => {});
+        };
+        load();
+        window.addEventListener('velora:hotel-info-updated', load);
+        return () => {
+            active = false;
+            window.removeEventListener('velora:hotel-info-updated', load);
+        };
+    }, []);
+
+    const directDepartments =
+        hotelInfo.directDepartments && hotelInfo.directDepartments.length > 0
+            ? hotelInfo.directDepartments
+            : DEFAULT_DIRECT_DEPARTMENTS;
 
     const {
         register,
@@ -313,7 +317,7 @@ export default function ContactPage() {
                             </h3>
                             <button
                                 type="button"
-                                onClick={() => openGoogleMapsDirections()}
+                                onClick={() => openGoogleMapsDirections(hotelInfo.address)}
                                 className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary hover:text-primary-foreground transition-all"
                                 title="Open Google Maps Directions"
                             >
@@ -326,9 +330,8 @@ export default function ContactPage() {
                             <div className="flex items-start gap-3">
                                 <MapPin className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                                 <div>
-                                    <p className="font-semibold text-foreground">Hotel Velora & Suites</p>
-                                    <p>Sobujbag, Savar Bus Stand</p>
-                                    <p>Savar, Dhaka, Bangladesh</p>
+                                    <p className="font-semibold text-foreground">{hotelInfo.hotelName}</p>
+                                    <p>{hotelInfo.address}</p>
                                 </div>
                             </div>
 
@@ -336,20 +339,20 @@ export default function ContactPage() {
                                 <Clock className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                                 <div>
                                     <p className="font-semibold text-foreground">Operating Hours</p>
-                                    <p>Front Desk: 24 Hours / 7 Days</p>
-                                    <p>Concierge: 7:00 AM – 10:00 PM</p>
+                                    <p>{hotelInfo.frontDeskHours || DEFAULT_HOTEL_INFO.frontDeskHours}</p>
+                                    <p>{hotelInfo.conciergeHours || DEFAULT_HOTEL_INFO.conciergeHours}</p>
                                 </div>
                             </div>
                         </div>
 
                         {/* Interactive Google Map Embed (mounted on client to prevent extension attribute hydration mismatch) */}
                         <div className="relative w-full h-44 rounded-xl overflow-hidden border border-border mt-3 shadow-inner">
-                            <ClientMapIframe />
+                            <ClientMapIframe address={hotelInfo.address} hotelName={hotelInfo.hotelName} />
                         </div>
 
                         <button
                             type="button"
-                            onClick={() => openGoogleMapsDirections()}
+                            onClick={() => openGoogleMapsDirections(hotelInfo.address)}
                             className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground hover:opacity-90 transition-opacity shadow-sm"
                         >
                             <Navigation className="h-4 w-4" />
@@ -363,7 +366,7 @@ export default function ContactPage() {
                             Direct Departments
                         </h3>
 
-                        {DIRECT_CONTACTS.map((dept, idx) => (
+                        {directDepartments.map((dept, idx) => (
                             <div
                                 key={idx}
                                 className="bg-card border border-border rounded-xl p-4 shadow-2xs hover:border-primary/50 transition-colors"

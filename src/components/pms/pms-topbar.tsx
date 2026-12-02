@@ -36,6 +36,8 @@ import {
 import { useAuth } from "@/providers/AuthContext";
 import { useSidebar } from "./sidebar-context";
 import { PMS_NAVIGATION } from "@/config/pms-navigation";
+import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
+import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
 import { cn } from "@/lib/utils";
 
 function emptySubscribe() {
@@ -58,6 +60,7 @@ export function PMSTopbar() {
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
 
   const loadNotifications = async () => {
     try {
@@ -73,17 +76,28 @@ export function PMSTopbar() {
   };
 
   useEffect(() => {
-    loadNotifications();
+    const initialTimer = window.setTimeout(() => {
+      void loadNotifications();
+    }, 0);
+    const loadHotel = () => {
+      getHotelInfo()
+        .then((info) => setHotelInfo(info))
+        .catch(() => {});
+    };
+    loadHotel();
     const interval = setInterval(loadNotifications, 20000);
     const handleRefresh = () => {
       void loadNotifications();
     };
     window.addEventListener("velora:notification", handleRefresh);
     window.addEventListener("velora:notifications-updated", handleRefresh);
+    window.addEventListener("velora:hotel-info-updated", loadHotel);
     return () => {
+      window.clearTimeout(initialTimer);
       clearInterval(interval);
       window.removeEventListener("velora:notification", handleRefresh);
       window.removeEventListener("velora:notifications-updated", handleRefresh);
+      window.removeEventListener("velora:hotel-info-updated", loadHotel);
     };
   }, [pathname]);
 
@@ -322,7 +336,7 @@ export function PMSTopbar() {
                 {displayName}
               </p>
               <p className="text-[11px] text-muted-foreground truncate">
-                {user?.email || "staff@hotelvelora.com"}
+                {user?.email || hotelInfo.supportEmail || hotelInfo.email}
               </p>
               <span className="mt-1 inline-block rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                 Role: {userRole}

@@ -26,6 +26,9 @@ import {
   type FolioSummaryRow,
 } from "@/lib/billing-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
+import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
+import { PrintBrandHeader } from "@/components/shared/print-brand-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppSelect } from "@/components/ui/app-select";
@@ -82,6 +85,7 @@ export function BillingFoliosView({
   const [folios, setFolios] = useState<FolioSummaryRow[]>([]);
   const [summary, setSummary] = useState<BillingSummaryStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -137,6 +141,9 @@ export function BillingFoliosView({
 
   useEffect(() => {
     const t = window.setTimeout(() => void loadData(), 0);
+    getHotelInfo()
+      .then((info) => setHotelInfo(info))
+      .catch(() => {});
     return () => window.clearTimeout(t);
   }, [loadData]);
 
@@ -554,17 +561,21 @@ export function BillingFoliosView({
       <div className="hidden">
         {detail && (
           <div ref={invoicePrintRef} className="p-8 bg-white text-slate-900 font-sans max-w-2xl mx-auto">
-            <div className="flex justify-between items-start border-b-2 border-slate-900 pb-4 mb-6">
-              <div>
-                <h1 className="text-2xl font-black uppercase">Hotel Velora</h1>
-                <p className="text-xs text-slate-600">Sobujbag, Savar, Dhaka • concierge@hotelvelora.com</p>
-              </div>
-              <div className="text-right text-xs">
-                <p className="font-bold uppercase tracking-widest text-sm">Tax Invoice &amp; Guest Folio</p>
-                <p className="font-mono mt-1">Ref: {detail.confirmationNumber}</p>
-                <p>Date: {new Date().toLocaleDateString()}</p>
-              </div>
-            </div>
+            <PrintBrandHeader
+              hotelName={hotelInfo.hotelName}
+              subtitle="Hotels & Suites"
+              contactLine={`${hotelInfo.address} • ${hotelInfo.email}`}
+              className="mb-6"
+              rightContent={
+                <div className="text-xs">
+                  <p className="font-bold uppercase tracking-widest text-sm text-slate-900">
+                    Tax Invoice &amp; Guest Folio
+                  </p>
+                  <p className="font-mono mt-1">Ref: {detail.confirmationNumber}</p>
+                  <p>Date: {new Date().toLocaleDateString()}</p>
+                </div>
+              }
+            />
 
             <div className="grid grid-cols-2 gap-4 text-xs mb-6 bg-slate-50 p-3 rounded-lg border border-slate-200">
               <div>

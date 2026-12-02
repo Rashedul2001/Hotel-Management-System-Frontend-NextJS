@@ -18,6 +18,8 @@ import { AppSelect } from "@/components/ui/app-select";
 import { IsoDatePicker } from "@/components/ui/date-picker";
 import { getRooms, type Room } from "@/lib/admin-rooms-api";
 import { createStaffReservation, type StaffCreateBookingInput } from "@/lib/reservations-api";
+import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
+import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
 import { formatBDT } from "@/lib/dashboard-api";
 import { toast } from "sonner";
 
@@ -46,6 +48,7 @@ export default function WalkInPage() {
   const router = useRouter();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(false);
+  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
 
   const initialDates = getInitialWalkInDates();
   const {
@@ -77,6 +80,11 @@ export default function WalkInPage() {
 
   useEffect(() => {
     let active = true;
+    getHotelInfo()
+      .then((info) => {
+        if (active) setHotelInfo(info);
+      })
+      .catch(() => {});
     async function loadRooms() {
       try {
         setLoadingRooms(true);
@@ -133,8 +141,17 @@ export default function WalkInPage() {
         guestName: values.guestName.trim(),
         guestEmail:
           values.guestEmail.trim() ||
-          `${values.guestName.toLowerCase().replace(/\s+/g, ".")}@guest.velora.com`,
-        guestPhone: values.guestPhone.trim() || "+880 1700-000000",
+          (() => {
+            const fallbackBase = hotelInfo.fallbackGuestEmail || hotelInfo.email || "guest@velorahotels.com";
+            const domain = fallbackBase.includes("@") ? fallbackBase.split("@")[1] : "velorahotels.com";
+            const slug = values.guestName.trim().toLowerCase().replace(/[^a-z0-9]+/g, ".") || "guest";
+            return `${slug}@${domain}`;
+          })(),
+        guestPhone:
+          values.guestPhone.trim() ||
+          hotelInfo.fallbackGuestPhone ||
+          hotelInfo.phone ||
+          DEFAULT_HOTEL_INFO.phone,
         specialRequests: values.specialRequests.trim(),
         arrivalTime: "Now (Walk-In)",
         totalPrice: calculatedTotal,

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useReactToPrint } from "react-to-print";
 import {
   X,
   Calendar,
@@ -15,7 +16,6 @@ import {
   LogOut,
   RefreshCw,
   Printer,
-  ShieldCheck,
   AlertTriangle,
   ArrowRightLeft,
   Trash2,
@@ -30,6 +30,9 @@ import {
 } from "@/lib/reservations-api";
 import { formatBDT } from "@/lib/dashboard-api";
 import { normalizeToBdAmPm } from "@/lib/date-utils";
+import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
+import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
+import { PrintBrandHeader } from "@/components/shared/print-brand-header";
 import { toast } from "sonner";
 
 interface ReservationDetailsModalProps {
@@ -48,6 +51,21 @@ export function ReservationDetailsModal({
   onOpenReassign,
 }: ReservationDetailsModalProps) {
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
+  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
+  const cardPrintRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    getHotelInfo()
+      .then((info) => setHotelInfo(info))
+      .catch(() => {});
+  }, []);
+
+  const triggerCardPrint = useReactToPrint({
+    contentRef: cardPrintRef,
+    documentTitle: reservation
+      ? `Registration-${reservation.confirmationNumber}`
+      : "Velora-Registration-Card",
+  });
 
   if (!isOpen || !reservation) return null;
 
@@ -142,7 +160,7 @@ export function ReservationDetailsModal({
   };
 
   const handlePrint = () => {
-    window.print();
+    triggerCardPrint();
   };
 
   return (
@@ -425,6 +443,110 @@ export function ReservationDetailsModal({
             >
               Close
             </Button>
+          </div>
+        </div>
+
+        {/* Hidden Printable Registration & Folio Card (captured cleanly via react-to-print) */}
+        <div className="hidden">
+          <div ref={cardPrintRef} className="p-8 bg-white text-slate-900 font-sans max-w-2xl mx-auto">
+            <PrintBrandHeader
+              hotelName={hotelInfo.hotelName}
+              subtitle="Hotels & Suites"
+              contactLine={`${hotelInfo.address} • ${hotelInfo.frontDeskPhone || hotelInfo.phone} • ${hotelInfo.email}`}
+              className="mb-6"
+              rightContent={
+                <div className="text-xs">
+                  <p className="font-bold uppercase tracking-widest text-slate-900">
+                    Guest Registration &amp; Folio
+                  </p>
+                  <p className="font-mono font-bold text-sm mt-1">
+                    {reservation.confirmationNumber}
+                  </p>
+                  <p className="uppercase text-[10px] font-semibold text-slate-500 mt-0.5">
+                    Status: {reservation.status}
+                  </p>
+                </div>
+              }
+            />
+
+            <div className="grid grid-cols-2 gap-4 text-xs mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <div className="space-y-1">
+                <p className="font-bold uppercase text-[10px] tracking-wider text-slate-500">
+                  Primary Guest
+                </p>
+                <p className="font-bold text-sm text-slate-900">{reservation.guestName}</p>
+                <p>{reservation.guestEmail}</p>
+                <p>{reservation.guestPhone}</p>
+                {reservation.guestNidNumber && (
+                  <p>NID / Passport: {reservation.guestNidNumber}</p>
+                )}
+              </div>
+
+              <div className="space-y-1 text-right">
+                <p className="font-bold uppercase text-[10px] tracking-wider text-slate-500">
+                  Accommodation &amp; Dates
+                </p>
+                <p className="font-bold text-slate-900">
+                  {reservation.roomNumber ? `Room #${reservation.roomNumber}` : reservation.roomName} ({reservation.roomCategory})
+                </p>
+                <p>Check-In: {reservation.checkInDate} ({normalizeToBdAmPm(hotelInfo.checkInTime, "2:00 PM")})</p>
+                <p>Check-Out: {reservation.checkOutDate} ({normalizeToBdAmPm(hotelInfo.checkOutTime, "12:00 PM")})</p>
+                <p>
+                  {reservation.nights} night(s) &bull; {reservation.guestsCount} guest(s)
+                  {reservation.arrivalTime ? ` • ETA ${normalizeToBdAmPm(reservation.arrivalTime, reservation.arrivalTime)}` : ""}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 overflow-hidden mb-6 text-xs">
+              <div className="bg-slate-100 px-4 py-2 font-bold uppercase tracking-wider text-[10px] text-slate-600">
+                Billing Summary
+              </div>
+              <div className="p-4 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Total Reservation Value</span>
+                  <span className="font-bold text-slate-900">{formatBDT(reservation.totalPrice)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">
+                    Payment Status ({reservation.paymentMethod || "Front Desk"})
+                  </span>
+                  <span className="font-semibold text-slate-800">{reservation.paymentStatus || "Pending"}</span>
+                </div>
+                {typeof reservation.amountPaid === "number" && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Amount Paid</span>
+                    <span className="font-semibold text-emerald-700">{formatBDT(reservation.amountPaid)}</span>
+                  </div>
+                )}
+                {typeof reservation.balanceDue === "number" && (
+                  <div className="flex justify-between border-t border-slate-200 pt-2 font-bold">
+                    <span>Balance Due</span>
+                    <span>{formatBDT(reservation.balanceDue)}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {reservation.specialRequests && (
+              <div className="mb-6 rounded-xl border border-slate-200 p-3.5 text-xs">
+                <p className="font-bold uppercase text-[10px] text-slate-500 mb-1">
+                  Special Requests &amp; Notes
+                </p>
+                <p className="text-slate-700">{reservation.specialRequests}</p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-10 pt-8 mt-8 border-t border-slate-200 text-xs text-slate-600">
+              <div>
+                <div className="border-b border-slate-400 h-8" />
+                <p className="mt-1.5 font-semibold">Guest Signature &amp; Date</p>
+              </div>
+              <div>
+                <div className="border-b border-slate-400 h-8" />
+                <p className="mt-1.5 font-semibold">Front Desk Officer ({hotelInfo.hotelName})</p>
+              </div>
+            </div>
           </div>
         </div>
       </DialogContent>

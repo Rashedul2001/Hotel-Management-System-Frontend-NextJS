@@ -62,6 +62,8 @@ export const BookingConfirmationSheet = forwardRef<HTMLDivElement, SheetProps>(
 
     const isCompact = template.layoutStyle === "compact";
     const isExecutive = template.layoutStyle === "executive";
+    const logoBadgeColor =
+      template.accentTone === "amber" ? "#b45309" : "#1b5e46";
 
     return (
       <div
@@ -70,18 +72,44 @@ export const BookingConfirmationSheet = forwardRef<HTMLDivElement, SheetProps>(
       >
         {/* Header */}
         <div className={`flex justify-between items-start gap-6 border-b-2 pb-5 ${accentClasses}`}>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-500">
-              {hotelInfo.hotelName}
-            </p>
-            <h1 className={`${isCompact ? "text-xl" : "text-2xl"} font-extrabold tracking-tight mt-1`}>
-              {template.documentTitle || DEFAULT_PRINT_TEMPLATE.documentTitle}
-            </h1>
-            {template.headerSubnote.trim() && (
-              <p className="mt-1.5 inline-block rounded border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                {template.headerSubnote.trim()}
-              </p>
-            )}
+          <div className="flex items-start gap-3.5">
+            <div
+              aria-hidden="true"
+              className={`flex shrink-0 items-center justify-center rounded-xl font-semibold text-white shadow-xs hotel-display ${
+                isCompact ? "h-10 w-10 text-base" : "h-11 w-11 text-lg"
+              }`}
+              style={{
+                backgroundColor: logoBadgeColor,
+                color: "#ffffff",
+                fontFamily: "var(--font-serif, Georgia, serif)",
+                WebkitPrintColorAdjust: "exact",
+                printColorAdjust: "exact",
+              }}
+            >
+              V
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span
+                  className="text-base font-semibold tracking-tight text-slate-900 hotel-display"
+                  style={{ fontFamily: "var(--font-serif, Georgia, serif)" }}
+                >
+                  {hotelInfo.hotelName}
+                </span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-500">
+                  Hotels &amp; Suites
+                </span>
+              </div>
+              <h1 className={`${isCompact ? "text-xl" : "text-2xl"} font-extrabold tracking-tight mt-1`}>
+                {template.documentTitle || DEFAULT_PRINT_TEMPLATE.documentTitle}
+              </h1>
+              {template.headerSubnote.trim() && (
+                <p className="mt-1.5 inline-block rounded border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                  {template.headerSubnote.trim()}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="text-right space-y-1">

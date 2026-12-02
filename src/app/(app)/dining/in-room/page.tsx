@@ -27,6 +27,8 @@ import { useAuth } from "@/providers/AuthContext";
 import { apiFetch } from "@/lib/api";
 import { formatBdTime } from "@/lib/date-utils";
 import { formatCurrency } from "@/lib/utils";
+import { checkActiveInHouseStay, DEFAULT_HOTEL_INFO, safeLoad } from "@/lib/public-hotel-api";
+import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 import { successToast, errorToast } from "@/components/ui/toast";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -87,6 +89,7 @@ export default function InRoomDiningPage() {
 
   const [activeStay, setActiveStay] = useState<ActiveStay | null>(null);
   const [stayChecking, setStayChecking] = useState(true);
+  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
 
   const [foods, setFoods] = useState<FoodItem[]>([]);
   const [foodsLoading, setFoodsLoading] = useState(true);
@@ -117,13 +120,15 @@ export default function InRoomDiningPage() {
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [showOrderHistory, setShowOrderHistory] = useState(false);
 
-  // 1. Verify active in-house stay
+  // 1. Verify active checked-in stay covering today + load hotel info
   useEffect(() => {
     let isMounted = true;
+    void safeLoad(() => getHotelInfo(), DEFAULT_HOTEL_INFO).then((info) => {
+      if (isMounted) setHotelInfo(info);
+    });
     if (!authLoading && isAuthenticated) {
       setStayChecking(true);
-      apiFetch("/api/food/active-stay")
-        .then((res) => (res.ok ? res.json() : null))
+      void checkActiveInHouseStay()
         .then((data) => {
           if (isMounted) {
             setActiveStay(data);
@@ -134,6 +139,7 @@ export default function InRoomDiningPage() {
           if (isMounted) setStayChecking(false);
         });
     } else if (!authLoading && !isAuthenticated) {
+      setActiveStay(null);
       setStayChecking(false);
     }
     return () => {
@@ -304,28 +310,29 @@ export default function InRoomDiningPage() {
         </div>
         <h1 className="text-2xl font-bold text-foreground">In-Room Dining Service</h1>
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-          Our 24/7 gourmet in-room culinary service is exclusively available for verified guests currently staying at Hotel Velora.
+          Our 24/7 gourmet in-room culinary service is exclusively available for guests who have a current reservation covering today and are checked in at {hotelInfo.hotelName}.
         </p>
         <div className="mt-6 p-4 rounded-xl border border-border bg-card text-left space-y-2 text-xs text-muted-foreground">
           <p className="font-semibold text-foreground flex items-center gap-1.5 text-sm">
             <Building className="size-4 text-primary" />
-            How to access in-room dining:
+            Eligibility Requirements:
           </p>
-          <p>1. Book a room with us or check in to your confirmed reservation.</p>
-          <p>2. Once your stay begins, this menu will unlock automatically with direct room delivery and flexible billing.</p>
+          <p>1. Your reservation dates must cover today&apos;s date.</p>
+          <p>2. Your booking status must be checked in by our Front Desk team.</p>
+          <p>3. Once checked in, this menu unlocks automatically with direct room delivery and folio billing.</p>
         </div>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href="/rooms"
-            className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition"
-          >
-            Explore Rooms & Suites
-          </Link>
-          <Link
-            href="/profile"
+            href="/dining"
             className="px-5 py-2.5 rounded-xl border border-border bg-secondary text-secondary-foreground font-semibold text-sm hover:bg-secondary/80 transition"
           >
-            View My Profile & Bookings
+            Browse Public Dining Menu
+          </Link>
+          <Link
+            href="/bookings"
+            className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition"
+          >
+            View My Bookings
           </Link>
         </div>
       </main>
@@ -398,7 +405,7 @@ export default function InRoomDiningPage() {
             <div className="py-6 text-center text-muted-foreground text-xs">Loading orders...</div>
           ) : orders.length === 0 ? (
             <p className="text-xs text-muted-foreground py-4 text-center">
-              You haven't placed any in-room dining orders for this stay yet.
+              You haven&apos;t placed any in-room dining orders for this stay yet.
             </p>
           ) : (
             <div className="space-y-3">

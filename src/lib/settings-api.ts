@@ -9,6 +9,21 @@ export interface HeroSettingResponse {
   message?: string;
 }
 
+export interface DirectDepartmentContact {
+  title: string;
+  description: string;
+  phone: string;
+  email: string;
+}
+
+export interface HotelSocialLinks {
+  instagram: string;
+  facebook: string;
+  twitter: string;
+  linkedin: string;
+  youtube: string;
+}
+
 export interface HotelInfoResponse {
   hotelName: string;
   tagline: string;
@@ -18,6 +33,16 @@ export interface HotelInfoResponse {
   checkInTime: string;
   checkOutTime: string;
   currency: string;
+  frontDeskPhone?: string;
+  frontDeskEmail?: string;
+  privacyEmail?: string;
+  supportEmail?: string;
+  fallbackGuestEmail?: string;
+  fallbackGuestPhone?: string;
+  frontDeskHours?: string;
+  conciergeHours?: string;
+  directDepartments?: DirectDepartmentContact[];
+  socialLinks?: HotelSocialLinks;
 }
 
 export interface OfferItem {

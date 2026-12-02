@@ -1,6 +1,10 @@
 import { apiFetch } from "@/lib/api";
 import { normalizeToBdAmPm } from "@/lib/date-utils";
-import type { HotelInfoResponse } from "@/lib/settings-api";
+import type {
+  DirectDepartmentContact,
+  HotelInfoResponse,
+  HotelSocialLinks,
+} from "@/lib/settings-api";
 import type { Room, RoomSummaryCounts } from "@/types/room";
 
 export interface PublicRoomType {
@@ -48,6 +52,35 @@ export interface PublicRoomsOverview {
   summaryCounts?: RoomSummaryCounts;
 }
 
+export const DEFAULT_DIRECT_DEPARTMENTS: DirectDepartmentContact[] = [
+  {
+    title: "Front Desk & Support",
+    description: "Available 24/7 for guest assistance and check-in inquiries.",
+    phone: "+880 1700-000001",
+    email: "frontdesk@velorahotels.com",
+  },
+  {
+    title: "Concierge Services",
+    description: "Airport transfers, local tours, and customized guest itineraries.",
+    phone: "+880 1700-000002",
+    email: "concierge@velorahotels.com",
+  },
+  {
+    title: "Events & Catering",
+    description: "Dedicated team for corporate conferences, weddings, and private galas.",
+    phone: "+880 1700-000003",
+    email: "events@velorahotels.com",
+  },
+];
+
+export const DEFAULT_SOCIAL_LINKS: HotelSocialLinks = {
+  instagram: "https://instagram.com",
+  facebook: "https://facebook.com",
+  twitter: "https://x.com",
+  linkedin: "https://linkedin.com",
+  youtube: "",
+};
+
 export const DEFAULT_HOTEL_INFO: HotelInfoResponse = {
   hotelName: "Hotel Velora",
   tagline: "Luxury Sanctuary & Unrivaled Hospitality",
@@ -57,7 +90,41 @@ export const DEFAULT_HOTEL_INFO: HotelInfoResponse = {
   checkInTime: "2:00 PM",
   checkOutTime: "12:00 PM",
   currency: "BDT",
+  frontDeskPhone: "+880 1700-000001",
+  frontDeskEmail: "frontdesk@velorahotels.com",
+  privacyEmail: "privacy@velorahotels.com",
+  supportEmail: "staff@hotelvelora.com",
+  fallbackGuestEmail: "guest@velorahotels.com",
+  fallbackGuestPhone: "+880 1700-000000",
+  frontDeskHours: "Front Desk: 24 Hours / 7 Days",
+  conciergeHours: "Concierge: 7:00 AM – 10:00 PM",
+  directDepartments: DEFAULT_DIRECT_DEPARTMENTS,
+  socialLinks: DEFAULT_SOCIAL_LINKS,
 };
+
+export interface ActiveInHouseStay {
+  isInHotel: boolean;
+  bookingId?: string;
+  roomNumber?: string;
+  roomName?: string;
+  checkIn?: string;
+  checkOut?: string;
+  guestName?: string;
+}
+
+export async function checkActiveInHouseStay(): Promise<ActiveInHouseStay> {
+  try {
+    const res = await apiFetch("/api/food/active-stay", {
+      method: "GET",
+      cache: "no-store",
+    });
+    if (!res.ok) return { isInHotel: false };
+    const data = (await res.json()) as Partial<ActiveInHouseStay>;
+    return { isInHotel: Boolean(data?.isInHotel), ...data };
+  } catch {
+    return { isInHotel: false };
+  }
+}
 
 export function formatTime12Hour(value: string | undefined): string {
   return normalizeToBdAmPm(value, "2:00 PM");

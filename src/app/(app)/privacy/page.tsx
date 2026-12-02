@@ -9,6 +9,7 @@ import {
   CreditCard,
   FileText,
 } from "lucide-react";
+import { PrivacyOfficerContact } from "@/components/shared/privacy-officer-contact";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | Velora Hotels & Suites",
@@ -134,7 +135,7 @@ export default function PrivacyPolicyPage() {
           <div>
             <h3 className="font-bold text-foreground text-sm">Questions or Data Inquiries?</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Contact our privacy officer at privacy@velorahotels.com or visit our Front Desk.
+              <PrivacyOfficerContact />
             </p>
           </div>
           <div className="flex items-center gap-3">

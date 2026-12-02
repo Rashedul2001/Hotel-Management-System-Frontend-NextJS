@@ -16,7 +16,9 @@ import { PublicPageHeader } from "@/components/shared/public-page-header";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getGalleryImages, type GalleryImageItem } from "@/lib/gallery-api";
+import { useAuth } from "@/providers/AuthContext";
 import {
+  checkActiveInHouseStay,
   DEFAULT_HOTEL_INFO,
   getPublicFoodCategories,
   getPublicFoodMenu,
@@ -31,6 +33,9 @@ const FALLBACK_FOOD_IMG =
   "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1000&q=85";
 
 export default function DiningShowcasePage() {
+  const { isAuthenticated } = useAuth();
+  const [stayStatus, setStayStatus] = useState(false);
+  const isCheckedInToday = isAuthenticated && stayStatus;
   const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
   const [menuItems, setMenuItems] = useState<PublicFoodItem[]>([]);
   const [categoryGroups, setCategoryGroups] = useState<PublicFoodCategoryGroup[]>([]);
@@ -39,6 +44,19 @@ export default function DiningShowcasePage() {
   const [dietFilter, setDietFilter] = useState<"all" | "veg" | "spicy">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated) {
+      return;
+    }
+    void checkActiveInHouseStay().then((stay) => {
+      if (active) setStayStatus(Boolean(stay.isInHotel));
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     let active = true;
@@ -104,13 +122,23 @@ export default function DiningShowcasePage() {
         subtitle="Explore dishes freshly prepared in our hotel kitchen — crafted for relaxed dining or delivered warm to your suite anytime during your stay."
         actions={
           <>
-            <Link
-              href="/dining/in-room"
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
-            >
-              Order In-Room Dining
-              <ArrowRight className="size-3.5" />
-            </Link>
+            {isCheckedInToday ? (
+              <Link
+                href="/dining/in-room"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
+              >
+                Order In-Room Dining
+                <ArrowRight className="size-3.5" />
+              </Link>
+            ) : (
+              <Link
+                href={isAuthenticated ? "/bookings" : "/rooms"}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
+              >
+                {isAuthenticated ? "Check My Stay Status" : "Book a Stay to Order"}
+                <ArrowRight className="size-3.5" />
+              </Link>
+            )}
             <Link
               href="/contact"
               className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-xs font-semibold text-foreground transition hover:bg-muted"
@@ -313,13 +341,19 @@ export default function DiningShowcasePage() {
                     <Clock className="size-3.5 text-primary" />
                     Prep ~{dish.preparationTimeMinutes || 20} mins
                   </span>
-                  <Link
-                    href="/dining/in-room"
-                    className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-                  >
-                    Order to Room
-                    <ArrowRight className="size-3" />
-                  </Link>
+                  {isCheckedInToday ? (
+                    <Link
+                      href="/dining/in-room"
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      Order to Room
+                      <ArrowRight className="size-3" />
+                    </Link>
+                  ) : (
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      Checked-in guests only
+                    </span>
+                  )}
                 </div>
               </article>
             ))}
@@ -336,19 +370,31 @@ export default function DiningShowcasePage() {
               Checked-In Convenience
             </div>
             <h3 className="font-serif text-2xl sm:text-3xl font-bold">
-              Staying With Us Right Now?
+              {isCheckedInToday ? "Ready to Order to Your Room?" : "Staying With Us Soon?"}
             </h3>
             <p className="text-xs sm:text-sm text-primary-foreground/80 leading-relaxed">
-              Order straight to your room folio or settle on delivery via our digital In-Room Dining portal — tracked live from kitchen preparation to room delivery.
+              {isCheckedInToday
+                ? "Order straight to your room folio or settle on delivery via our digital In-Room Dining portal — tracked live from kitchen preparation to room delivery."
+                : "In-Room Dining unlocks automatically once your reservation covers today's date and our Front Desk completes your check-in."}
             </p>
           </div>
-          <Link
-            href="/dining/in-room"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-background px-6 py-3 text-xs font-semibold text-foreground hover:bg-background/90"
-          >
-            Go to In-Room Dining
-            <ArrowRight className="size-4" />
-          </Link>
+          {isCheckedInToday ? (
+            <Link
+              href="/dining/in-room"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-background px-6 py-3 text-xs font-semibold text-foreground hover:bg-background/90"
+            >
+              Go to In-Room Dining
+              <ArrowRight className="size-4" />
+            </Link>
+          ) : (
+            <Link
+              href={isAuthenticated ? "/bookings" : "/rooms"}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-background px-6 py-3 text-xs font-semibold text-foreground hover:bg-background/90"
+            >
+              {isAuthenticated ? "View My Bookings" : "Explore Rooms & Suites"}
+              <ArrowRight className="size-4" />
+            </Link>
+          )}
         </div>
       </section>
     </div>

@@ -17,7 +17,9 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { PublicPageHeader } from "@/components/shared/public-page-header";
+import { useAuth } from "@/providers/AuthContext";
 import {
+  checkActiveInHouseStay,
   DEFAULT_HOTEL_INFO,
   formatTime12Hour,
   getPublicAmenities,
@@ -31,12 +33,28 @@ import {
 import { getActiveOffers, getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 
 export default function HotelServicesPage() {
+  const { isAuthenticated } = useAuth();
+  const [stayStatus, setStayStatus] = useState(false);
+  const isCheckedInToday = isAuthenticated && stayStatus;
   const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
   const [amenities, setAmenities] = useState<PublicAmenity[]>([]);
   const [foodCategories, setFoodCategories] = useState<PublicFoodCategoryGroup[]>([]);
   const [roomTypes, setRoomTypes] = useState<PublicRoomType[]>([]);
   const [activeOffersCount, setActiveOffersCount] = useState(0);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated) {
+      return;
+    }
+    void checkActiveInHouseStay().then((stay) => {
+      if (active) setStayStatus(Boolean(stay.isInHotel));
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     let active = true;
@@ -71,7 +89,7 @@ export default function HotelServicesPage() {
       title: "24/7 Front Desk & Concierge",
       description: `Express arrival assistance starting at ${formatTime12Hour(
         hotelInfo.checkInTime
-      )}, local transport coordination around Savar and Dhaka, and dedicated phone support at ${hotelInfo.phone}.`,
+      )}, local transport coordination around ${hotelInfo.address}, and dedicated phone support at ${hotelInfo.phone}.`,
       ctaLabel: "Contact Concierge",
       ctaHref: "/contact",
     },
@@ -130,13 +148,23 @@ export default function HotelServicesPage() {
         subtitle="From pre-arrival requests and digital room dining to round-the-clock desk hospitality, discover everything included during your visit."
         actions={
           <>
-            <Link
-              href="/dining/in-room"
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
-            >
-              Order In-Room Dining
-              <ArrowRight className="size-3.5" />
-            </Link>
+            {isCheckedInToday ? (
+              <Link
+                href="/dining/in-room"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
+              >
+                Order In-Room Dining
+                <ArrowRight className="size-3.5" />
+              </Link>
+            ) : (
+              <Link
+                href="/dining"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
+              >
+                Explore Dining Menu
+                <ArrowRight className="size-3.5" />
+              </Link>
+            )}
             <Link
               href="/contact"
               className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-xs font-semibold text-foreground transition hover:bg-muted"

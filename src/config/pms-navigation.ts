@@ -264,15 +264,22 @@ export const PMS_NAVIGATION: NavGroup[] = [
         departmentScopes: ["Restaurant"],
         children: [
           {
-            id: "rest-orders",
-            title: "Room Service Requests",
+            id: "rest-dashboard",
+            title: "Restaurant Dashboard",
             href: "/pms/room-service",
             roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.RESTAURANT_MANAGER, ROLES.STAFF],
             departmentScopes: ["Restaurant"],
           },
           {
+            id: "rest-orders",
+            title: "Room Service Requests",
+            href: "/pms/room-service/orders",
+            roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.RESTAURANT_MANAGER, ROLES.STAFF],
+            departmentScopes: ["Restaurant"],
+          },
+          {
             id: "rest-menu",
-            title: "Menu CRUD",
+            title: "Menu Catalog & F&B",
             href: "/pms/room-service/menu",
             roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.RESTAURANT_MANAGER],
           },
@@ -411,6 +418,7 @@ export const PMS_NAVIGATION: NavGroup[] = [
         roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
         children: [
           { id: "set-hotel", title: "Hotel Information", href: "/pms/settings/hotel-info" },
+          { id: "set-contacts", title: "Departments, Contacts & Social", href: "/pms/settings/contacts" },
           { id: "set-hero", title: "Hero Section Management", href: "/pms/settings/hero" },
           { id: "set-print-template", title: "Confirmation Print Template", href: "/pms/settings/print-template" },
         ],

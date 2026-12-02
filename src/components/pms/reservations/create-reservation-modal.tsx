@@ -27,6 +27,8 @@ import {
 } from "@/components/ui/dialog";
 import { getRooms, type Room } from "@/lib/admin-rooms-api";
 import { createStaffReservation, type StaffCreateBookingInput } from "@/lib/reservations-api";
+import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
+import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
 import { formatBDT } from "@/lib/dashboard-api";
 import { toast } from "sonner";
 
@@ -71,6 +73,13 @@ export function CreateReservationModal({
 }: CreateReservationModalProps) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(false);
+  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
+
+  useEffect(() => {
+    getHotelInfo()
+      .then((info) => setHotelInfo(info))
+      .catch(() => {});
+  }, []);
 
   const initialDates = getInitialDates();
   const {
@@ -180,7 +189,11 @@ export function CreateReservationModal({
         guestName: values.guestName.trim(),
         guestNidNumber: values.guestNidNumber.trim() || undefined,
         guestEmail: cleanEmail,
-        guestPhone: values.guestPhone.trim() || "+880 1700-000000",
+        guestPhone:
+          values.guestPhone.trim() ||
+          hotelInfo.fallbackGuestPhone ||
+          hotelInfo.phone ||
+          DEFAULT_HOTEL_INFO.phone,
         specialRequests: values.specialRequests.trim(),
         arrivalTime: values.arrivalTime.trim(),
         totalPrice: calculatedTotal,

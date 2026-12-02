@@ -23,8 +23,11 @@ import { errorToast, successToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Share2 } from "lucide-react";
 import { BdTimePicker } from "@/components/ui/bd-time-picker";
 import { ConfirmationTemplateTab } from "@/components/pms/settings/confirmation-template-tab";
+import { ContactsSocialTab } from "@/components/pms/settings/contacts-social-tab";
+import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
 import { normalizeToBdAmPm } from "@/lib/date-utils";
 import {
   getHeroSetting,
@@ -36,28 +39,22 @@ import {
   type HotelInfoResponse,
 } from "@/lib/settings-api";
 
-type SettingsTab = "hero" | "hotel" | "template";
+type SettingsTab = "hero" | "hotel" | "contacts" | "template";
 
 function resolveSettingsTab(pathname: string | null): SettingsTab {
   if (pathname?.endsWith("/hotel-info")) return "hotel";
+  if (pathname?.endsWith("/contacts")) return "contacts";
   if (pathname?.endsWith("/print-template")) return "template";
   return "hero";
 }
 
-const DEFAULT_HOTEL_INFO: HotelInfoResponse = {
-  hotelName: "Hotel Velora",
-  tagline: "Luxury Sanctuary & Unrivaled Hospitality",
-  address: "Sobujbag, Savar Bus Stand, Savar, Dhaka, Bangladesh",
-  phone: "+880 1700-000000",
-  email: "concierge@hotelvelora.com",
-  checkInTime: "2:00 PM",
-  checkOutTime: "12:00 PM",
-  currency: "BDT",
-};
-
 export default function SystemConfigurationPage() {
   const pathname = usePathname();
-  const [activeTab, setActiveTab] = useState<SettingsTab>(() => resolveSettingsTab(pathname));
+  const [tabOverride, setTabOverride] = useState<{ path: string | null; tab: SettingsTab } | null>(null);
+  const activeTab =
+    tabOverride && tabOverride.path === pathname
+      ? tabOverride.tab
+      : resolveSettingsTab(pathname);
 
   // Hero Section State
   const [heroData, setHeroData] = useState<HeroSettingResponse | null>(null);
@@ -108,8 +105,11 @@ export default function SystemConfigurationPage() {
   };
 
   useEffect(() => {
-    loadHeroSettings();
-    loadHotelInfo();
+    const t = window.setTimeout(() => {
+      void loadHeroSettings();
+      void loadHotelInfo();
+    }, 0);
+    return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -221,13 +221,14 @@ export default function SystemConfigurationPage() {
         <div className="flex flex-wrap items-center rounded-xl bg-muted/70 p-1 border border-border shrink-0 self-start sm:self-auto">
           <Tabs
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as SettingsTab)}
+            onValueChange={(v) => setTabOverride({ path: pathname, tab: v as SettingsTab })}
           >
             <TabsList className="h-auto bg-transparent p-0 flex flex-wrap gap-0.5">
               {(
                 [
                   { id: "hero", label: "Hero Section Image", icon: ImageIcon },
                   { id: "hotel", label: "Hotel Information", icon: Building },
+                  { id: "contacts", label: "Departments, Contacts & Social", icon: Share2 },
                   { id: "template", label: "Print Template", icon: FileText },
                 ] as const
               ).map((tab) => {
@@ -625,6 +626,16 @@ export default function SystemConfigurationPage() {
       )}
 
       {/* TAB 3: CONFIRMATION PRINT TEMPLATE CONFIGURATION */}
+      {activeTab === "contacts" && (
+        <ContactsSocialTab
+          hotelInfo={hotelInfo}
+          onSaved={(updated) => {
+            setHotelInfo(updated);
+            hotelForm.reset(updated);
+          }}
+        />
+      )}
+
       {activeTab === "template" && (
         <ConfirmationTemplateTab hotelInfo={hotelInfo} />
       )}

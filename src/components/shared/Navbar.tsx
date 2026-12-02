@@ -42,7 +42,7 @@ import NotificationModal from "./NotificationModal";
 import { Skeleton } from "../ui/skeleton";
 import { Bed, UtensilsCrossed } from "lucide-react";
 import { getUnreadNotificationCount } from "@/lib/notifications-api";
-import { apiFetch } from "@/lib/api";
+import { checkActiveInHouseStay } from "@/lib/public-hotel-api";
 
 /* -------------------------------------------------------------------------- */
 /* Navigation                                                                 */
@@ -92,22 +92,26 @@ export function Navbar() {
 
   useEffect(() => {
     let isMounted = true;
-    if (isAuthenticated) {
-      apiFetch("/api/food/active-stay")
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (isMounted && data) setActiveStay(data);
-        })
-        .catch(() => {
-          if (isMounted) setActiveStay(null);
-        });
-    } else {
-      setActiveStay(null);
-    }
+    const refreshActiveStay = () => {
+      if (!isAuthenticated) {
+        if (isMounted) setActiveStay(null);
+        return;
+      }
+      void checkActiveInHouseStay().then((data) => {
+        if (isMounted) setActiveStay(data);
+      });
+    };
+
+    refreshActiveStay();
+    window.addEventListener("velora:notification", refreshActiveStay);
+    window.addEventListener("velora:notifications-updated", refreshActiveStay);
+
     return () => {
       isMounted = false;
+      window.removeEventListener("velora:notification", refreshActiveStay);
+      window.removeEventListener("velora:notifications-updated", refreshActiveStay);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, pathname]);
 
   useEffect(() => {
     if (!isAuthenticated) return;

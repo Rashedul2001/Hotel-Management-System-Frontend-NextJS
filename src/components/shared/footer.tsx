@@ -8,6 +8,7 @@ import {
   FaInstagram,
   FaLinkedinIn,
   FaTwitter,
+  FaYoutube,
 } from "react-icons/fa";
 
 import {
@@ -49,11 +50,12 @@ const FOOTER_LINKS: {
   ],
 };
 
-const SOCIAL_LINKS = [
-  { label: "Instagram", href: "#", icon: FaInstagram },
-  { label: "Facebook", href: "#", icon: FaFacebookF },
-  { label: "Twitter", href: "#", icon: FaTwitter },
-  { label: "LinkedIn", href: "#", icon: FaLinkedinIn },
+const SOCIAL_LINK_DEFS = [
+  { key: "instagram" as const, label: "Instagram", icon: FaInstagram },
+  { key: "facebook" as const, label: "Facebook", icon: FaFacebookF },
+  { key: "twitter" as const, label: "X (Twitter)", icon: FaTwitter },
+  { key: "linkedin" as const, label: "LinkedIn", icon: FaLinkedinIn },
+  { key: "youtube" as const, label: "YouTube", icon: FaYoutube },
 ];
 
 function FooterLinkColumn({ title, links }: { title: string; links: FooterNavItem[] }) {
@@ -80,6 +82,11 @@ function FooterLinkColumn({ title, links }: { title: string; links: FooterNavIte
 export default function Footer() {
   const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
 
+  const activeSocialLinks = SOCIAL_LINK_DEFS.map((def) => ({
+    ...def,
+    href: hotelInfo.socialLinks?.[def.key]?.trim() || "",
+  })).filter((item) => Boolean(item.href));
+
   useEffect(() => {
     let active = true;
     async function loadInfo() {
@@ -87,8 +94,13 @@ export default function Footer() {
       if (active) setHotelInfo(info);
     }
     void loadInfo();
+    const handleUpdate = () => {
+      void loadInfo();
+    };
+    window.addEventListener("velora:hotel-info-updated", handleUpdate);
     return () => {
       active = false;
+      window.removeEventListener("velora:hotel-info-updated", handleUpdate);
     };
   }, []);
 
@@ -159,17 +171,19 @@ export default function Footer() {
 
             {/* Social */}
             <div className="mt-7 flex items-center gap-2">
-              {SOCIAL_LINKS.map((social) => {
+              {activeSocialLinks.map((social) => {
                 const Icon = social.icon;
                 return (
-                  <Link
+                  <a
                     key={social.label}
                     href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     aria-label={social.label}
                     className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary hover:text-primary-foreground"
                   >
                     <Icon size={15} />
-                  </Link>
+                  </a>
                 );
               })}
             </div>

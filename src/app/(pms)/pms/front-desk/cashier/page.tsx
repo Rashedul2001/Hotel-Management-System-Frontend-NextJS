@@ -38,6 +38,9 @@ import {
 } from "@/lib/reservations-api";
 import { formatBDT } from "@/lib/dashboard-api";
 import { formatBdDateTime } from "@/lib/date-utils";
+import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
+import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
+import { PrintBrandHeader } from "@/components/shared/print-brand-header";
 import { toast } from "sonner";
 
 export default function FrontDeskCashierPage() {
@@ -54,6 +57,7 @@ function FrontDeskCashierConsole() {
   const [activeTab, setActiveTab] = useState<"settled" | "pending">("settled");
   const [searchQuery, setSearchQuery] = useState("");
   const [printingTx, setPrintingTx] = useState<CashierTransaction | null>(null);
+  const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
   const receiptPrintRef = useRef<HTMLDivElement>(null);
 
   const triggerReceiptPrint = useReactToPrint({
@@ -96,6 +100,9 @@ function FrontDeskCashierConsole() {
 
   useEffect(() => {
     const t = window.setTimeout(() => void fetchCashierData(), 0);
+    getHotelInfo()
+      .then((info) => setHotelInfo(info))
+      .catch(() => {});
     return () => window.clearTimeout(t);
   }, [fetchCashierData]);
 
@@ -570,11 +577,23 @@ function FrontDeskCashierConsole() {
       {/* Hidden Official Receipt Print Layout (captured cleanly via react-to-print) */}
       <div className="hidden">
         <div ref={receiptPrintRef} className="p-8 max-w-md mx-auto bg-white text-slate-900 font-sans">
-          <div className="text-center border-b-2 border-slate-900 pb-4 mb-5">
-            <h1 className="text-2xl font-black tracking-tight uppercase">Hotel Velora</h1>
-            <p className="text-xs text-slate-600 mt-0.5">Sobujbag, Savar, Dhaka • +880 1700-000001</p>
-            <p className="text-xs font-bold uppercase tracking-widest mt-2 text-slate-800">Official Payment Receipt</p>
-          </div>
+          <PrintBrandHeader
+            hotelName={hotelInfo.hotelName}
+            subtitle="Hotels & Suites"
+            contactLine={`${hotelInfo.address} • ${hotelInfo.frontDeskPhone || hotelInfo.phone}`}
+            compact
+            className="mb-5"
+            rightContent={
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                  Official Payment Receipt
+                </p>
+                <p className="font-mono text-xs font-bold text-slate-900 mt-0.5">
+                  #{printingTx?.transactionId}
+                </p>
+              </div>
+            }
+          />
 
           {printingTx && (
             <div className="space-y-3 text-xs">
@@ -612,7 +631,7 @@ function FrontDeskCashierConsole() {
           )}
 
           <div className="mt-8 pt-4 border-t border-dashed border-slate-300 text-center text-[11px] text-slate-500">
-            <p className="font-semibold text-slate-700">Thank you for staying with Hotel Velora!</p>
+            <p className="font-semibold text-slate-700">Thank you for staying with {hotelInfo.hotelName}!</p>
             <p className="mt-1">Computer-generated cashier receipt. No signature required.</p>
           </div>
         </div>

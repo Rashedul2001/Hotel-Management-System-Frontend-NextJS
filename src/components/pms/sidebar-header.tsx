@@ -33,7 +33,7 @@ export function SidebarHeader({
         title="Hotel Velora PMS"
       >
         <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-transform duration-200 group-hover:scale-105">
-          <Hotel className="size-5" />
+          <span className="font-semibold text-lg hotel-display">V</span>
         </div>
 
         {!isCollapsed && (
