@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
-import { PrintBrandHeader } from "@/components/shared/print-brand-header";
+import { FinancialStatementHeaderTemplate } from "@/templates/print/financial-statement-header-template";
 import { Download, FileSpreadsheet, Printer, RefreshCw } from "lucide-react";
 import {
   downloadCsv,
@@ -125,23 +125,12 @@ export default function OperationsFinancialReportsPage() {
       </div>
 
       <div ref={reportRef} className="space-y-6">
-        <div className="hidden print:block rounded-xl bg-white p-4 text-slate-900">
-          <PrintBrandHeader
-            hotelName={hotelInfo.hotelName}
-            subtitle="Hotels & Suites · Operational Analytics"
-            contactLine={`${hotelInfo.address} • ${hotelInfo.phone} • ${hotelInfo.email}`}
-            rightContent={
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                  Executive Report
-                </p>
-                <p className="text-xs font-semibold text-slate-700 mt-0.5">
-                  {printedDate ? `Printed ${printedDate}` : "Official Statement"}
-                </p>
-              </div>
-            }
-          />
-        </div>
+        <FinancialStatementHeaderTemplate
+          hotelInfo={hotelInfo}
+          subtitle="Hotels & Suites · Operational Analytics"
+          statementLabel="Executive Report"
+          printedDate={printedDate}
+        />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-2xl border border-border bg-card p-5 space-y-2 text-xs">
             <h3 className="text-sm font-bold text-foreground">Financial Performance ({from} to {to})</h3>

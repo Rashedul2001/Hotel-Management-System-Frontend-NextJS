@@ -28,7 +28,7 @@ import {
 import { formatBDT } from "@/lib/dashboard-api";
 import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
-import { PrintBrandHeader } from "@/components/shared/print-brand-header";
+import { GuestFolioInvoiceTemplate } from "@/templates/print/guest-folio-invoice-template";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppSelect } from "@/components/ui/app-select";
@@ -560,80 +560,11 @@ export function BillingFoliosView({
       {/* Printable Invoice Template */}
       <div className="hidden">
         {detail && (
-          <div ref={invoicePrintRef} className="p-8 bg-white text-slate-900 font-sans max-w-2xl mx-auto">
-            <PrintBrandHeader
-              hotelName={hotelInfo.hotelName}
-              subtitle="Hotels & Suites"
-              contactLine={`${hotelInfo.address} • ${hotelInfo.email}`}
-              className="mb-6"
-              rightContent={
-                <div className="text-xs">
-                  <p className="font-bold uppercase tracking-widest text-sm text-slate-900">
-                    Tax Invoice &amp; Guest Folio
-                  </p>
-                  <p className="font-mono mt-1">Ref: {detail.confirmationNumber}</p>
-                  <p>Date: {new Date().toLocaleDateString()}</p>
-                </div>
-              }
-            />
-
-            <div className="grid grid-cols-2 gap-4 text-xs mb-6 bg-slate-50 p-3 rounded-lg border border-slate-200">
-              <div>
-                <p className="font-bold uppercase text-[10px] text-slate-500">Guest Details</p>
-                <p className="font-bold text-sm">{detail.guestName}</p>
-                <p>{detail.guestEmail}</p>
-                <p>{detail.guestPhone}</p>
-              </div>
-              <div className="text-right">
-                <p className="font-bold uppercase text-[10px] text-slate-500">Stay Details</p>
-                <p className="font-bold">Room #{detail.roomNumber} ({detail.roomCategory})</p>
-                <p>{detail.checkInDate} to {detail.checkOutDate} ({detail.nights} nights)</p>
-                <p>Status: {detail.summary.paymentStatus}</p>
-              </div>
-            </div>
-
-            <table className="w-full text-xs border-collapse mb-6">
-              <thead>
-                <tr className="border-b-2 border-slate-800 text-left">
-                  <th className="py-2">Description</th>
-                  <th className="py-2">Category</th>
-                  <th className="py-2 text-right">Qty</th>
-                  <th className="py-2 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detail.charges.map((ch) => (
-                  <tr key={ch.id} className="border-b border-slate-200">
-                    <td className="py-2">{ch.description}</td>
-                    <td className="py-2 text-slate-500">{ch.category}</td>
-                    <td className="py-2 text-right">{ch.quantity}</td>
-                    <td className="py-2 text-right font-semibold">৳{ch.amount.toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <div className="ml-auto max-w-xs space-y-1.5 text-xs border-t-2 border-slate-900 pt-3">
-              <div className="flex justify-between">
-                <span>Total Billed Charges:</span>
-                <span className="font-bold">৳{detail.summary.totalCharges.toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Payments &amp; Deposits:</span>
-                <span>৳{detail.summary.totalPaid.toLocaleString()}</span>
-              </div>
-              {detail.summary.totalRefunded > 0 && (
-                <div className="flex justify-between">
-                  <span>Refunds Issued:</span>
-                  <span>-৳{detail.summary.totalRefunded.toLocaleString()}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-base font-black border-t border-slate-300 pt-2">
-                <span>Balance Due:</span>
-                <span>৳{detail.summary.balanceDue.toLocaleString()}</span>
-              </div>
-            </div>
-          </div>
+          <GuestFolioInvoiceTemplate
+            ref={invoicePrintRef}
+            detail={detail}
+            hotelInfo={hotelInfo}
+          />
         )}
       </div>
     </div>

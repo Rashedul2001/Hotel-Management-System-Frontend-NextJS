@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
+import React, { useState, useEffect, useCallback, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ShieldCheck,
   UserPlus,
@@ -17,8 +17,6 @@ import {
   Users,
   Phone,
   CheckCircle2,
-  AlertCircle,
-  MoreVertical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,8 +34,10 @@ import {
 } from "@/lib/users-roles-api";
 import {
   getDepartments,
+  getDesignations,
   getStaffList,
   type Department,
+  type Designation,
   type StaffMember,
 } from "@/lib/staff-api";
 import { UserFormModal } from "@/components/pms/users/user-form-modal";
@@ -47,18 +47,22 @@ import { useAuth } from "@/providers/AuthContext";
 import { ROLES } from "@/lib/roles";
 import { toast } from "sonner";
 
-export default function UsersManagementPage() {
+function UsersManagementContent() {
+  const searchParams = useSearchParams();
+  const roleParam = searchParams.get("role");
   const { user: currentUser } = useAuth();
   const callerIsSuperAdmin = currentUser?.roles?.includes(ROLES.SUPER_ADMIN) ?? false;
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [designations, setDesignations] = useState<Designation[]>([]);
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filters
   const [search, setSearch] = useState("");
-  const [selectedRole, setSelectedRole] = useState("all");
+  const [selectedRoleOverride, setSelectedRoleOverride] = useState<string | null>(null);
+  const selectedRole = selectedRoleOverride ?? (roleParam || "all");
   const [selectedDept, setSelectedDept] = useState("");
 
   // Modals
@@ -80,7 +84,7 @@ export default function UsersManagementPage() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [usersRes, rolesRes, deptsRes, staffRes] = await Promise.all([
+      const [usersRes, rolesRes, deptsRes, desigsRes, staffRes] = await Promise.all([
         getManagedUsers({
           search: search || undefined,
           role: selectedRole !== "all" ? selectedRole : undefined,
@@ -89,12 +93,14 @@ export default function UsersManagementPage() {
         }),
         getRoles(),
         getDepartments(),
-        getStaffList({ limit: 100 }),
+        getDesignations(),
+        getStaffList({ limit: 200 }),
       ]);
 
       setUsers(usersRes.items);
       setRoles(rolesRes);
       setDepartments(deptsRes);
+      setDesignations(desigsRes);
       setStaffList(staffRes.items);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to load user accounts.");
@@ -245,7 +251,7 @@ export default function UsersManagementPage() {
         <div>
           <AppSelect
             value={selectedRole}
-            onValueChange={setSelectedRole}
+            onValueChange={setSelectedRoleOverride}
             options={[
               { value: "all", label: "All Security Roles" },
               ...roles.map((r) => ({ value: r.name, label: r.name })),
@@ -538,6 +544,7 @@ export default function UsersManagementPage() {
         user={editingUser}
         roles={roles}
         departments={departments}
+        designations={designations}
         staffList={staffList}
         onSuccess={loadData}
       />
@@ -570,5 +577,13 @@ export default function UsersManagementPage() {
         isLoading={deleting}
       />
     </div>
+  );
+}
+
+export default function UsersManagementPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-muted-foreground">Loading user accounts...</div>}>
+      <UsersManagementContent />
+    </Suspense>
   );
 }

@@ -11,8 +11,12 @@ export interface ManagedUser {
   departmentId?: string | null;
   departmentName?: string | null;
   departmentCode?: string | null;
+  departmentScope?: string | null;
   linkedStaffId?: string | null;
   linkedStaffCode?: string | null;
+  linkedStaffName?: string | null;
+  linkedStaffStatus?: string | null;
+  designationId?: string | null;
   designationTitle?: string | null;
   isActive: boolean;
   isProtectedSuperAdmin?: boolean;
@@ -37,7 +41,9 @@ export interface CreateManagedUserInput {
   phoneNumber?: string;
   roles?: string[];
   departmentId?: string;
+  designationId?: string;
   linkedStaffId?: string;
+  createStaffProfile?: boolean;
   isActive?: boolean;
 }
 
@@ -46,7 +52,9 @@ export interface UpdateManagedUserInput {
   email: string;
   phoneNumber?: string;
   departmentId?: string;
+  designationId?: string;
   linkedStaffId?: string;
+  unlinkStaff?: boolean;
   isActive?: boolean;
 }
 
@@ -54,6 +62,8 @@ export interface RoleItem {
   id: string;
   name: string;
   description?: string;
+  scopeSummary?: string;
+  capabilities?: string[];
   isSystem: boolean;
   usersCount: number;
 }
@@ -175,48 +185,13 @@ export async function deleteManagedUser(id: string): Promise<{ message: string }
 }
 
 // -------------------------------------------------------------
-// ROLES & PERMISSIONS APIS
+// SYSTEM ROLES API (8 Fixed Roles Only)
 // -------------------------------------------------------------
 
 export async function getRoles(): Promise<RoleItem[]> {
   const res = await apiFetch("/api/roles");
   if (!res.ok) {
     throw new Error(`Failed to fetch roles (${res.status})`);
-  }
-  return res.json();
-}
-
-export async function createRole(data: { name: string; description?: string }): Promise<{ message: string; id: string }> {
-  const res = await apiFetch("/api/roles", {
-    method: "POST",
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Failed to create role (${res.status})`);
-  }
-  return res.json();
-}
-
-export async function updateRole(id: string, data: { name: string; description?: string }): Promise<{ message: string }> {
-  const res = await apiFetch(`/api/roles/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Failed to update role (${res.status})`);
-  }
-  return res.json();
-}
-
-export async function deleteRole(id: string): Promise<{ message: string }> {
-  const res = await apiFetch(`/api/roles/${id}`, {
-    method: "DELETE",
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Failed to delete role (${res.status})`);
   }
   return res.json();
 }

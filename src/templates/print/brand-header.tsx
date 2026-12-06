@@ -2,8 +2,9 @@
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { TemplateSlot } from "./template-slot";
 
-interface PrintBrandHeaderProps {
+export interface PrintBrandHeaderProps {
   hotelName?: string | null;
   subtitle?: string | null;
   contactLine?: string | null;
@@ -11,8 +12,13 @@ interface PrintBrandHeaderProps {
   accentColor?: string;
   compact?: boolean;
   className?: string;
+  showPlaceholders?: boolean;
 }
 
+/**
+ * Shared brand letterhead matching the public Navbar "V" logo lockup.
+ * Used across all printed confirmations, folios, receipts, registration cards, and statements.
+ */
 export function PrintBrandHeader({
   hotelName,
   subtitle = "Hotels & Suites",
@@ -21,6 +27,7 @@ export function PrintBrandHeader({
   accentColor = "#1b5e46",
   compact = false,
   className,
+  showPlaceholders = false,
 }: PrintBrandHeaderProps) {
   const displayName = hotelName?.trim() || "Hotel Velora";
 
@@ -58,17 +65,31 @@ export function PrintBrandHeader({
               )}
               style={{ fontFamily: "var(--font-serif, Georgia, serif)" }}
             >
-              {displayName}
+              <TemplateSlot showPlaceholder={showPlaceholders} token="hotelInfo.hotelName">
+                {displayName}
+              </TemplateSlot>
             </span>
-            {subtitle && (
+            {(subtitle || showPlaceholders) && (
               <span className="mt-1 text-[9px] font-semibold uppercase tracking-[0.26em] text-slate-500">
                 {subtitle}
               </span>
             )}
           </div>
 
-          {contactLine && (
-            <p className="mt-2 text-xs text-slate-600 leading-relaxed">{contactLine}</p>
+          {(contactLine || showPlaceholders) && (
+            <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+              {showPlaceholders ? (
+                <>
+                  <TemplateSlot showPlaceholder token="hotelInfo.address" />
+                  {" • "}
+                  <TemplateSlot showPlaceholder token="hotelInfo.phone" />
+                  {" • "}
+                  <TemplateSlot showPlaceholder token="hotelInfo.email" />
+                </>
+              ) : (
+                contactLine
+              )}
+            </p>
           )}
         </div>
       </div>

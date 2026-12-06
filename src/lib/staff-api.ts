@@ -4,7 +4,9 @@ export interface Department {
   id: string;
   name: string;
   code: string;
+  scopeKey: string;
   description?: string | null;
+  headStaffId?: string | null;
   headOfDepartment?: string | null;
   email?: string | null;
   phone?: string | null;
@@ -22,7 +24,12 @@ export interface Designation {
   title: string;
   departmentId?: string | null;
   departmentName?: string | null;
+  departmentCode?: string | null;
+  departmentScope?: string | null;
   level?: string | null;
+  defaultRole: string;
+  defaultShift?: string | null;
+  isActive: boolean;
   description?: string | null;
   baseSalary?: number | null;
   staffCount: number;
@@ -42,8 +49,11 @@ export interface StaffMember {
   departmentId?: string | null;
   departmentName?: string | null;
   departmentCode?: string | null;
+  departmentScope?: string | null;
   designationId?: string | null;
   designationTitle?: string | null;
+  designationLevel?: string | null;
+  designationDefaultRole?: string | null;
   employmentType: "Full-time" | "Part-time" | "Contract" | "Intern" | "Seasonal" | string;
   status: "Active" | "On Leave" | "Probation" | "Suspended" | "Terminated" | string;
   hireDate: string;
@@ -51,6 +61,8 @@ export interface StaffMember {
   salary?: number | null;
   bonusAllowance?: number;
   deductions?: number;
+  netSalary?: number;
+  isSalaryRedacted?: boolean;
   paymentMethod?: string | null;
   bankName?: string | null;
   bankAccountNumber?: string | null;
@@ -64,6 +76,10 @@ export interface StaffMember {
   notes?: string | null;
   userId?: string | null;
   userEmail?: string | null;
+  userFullName?: string | null;
+  hasPortalAccess?: boolean;
+  roles?: string[];
+  isAccountActive?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,6 +99,25 @@ export interface StaffListResponse {
   page: number;
   limit: number;
   items: StaffMember[];
+}
+
+export interface StaffPayslip {
+  id: string;
+  payPeriod: string;
+  baseSalary: number;
+  bonus: number;
+  deductions: number;
+  netAmount: number;
+  paymentMethod: string;
+  status: string;
+  notes?: string | null;
+  paidAt: string;
+}
+
+export interface MyStaffProfileResponse {
+  linked: boolean;
+  staff: StaffMember | null;
+  payslips: StaffPayslip[];
 }
 
 export interface CreateStaffInput {
@@ -114,12 +149,16 @@ export interface CreateStaffInput {
   userId?: string;
   role?: string;
   password?: string;
+  createUserAccount?: boolean;
+  unlinkUser?: boolean;
 }
 
 export interface CreateDepartmentInput {
   name: string;
   code: string;
+  scopeKey?: string;
   description?: string;
+  headStaffId?: string;
   headOfDepartment?: string;
   email?: string;
   phone?: string;
@@ -132,6 +171,9 @@ export interface CreateDesignationInput {
   title: string;
   departmentId?: string;
   level?: string;
+  defaultRole?: string;
+  defaultShift?: string;
+  isActive?: boolean;
   description?: string;
   baseSalary?: number;
 }
@@ -140,12 +182,21 @@ export interface CreateDesignationInput {
 // STAFF APIS
 // -------------------------------------------------------------
 
+export async function getMyStaffProfile(): Promise<MyStaffProfileResponse> {
+  const res = await apiFetch("/api/staff/me");
+  if (!res.ok) {
+    throw new Error(`Failed to fetch your HR profile (${res.status})`);
+  }
+  return res.json();
+}
+
 export async function getStaffList(params?: {
   search?: string;
   departmentId?: string;
   status?: string;
   employmentType?: string;
   shift?: string;
+  unlinkedOnly?: boolean;
   page?: number;
   limit?: number;
 }): Promise<StaffListResponse> {
@@ -155,6 +206,7 @@ export async function getStaffList(params?: {
   if (params?.status) query.set("status", params.status);
   if (params?.employmentType) query.set("employmentType", params.employmentType);
   if (params?.shift) query.set("shift", params.shift);
+  if (params?.unlinkedOnly) query.set("unlinkedOnly", "true");
   if (params?.page) query.set("page", params.page.toString());
   if (params?.limit) query.set("limit", params.limit.toString());
 
@@ -181,7 +233,9 @@ export async function getStaffById(id: string): Promise<StaffMember> {
   return res.json();
 }
 
-export async function createStaff(data: CreateStaffInput): Promise<{ message: string; id: string; staffCode: string }> {
+export async function createStaff(
+  data: CreateStaffInput
+): Promise<{ message: string; id: string; staffCode: string; userId?: string | null; temporaryPassword?: string | null }> {
   const res = await apiFetch("/api/staff", {
     method: "POST",
     body: JSON.stringify(data),
@@ -193,7 +247,10 @@ export async function createStaff(data: CreateStaffInput): Promise<{ message: st
   return res.json();
 }
 
-export async function updateStaff(id: string, data: Partial<CreateStaffInput>): Promise<{ message: string }> {
+export async function updateStaff(
+  id: string,
+  data: Partial<CreateStaffInput>
+): Promise<{ message: string; userId?: string | null; temporaryPassword?: string | null }> {
   const res = await apiFetch(`/api/staff/${id}`, {
     method: "PUT",
     body: JSON.stringify(data),
@@ -236,6 +293,18 @@ export async function updateStaffShift(id: string, shift: string): Promise<{ mes
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.message || `Failed to update shift (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function linkStaffUser(id: string, userId?: string | null): Promise<{ message: string; userId?: string | null }> {
+  const res = await apiFetch(`/api/staff/${id}/link-user`, {
+    method: "POST",
+    body: JSON.stringify({ userId: userId || null }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Failed to link user account (${res.status})`);
   }
   return res.json();
 }
@@ -299,8 +368,12 @@ export async function deleteDepartment(id: string): Promise<{ message: string }>
 // DESIGNATIONS APIS
 // -------------------------------------------------------------
 
-export async function getDesignations(departmentId?: string): Promise<Designation[]> {
-  const url = departmentId ? `/api/departments/designations?departmentId=${encodeURIComponent(departmentId)}` : "/api/departments/designations";
+export async function getDesignations(departmentId?: string, activeOnly?: boolean): Promise<Designation[]> {
+  const query = new URLSearchParams();
+  if (departmentId) query.set("departmentId", departmentId);
+  if (activeOnly) query.set("activeOnly", "true");
+  const qs = query.toString();
+  const url = qs ? `/api/departments/designations?${qs}` : "/api/departments/designations";
   const res = await apiFetch(url);
   if (!res.ok) {
     throw new Error(`Failed to fetch designations (${res.status})`);

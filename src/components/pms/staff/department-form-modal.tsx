@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { AppSelect } from "@/components/ui/app-select";
 import {
   Dialog,
   DialogContent,
@@ -17,20 +18,25 @@ import {
   createDepartment,
   updateDepartment,
   type Department,
+  type StaffMember,
 } from "@/lib/staff-api";
+import { DEPARTMENT_SCOPE_OPTIONS } from "@/lib/roles";
 import { toast } from "sonner";
 
 interface DepartmentFormModalProps {
   open: boolean;
   onClose: () => void;
   department?: Department | null;
+  staffList?: StaffMember[];
   onSuccess: () => void;
 }
 
 type DepartmentFormValues = {
   name: string;
   code: string;
+  scopeKey: string;
   description: string;
+  headStaffId: string;
   headOfDepartment: string;
   email: string;
   phone: string;
@@ -43,6 +49,7 @@ export function DepartmentFormModal({
   open,
   onClose,
   department,
+  staffList = [],
   onSuccess,
 }: DepartmentFormModalProps) {
   const isEdit = Boolean(department);
@@ -51,7 +58,9 @@ export function DepartmentFormModal({
     defaultValues: {
       name: "",
       code: "",
+      scopeKey: "General",
       description: "",
+      headStaffId: "",
       headOfDepartment: "",
       email: "",
       phone: "",
@@ -67,7 +76,9 @@ export function DepartmentFormModal({
       form.reset({
         name: department.name || "",
         code: department.code || "",
+        scopeKey: department.scopeKey || "General",
         description: department.description || "",
+        headStaffId: department.headStaffId || "",
         headOfDepartment: department.headOfDepartment || "",
         email: department.email || "",
         phone: department.phone || "",
@@ -79,7 +90,9 @@ export function DepartmentFormModal({
       form.reset({
         name: "",
         code: "",
+        scopeKey: "General",
         description: "",
+        headStaffId: "",
         headOfDepartment: "",
         email: "",
         phone: "",
@@ -90,6 +103,31 @@ export function DepartmentFormModal({
     }
   }, [department, open, form]);
 
+  const sortedStaff = [...staffList].sort((a, b) => {
+    const aInDept = department?.id && a.departmentId === department.id ? 0 : 1;
+    const bInDept = department?.id && b.departmentId === department.id ? 0 : 1;
+    if (aInDept !== bInDept) return aInDept - bInDept;
+    return a.fullName.localeCompare(b.fullName);
+  });
+
+  const headStaffOptions = [
+    { value: "", label: "Unassigned / Enter custom name below" },
+    ...sortedStaff.map((s) => ({
+      value: s.id,
+      label: `${s.fullName} (${s.staffCode}${s.departmentCode ? ` • ${s.departmentCode}` : ""}${s.designationTitle ? ` - ${s.designationTitle}` : ""})`,
+    })),
+  ];
+
+  const handleHeadStaffChange = (staffId: string) => {
+    form.setValue("headStaffId", staffId);
+    if (staffId) {
+      const match = staffList.find((s) => s.id === staffId);
+      if (match) {
+        form.setValue("headOfDepartment", match.fullName);
+      }
+    }
+  };
+
   const handleSubmit = async (values: DepartmentFormValues) => {
     if (!values.name.trim() || !values.code.trim()) {
       toast.error("Department Name and Code are required.");
@@ -99,7 +137,9 @@ export function DepartmentFormModal({
     const payload = {
       name: values.name.trim(),
       code: values.code.trim().toUpperCase(),
+      scopeKey: values.scopeKey || "General",
       description: values.description.trim() || undefined,
+      headStaffId: values.headStaffId || undefined,
       headOfDepartment: values.headOfDepartment.trim() || undefined,
       email: values.email.trim() || undefined,
       phone: values.phone.trim() || undefined,
@@ -130,7 +170,7 @@ export function DepartmentFormModal({
         if (!nextOpen && !form.formState.isSubmitting) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-lg rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
         <div className="flex items-center gap-3 pb-4 border-b border-border pr-8">
           <div className="p-2 rounded-xl bg-primary/10 text-primary">
             <Building2 className="w-5 h-5" />
@@ -140,7 +180,7 @@ export function DepartmentFormModal({
               {isEdit ? `Edit Department (${department?.code})` : "Create New Department"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Configure operational department info, leadership, and budget allocation.
+              Configure operational department info, access scope, leadership, and budget allocation.
             </DialogDescription>
           </div>
         </div>
@@ -163,7 +203,7 @@ export function DepartmentFormModal({
                 render={({ field }) => (
                   <Input
                     required
-                    placeholder="e.g. FD"
+                    placeholder="e.g. FDO"
                     value={field.value}
                     onChange={(e) => field.onChange(e.target.value.toUpperCase())}
                   />
@@ -173,11 +213,44 @@ export function DepartmentFormModal({
           </div>
 
           <div>
-            <label className="text-xs font-medium text-foreground mb-1 block">Head of Department / Director</label>
-            <Input
-              placeholder="e.g. Eleanor Vance"
-              {...form.register("headOfDepartment")}
+            <label className="text-xs font-medium text-foreground mb-1 block">Operational Access Scope *</label>
+            <Controller
+              control={form.control}
+              name="scopeKey"
+              render={({ field }) => (
+                <AppSelect
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  options={[...DEPARTMENT_SCOPE_OPTIONS]}
+                  className="h-9 rounded-md px-3 text-sm"
+                />
+              )}
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-medium text-foreground mb-1 block">Department Head (Linked Staff)</label>
+              <Controller
+                control={form.control}
+                name="headStaffId"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={handleHeadStaffChange}
+                    options={headStaffOptions}
+                    className="h-9 rounded-md px-3 text-sm"
+                  />
+                )}
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-foreground mb-1 block">Display Head Name</label>
+              <Input
+                placeholder="e.g. Eleanor Vance"
+                {...form.register("headOfDepartment")}
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -217,7 +290,7 @@ export function DepartmentFormModal({
           </div>
 
           <div>
-            <label className="text-xs font-medium text-foreground mb-1 block">Description & Scope</label>
+            <label className="text-xs font-medium text-foreground mb-1 block">Description &amp; Scope</label>
             <Textarea
               rows={2}
               placeholder="Brief description of department duties and responsibilities..."

@@ -20,12 +20,12 @@ import {
   Users,
   AlertCircle,
   FileText,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppSelect } from "@/components/ui/app-select";
 import {
   getStaffList,
-  getStaffById,
   getDepartments,
   getDesignations,
   updateStaffStatus,
@@ -35,11 +35,18 @@ import {
 } from "@/lib/staff-api";
 import { StaffFormModal } from "@/components/pms/staff/staff-form-modal";
 import { formatBDT } from "@/lib/dashboard-api";
+import { useAuth } from "@/providers/AuthContext";
+import { ROLES } from "@/lib/roles";
+import { isAdminRole } from "@/lib/role-utils";
 import { toast } from "sonner";
 
 function EmployeeProfilesContent() {
   const searchParams = useSearchParams();
   const requestedId = searchParams.get("id");
+  const { user: currentUser } = useAuth();
+  const userRoles = currentUser?.roles ?? [];
+  const isAdmin = isAdminRole(userRoles);
+  const canViewSalary = isAdmin || userRoles.includes(ROLES.FINANCE_MANAGER);
 
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
@@ -52,7 +59,7 @@ function EmployeeProfilesContent() {
     try {
       setLoading(true);
       const [listRes, deptsRes, desigsRes] = await Promise.all([
-        getStaffList({ limit: 100 }),
+        getStaffList({ limit: 200 }),
         getDepartments(),
         getDesignations(),
       ]);
@@ -62,25 +69,28 @@ function EmployeeProfilesContent() {
       setDesignations(desigsRes);
 
       if (listRes.items.length > 0) {
-        if (requestedId) {
-          const found = listRes.items.find((s) => s.id === requestedId);
-          setSelectedStaff(found || listRes.items[0]);
-        } else if (!selectedStaff) {
-          setSelectedStaff(listRes.items[0]);
-        } else {
-          const refreshed = listRes.items.find((s) => s.id === selectedStaff.id);
-          setSelectedStaff(refreshed || listRes.items[0]);
-        }
+        setSelectedStaff((prev) => {
+          if (requestedId) {
+            return listRes.items.find((s) => s.id === requestedId) || listRes.items[0];
+          }
+          if (prev) {
+            return listRes.items.find((s) => s.id === prev.id) || listRes.items[0];
+          }
+          return listRes.items[0];
+        });
+      } else {
+        setSelectedStaff(null);
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to load profiles.");
     } finally {
       setLoading(false);
     }
-  }, [requestedId, selectedStaff]);
+  }, [requestedId]);
 
   useEffect(() => {
-    loadData();
+    const t = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(t);
   }, [loadData]);
 
   const handleStatusChange = async (newStatus: string) => {
@@ -122,7 +132,7 @@ function EmployeeProfilesContent() {
             Refresh
           </Button>
 
-          {selectedStaff && (
+          {isAdmin && selectedStaff && (
             <Button size="sm" onClick={() => setFormOpen(true)} className="gap-2">
               <Edit className="w-4 h-4" />
               Edit Profile
@@ -214,23 +224,29 @@ function EmployeeProfilesContent() {
                     </div>
                   </div>
 
-                  {/* Status Dropdown */}
+                  {/* Status Display / Dropdown */}
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-muted-foreground">Status:</span>
-                    <div className="w-32">
-                      <AppSelect
-                        value={selectedStaff.status}
-                        onValueChange={handleStatusChange}
-                        options={[
-                          { value: "Active", label: "Active" },
-                          { value: "On Leave", label: "On Leave" },
-                          { value: "Probation", label: "Probation" },
-                          { value: "Suspended", label: "Suspended" },
-                          { value: "Terminated", label: "Terminated" },
-                        ]}
-                        className="h-8 rounded-lg px-2.5 text-xs font-semibold shadow-sm"
-                      />
-                    </div>
+                    {isAdmin ? (
+                      <div className="w-32">
+                        <AppSelect
+                          value={selectedStaff.status}
+                          onValueChange={handleStatusChange}
+                          options={[
+                            { value: "Active", label: "Active" },
+                            { value: "On Leave", label: "On Leave" },
+                            { value: "Probation", label: "Probation" },
+                            { value: "Suspended", label: "Suspended" },
+                            { value: "Terminated", label: "Terminated" },
+                          ]}
+                          className="h-8 rounded-lg px-2.5 text-xs font-semibold shadow-sm"
+                        />
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-card border border-border text-foreground">
+                        {selectedStaff.status}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -281,7 +297,11 @@ function EmployeeProfilesContent() {
                     <div>
                       <span className="text-xs text-muted-foreground block">Monthly Salary</span>
                       <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                        {selectedStaff.salary ? formatBDT(selectedStaff.salary) : "—"}
+                        {!canViewSalary || selectedStaff.isSalaryRedacted
+                          ? "Restricted"
+                          : selectedStaff.salary
+                          ? formatBDT(selectedStaff.salary)
+                          : "—"}
                       </span>
                     </div>
                     <div>
@@ -315,6 +335,53 @@ function EmployeeProfilesContent() {
                   </div>
                 </div>
 
+                {/* Portal Account & Role Connectivity */}
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-primary" />
+                    System Portal Account & Role Connectivity
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-muted/30 border border-border">
+                    <div>
+                      <span className="text-xs text-muted-foreground block">Portal Login Status</span>
+                      <span className="text-sm font-semibold text-foreground">
+                        {selectedStaff.hasPortalAccess
+                          ? selectedStaff.isAccountActive === false
+                            ? "Linked (Disabled)"
+                            : "Linked & Active"
+                          : "No Portal Account"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground block">Linked User Email</span>
+                      <span className="text-sm font-semibold text-foreground">
+                        {selectedStaff.userEmail || "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground block">Assigned System Roles</span>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {selectedStaff.roles && selectedStaff.roles.length > 0 ? (
+                          selectedStaff.roles.map((r) => (
+                            <span
+                              key={r}
+                              className="text-xs font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20"
+                            >
+                              {r}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            {selectedStaff.designationDefaultRole
+                              ? `Default: ${selectedStaff.designationDefaultRole}`
+                              : "—"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Internal HR Remarks */}
                 {selectedStaff.notes && (
                   <div>
@@ -338,14 +405,16 @@ function EmployeeProfilesContent() {
       </div>
 
       {/* Staff Form Modal */}
-      <StaffFormModal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        staff={selectedStaff}
-        departments={departments}
-        designations={designations}
-        onSuccess={loadData}
-      />
+      {isAdmin && (
+        <StaffFormModal
+          open={formOpen}
+          onClose={() => setFormOpen(false)}
+          staff={selectedStaff}
+          departments={departments}
+          designations={designations}
+          onSuccess={loadData}
+        />
+      )}
     </div>
   );
 }

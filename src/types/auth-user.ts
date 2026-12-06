@@ -7,5 +7,10 @@ export interface AuthUser {
   roles: string[];
   departmentId?: string | null;
   department?: string | null;
+  departmentCode?: string | null;
+  departmentScope?: string | null;
+  staffId?: string | null;
+  staffCode?: string | null;
+  designationTitle?: string | null;
   providers?: string[];
 }

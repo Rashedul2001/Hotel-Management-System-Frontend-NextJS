@@ -49,13 +49,19 @@ export function AssignRolesModal({
   const toggleRole = (roleName: string) => {
     if (selectedRoles.includes(roleName)) {
       setSelectedRoles(selectedRoles.filter((r) => r !== roleName));
+    } else if (roleName === ROLES.GUEST) {
+      setSelectedRoles([ROLES.GUEST]);
     } else {
-      setSelectedRoles([...selectedRoles, roleName]);
+      setSelectedRoles([...selectedRoles.filter((r) => r !== ROLES.GUEST), roleName]);
     }
   };
 
   const handleSave = async () => {
     if (!user) return;
+    if (selectedRoles.length === 0) {
+      toast.error("Please assign at least one system role.");
+      return;
+    }
     try {
       setSaving(true);
       await assignUserRoles(user.id, selectedRoles);
@@ -84,8 +90,8 @@ export function AssignRolesModal({
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <DialogTitle className="text-base font-semibold text-foreground">Assign Security Roles</DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground truncate max-w-[220px]">
+                <DialogTitle className="text-base font-semibold text-foreground">Assign System Roles</DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground truncate max-w-[260px]">
                   {user.fullName} ({user.email})
                 </DialogDescription>
               </div>
@@ -107,20 +113,20 @@ export function AssignRolesModal({
                     <div className="pr-3">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-foreground">{r.name}</span>
-                        {r.isSystem && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted font-medium text-muted-foreground">
-                            System
-                          </span>
-                        )}
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted font-medium text-muted-foreground">
+                          System Role
+                        </span>
                       </div>
                       {r.description && (
                         <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                           {r.description}
                         </p>
                       )}
-                      <span className="text-[11px] text-primary/80 font-medium mt-1 inline-block">
-                        {r.isSystem ? "Core System Role" : "Custom Role"}
-                      </span>
+                      {r.scopeSummary && (
+                        <span className="text-[11px] text-primary/80 font-medium mt-1 inline-block">
+                          {r.scopeSummary}
+                        </span>
+                      )}
                     </div>
                     <div
                       className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
@@ -140,7 +146,7 @@ export function AssignRolesModal({
               <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
                 Cancel
               </Button>
-              <Button onClick={handleSave} disabled={saving} className="gap-2">
+              <Button onClick={handleSave} disabled={saving || selectedRoles.length === 0} className="gap-2">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
                 Save Role Assignments
               </Button>

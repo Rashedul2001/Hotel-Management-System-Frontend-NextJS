@@ -14,7 +14,7 @@ export function SidebarHeader({
 }) {
   const { isCollapsed } = useSidebar();
   const { user } = useAuth();
-  const homeHref = getDefaultPmsHomeRoute(user?.roles ?? [], user?.department);
+  const homeHref = getDefaultPmsHomeRoute(user?.roles ?? [], user?.department, user?.departmentScope);
 
   return (
     <div

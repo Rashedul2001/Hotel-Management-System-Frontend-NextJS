@@ -234,3 +234,80 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* Velora Hero Loading Skeleton & Corner-to-Corner Glowlight Bar */
+
+@keyframes velora-corner-glow {
+  0% {
+    transform: rotate(38deg) translate3d(-75%, 0, 0);
+  }
+  100% {
+    transform: rotate(38deg) translate3d(75%, 0, 0);
+  }
+}
+
+.velora-hero-skeleton {
+  background-color: color-mix(in oklab, var(--primary) 26%, var(--background));
+  background-image:
+    radial-gradient(
+      circle at 18% 24%,
+      color-mix(in oklab, var(--accent) 34%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at 84% 76%,
+      color-mix(in oklab, var(--primary) 52%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--primary) 44%, var(--secondary)) 0%,
+      color-mix(in oklab, var(--secondary) 72%, var(--background)) 48%,
+      color-mix(in oklab, var(--primary) 56%, var(--background)) 100%
+    );
+}
+
+.dark .velora-hero-skeleton {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      circle at 18% 24%,
+      color-mix(in oklab, var(--accent) 20%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at 84% 76%,
+      color-mix(in oklab, var(--primary) 28%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--card) 92%, var(--primary)) 0%,
+      var(--background) 50%,
+      color-mix(in oklab, var(--secondary) 90%, var(--primary)) 100%
+    );
+}
+
+.velora-hero-glowbar {
+  position: absolute;
+  inset: -65%;
+  pointer-events: none;
+  will-change: transform;
+  background: linear-gradient(
+    90deg,
+    transparent 38%,
+    color-mix(in oklab, var(--accent) 26%, transparent) 44%,
+    color-mix(in oklab, var(--primary-foreground) 44%, var(--accent)) 50%,
+    color-mix(in oklab, var(--accent) 26%, transparent) 56%,
+    transparent 62%
+  );
+  filter: blur(22px);
+  animation: velora-corner-glow 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .velora-hero-glowbar {
+    animation: none;
+    opacity: 0.35;
+  }
+}

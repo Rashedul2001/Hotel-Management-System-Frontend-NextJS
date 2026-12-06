@@ -24,6 +24,8 @@ import {
   updateStaffShift,
   type StaffMember,
 } from "@/lib/staff-api";
+import { useAuth } from "@/providers/AuthContext";
+import { isAdminRole } from "@/lib/role-utils";
 import { toast } from "sonner";
 
 const SHIFTS = [
@@ -62,6 +64,9 @@ const SHIFTS = [
 ];
 
 export default function StaffAssignmentsPage() {
+  const { user: currentUser } = useAuth();
+  const isAdmin = isAdminRole(currentUser?.roles ?? []);
+
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -72,7 +77,7 @@ export default function StaffAssignmentsPage() {
   const loadStaff = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await getStaffList({ limit: 100 });
+      const res = await getStaffList({ limit: 200 });
       setStaffList(res.items);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to load staff roster.");
@@ -82,7 +87,8 @@ export default function StaffAssignmentsPage() {
   }, []);
 
   useEffect(() => {
-    loadStaff();
+    const t = window.setTimeout(() => void loadStaff(), 0);
+    return () => window.clearTimeout(t);
   }, [loadStaff]);
 
   const handleShiftSave = async () => {
@@ -113,7 +119,9 @@ export default function StaffAssignmentsPage() {
             Staff Assignments & Shift Board
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Monitor and distribute daily operational shifts across hotel front desk, housekeeping, and maintenance teams.
+            {isAdmin
+              ? "Monitor and distribute daily operational shifts across hotel front desk, housekeeping, and maintenance teams."
+              : `Viewing shift coverage for ${currentUser?.department || currentUser?.departmentScope || "your assigned department"} (read-only).`}
           </p>
         </div>
 
@@ -174,20 +182,22 @@ export default function StaffAssignmentsPage() {
                       </div>
 
                       <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/50 text-[11px] text-muted-foreground">
-                        <span className="truncate max-w-[120px]">{member.departmentName || "General"}</span>
+                        <span className="truncate max-w-[140px]">{member.departmentName || "General"}</span>
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 px-1.5 text-[10px] gap-1 hover:text-primary"
-                          onClick={() => {
-                            setSelectedStaff(member);
-                            setTargetShift(member.shift || shiftDef.fullValue);
-                          }}
-                        >
-                          <ArrowRightLeft className="w-3 h-3" />
-                          Change
-                        </Button>
+                        {isAdmin && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-1.5 text-[10px] gap-1 hover:text-primary"
+                            onClick={() => {
+                              setSelectedStaff(member);
+                              setTargetShift(member.shift || shiftDef.fullValue);
+                            }}
+                          >
+                            <ArrowRightLeft className="w-3 h-3" />
+                            Change
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))
@@ -198,7 +208,8 @@ export default function StaffAssignmentsPage() {
         })}
       </div>
 
-      <Dialog open={Boolean(selectedStaff)} onOpenChange={(o) => !o && !savingShift && setSelectedStaff(null)}>
+      {isAdmin && (
+        <Dialog open={Boolean(selectedStaff)} onOpenChange={(o) => !o && !savingShift && setSelectedStaff(null)}>
         <DialogContent className="sm:max-w-sm rounded-2xl bg-card border border-border shadow-2xl p-6 gap-0">
           {selectedStaff && (
             <>
@@ -241,7 +252,8 @@ export default function StaffAssignmentsPage() {
             </>
           )}
         </DialogContent>
-      </Dialog>
+        </Dialog>
+      )}
     </div>
   );
 }

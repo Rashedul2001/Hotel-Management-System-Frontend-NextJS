@@ -1,7 +1,7 @@
 "use client";
 
 import { RoleGuard } from "@/providers/role-guard";
-import { ROLES } from "@/lib/roles";
+import { PMS_MANAGER_ROLES } from "@/lib/roles";
 
 export default function StaffLayout({
   children,
@@ -9,7 +9,7 @@ export default function StaffLayout({
   children: React.ReactNode;
 }) {
   return (
-    <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+    <RoleGuard allowedRoles={[...PMS_MANAGER_ROLES]}>
       {children}
     </RoleGuard>
   );

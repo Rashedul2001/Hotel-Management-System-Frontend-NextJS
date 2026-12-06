@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -38,13 +38,18 @@ import {
   type ReviewItem,
 } from "@/lib/settings-api";
 import { formatCurrency } from "@/lib/utils";
+import { HeroLoadingSkeleton } from "@/components/shared/hero-loading-skeleton";
 import type { RoomSummaryCounts } from "@/types/room";
+
+const DEFAULT_ABOUT_HERO_FALLBACK =
+  "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=85";
 
 export default function AboutVeloraPage() {
   const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
-  const [heroImageUrl, setHeroImageUrl] = useState<string>(
-    "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=85"
-  );
+  const [heroImageUrl, setHeroImageUrl] = useState<string | null>(null);
+  const [heroImageReady, setHeroImageReady] = useState(false);
+  const [heroSkeletonMounted, setHeroSkeletonMounted] = useState(true);
+  const skeletonTimerRef = useRef<number | null>(null);
   const [roomTypes, setRoomTypes] = useState<PublicRoomType[]>([]);
   const [amenities, setAmenities] = useState<PublicAmenity[]>([]);
   const [summaryCounts, setSummaryCounts] = useState<RoomSummaryCounts | undefined>(undefined);
@@ -70,7 +75,7 @@ export default function AboutVeloraPage() {
 
       if (!active) return;
       setHotelInfo(info);
-      if (hero?.imageUrl) setHeroImageUrl(hero.imageUrl);
+      setHeroImageUrl(hero?.imageUrl || DEFAULT_ABOUT_HERO_FALLBACK);
       setRoomTypes(types);
       setAmenities(amenityList);
       setSummaryCounts(roomsData.summaryCounts);
@@ -83,6 +88,9 @@ export default function AboutVeloraPage() {
     void load();
     return () => {
       active = false;
+      if (skeletonTimerRef.current) {
+        window.clearTimeout(skeletonTimerRef.current);
+      }
     };
   }, []);
 
@@ -185,13 +193,34 @@ export default function AboutVeloraPage() {
       {/* Architectural Story + Property Details */}
       <section className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 pt-16">
         <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] items-center">
-          <div className="relative aspect-[1.25] overflow-hidden rounded-3xl border border-border shadow-md">
-            <Image
-              src={heroImageUrl}
-              alt={`${hotelInfo.hotelName} sanctuary`}
-              fill
-              className="object-cover"
-            />
+          <div className="relative aspect-[1.25] overflow-hidden rounded-3xl border border-border bg-background shadow-md">
+            {heroSkeletonMounted && (
+              <HeroLoadingSkeleton
+                isLoading={!heroImageReady}
+                visible={!heroImageReady}
+              />
+            )}
+            {heroImageUrl && (
+              <Image
+                src={heroImageUrl}
+                alt={`${hotelInfo.hotelName} sanctuary`}
+                fill
+                unoptimized
+                onLoad={() => {
+                  setHeroImageReady(true);
+                  if (skeletonTimerRef.current) {
+                    window.clearTimeout(skeletonTimerRef.current);
+                  }
+                  skeletonTimerRef.current = window.setTimeout(
+                    () => setHeroSkeletonMounted(false),
+                    750
+                  );
+                }}
+                className={`object-cover transition-opacity duration-700 ease-out ${
+                  heroImageReady ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
             <div className="absolute bottom-6 left-6 right-6 rounded-2xl border border-white/20 bg-black/45 p-5 text-white backdrop-blur-md">
               <div className="flex items-start gap-3">

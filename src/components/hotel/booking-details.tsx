@@ -38,15 +38,10 @@ import { apiFetch } from "@/lib/api";
 import { calculateNights, formatDisplayDate, normalizeToBdAmPm } from "@/lib/date-utils";
 import { DEFAULT_HOTEL_INFO, safeLoad } from "@/lib/public-hotel-api";
 import {
-  getConfirmationPrintTemplate,
   getHotelInfo,
   type HotelInfoResponse,
 } from "@/lib/settings-api";
-import {
-  BookingConfirmationSheet,
-  DEFAULT_PRINT_TEMPLATE,
-  type PrintTemplateConfig,
-} from "@/components/hotel/booking-confirmation-template";
+import { BookingConfirmationSheet } from "@/templates/print/booking-confirmation-template";
 
 const DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1600&q=85";
@@ -210,19 +205,14 @@ export default function BookingDetails({
     policyNote: string;
   } | null>(null);
   const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
-  const [printTemplate, setPrintTemplate] = useState<PrintTemplateConfig>(DEFAULT_PRINT_TEMPLATE);
   const printSheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
 
-    void Promise.all([
-      safeLoad(() => getHotelInfo(), DEFAULT_HOTEL_INFO),
-      safeLoad(() => getConfirmationPrintTemplate(), DEFAULT_PRINT_TEMPLATE),
-    ]).then(([info, template]) => {
+    void safeLoad(() => getHotelInfo(), DEFAULT_HOTEL_INFO).then((info) => {
       if (!active) return;
       setHotelInfo(info);
-      setPrintTemplate(template);
     });
 
     return () => {
@@ -1164,7 +1154,6 @@ export default function BookingDetails({
             nights,
           }}
           hotelInfo={hotelInfo}
-          template={printTemplate}
         />
       </div>
     </main>

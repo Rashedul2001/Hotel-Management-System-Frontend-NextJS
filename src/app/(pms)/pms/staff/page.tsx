@@ -16,6 +16,7 @@ import {
   AlertCircle,
   Clock4,
   Lock,
+  Shield,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,7 @@ import { StaffFormModal } from "@/components/pms/staff/staff-form-modal";
 import { formatBDT } from "@/lib/dashboard-api";
 import { useAuth } from "@/providers/AuthContext";
 import { ROLES } from "@/lib/roles";
+import { isAdminRole } from "@/lib/role-utils";
 import { toast } from "sonner";
 
 const STATUS_FILTER_OPTIONS = [
@@ -58,7 +60,10 @@ const SHIFT_FILTER_OPTIONS = [
 
 export default function StaffDirectoryPage() {
   const { user: currentUser } = useAuth();
-  const callerIsSuperAdmin = currentUser?.roles?.includes(ROLES.SUPER_ADMIN) ?? false;
+  const userRoles = currentUser?.roles ?? [];
+  const callerIsSuperAdmin = userRoles.includes(ROLES.SUPER_ADMIN);
+  const isAdmin = isAdminRole(userRoles);
+  const canViewSalary = isAdmin || userRoles.includes(ROLES.FINANCE_MANAGER);
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [summary, setSummary] = useState<StaffSummary | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -87,10 +92,10 @@ export default function StaffDirectoryPage() {
       const [listRes, summaryRes, deptsRes, desigsRes] = await Promise.all([
         getStaffList({
           search: search || undefined,
-          departmentId: departmentId || undefined,
+          departmentId: isAdmin && departmentId ? departmentId : undefined,
           status: status !== "all" ? status : undefined,
           shift: shift !== "all" ? shift : undefined,
-          limit: 100,
+          limit: 200,
         }),
         getStaffSummary(),
         getDepartments(),
@@ -106,7 +111,7 @@ export default function StaffDirectoryPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, departmentId, status, shift]);
+  }, [search, departmentId, status, shift, isAdmin]);
 
   useEffect(() => {
     const t = window.setTimeout(() => void loadData(), 0);
@@ -157,7 +162,9 @@ export default function StaffDirectoryPage() {
             Staff Directory
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage hotel personnel, department affiliations, designations, and shifts.
+            {isAdmin
+              ? "Manage hotel personnel, department affiliations, designations, and shifts."
+              : `Department staff directory for ${currentUser?.department || currentUser?.departmentScope || "your assigned department"} (read-only).`}
           </p>
         </div>
 
@@ -167,19 +174,40 @@ export default function StaffDirectoryPage() {
             Refresh
           </Button>
 
-          <Button
-            size="sm"
-            onClick={() => {
-              setSelectedStaff(null);
-              setFormOpen(true);
-            }}
-            className="gap-2"
-          >
-            <UserPlus className="w-4 h-4" />
-            Add Staff Member
-          </Button>
+          {isAdmin && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setSelectedStaff(null);
+                setFormOpen(true);
+              }}
+              className="gap-2"
+            >
+              <UserPlus className="w-4 h-4" />
+              Add Staff Member
+            </Button>
+          )}
         </div>
       </div>
+
+      {!isAdmin && (
+        <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <Shield className="w-4 h-4 text-primary shrink-0" />
+            <div>
+              <span className="font-semibold text-foreground">
+                Scoped Department View ({currentUser?.department || currentUser?.departmentScope || "Department"})
+              </span>
+              <span className="text-muted-foreground ml-1.5">
+                — Showing personnel in your department only.{" "}
+                {canViewSalary
+                  ? "Salary information is visible to Finance Management."
+                  : "Compensation & HR modifications are restricted to Admin / HR."}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-card border border-border shadow-sm">
@@ -235,7 +263,7 @@ export default function StaffDirectoryPage() {
 
       {/* Filter Toolbar */}
       <div className="p-4 rounded-2xl bg-card border border-border shadow-sm space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div className={`grid grid-cols-1 ${isAdmin ? "sm:grid-cols-4" : "sm:grid-cols-3"} gap-3`}>
           <div className="relative sm:col-span-1">
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
             <Input
@@ -246,14 +274,16 @@ export default function StaffDirectoryPage() {
             />
           </div>
 
-          <div>
-            <AppSelect
-              value={departmentId}
-              onValueChange={setDepartmentId}
-              options={departmentOptions}
-              className="h-9 rounded-md px-3 text-sm"
-            />
-          </div>
+          {isAdmin && (
+            <div>
+              <AppSelect
+                value={departmentId}
+                onValueChange={setDepartmentId}
+                options={departmentOptions}
+                className="h-9 rounded-md px-3 text-sm"
+              />
+            </div>
+          )}
 
           <div>
             <AppSelect
@@ -285,7 +315,7 @@ export default function StaffDirectoryPage() {
                 <th className="px-4 py-3.5">Department</th>
                 <th className="px-4 py-3.5">Designation</th>
                 <th className="px-4 py-3.5">Shift & Type</th>
-                <th className="px-4 py-3.5">Salary</th>
+                {canViewSalary && <th className="px-4 py-3.5">Salary</th>}
                 <th className="px-4 py-3.5">Status</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
@@ -293,14 +323,14 @@ export default function StaffDirectoryPage() {
             <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-muted-foreground">
+                  <td colSpan={canViewSalary ? 7 : 6} className="px-5 py-12 text-center text-muted-foreground">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
                     Loading staff directory...
                   </td>
                 </tr>
               ) : staffList.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-muted-foreground">
+                  <td colSpan={canViewSalary ? 7 : 6} className="px-5 py-12 text-center text-muted-foreground">
                     <Users className="w-10 h-10 mx-auto mb-2 opacity-30" />
                     No staff members match the current filters.
                   </td>
@@ -346,6 +376,22 @@ export default function StaffDirectoryPage() {
                       <span className="font-medium text-foreground">
                         {member.designationTitle || "Staff"}
                       </span>
+                      {member.roles && member.roles.length > 0 ? (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {member.roles.map((r) => (
+                            <span
+                              key={r}
+                              className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20"
+                            >
+                              {r}
+                            </span>
+                          ))}
+                        </div>
+                      ) : isAdmin ? (
+                        <span className="text-[11px] text-muted-foreground/80 block mt-0.5 italic">
+                          No portal login
+                        </span>
+                      ) : null}
                     </td>
 
                     <td className="px-4 py-3.5">
@@ -358,9 +404,15 @@ export default function StaffDirectoryPage() {
                       </span>
                     </td>
 
-                    <td className="px-4 py-3.5 font-medium text-foreground">
-                      {member.salary ? formatBDT(member.salary) : "—"}
-                    </td>
+                    {canViewSalary && (
+                      <td className="px-4 py-3.5 font-medium text-foreground">
+                        {member.isSalaryRedacted
+                          ? "Restricted"
+                          : member.salary
+                          ? formatBDT(member.salary)
+                          : "—"}
+                      </td>
+                    )}
 
                     <td className="px-4 py-3.5">
                       <span
@@ -385,32 +437,36 @@ export default function StaffDirectoryPage() {
                             </Button>
                           </Link>
 
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0"
-                            title="Edit Staff Member"
-                            onClick={() => {
-                              setSelectedStaff(member);
-                              setFormOpen(true);
-                            }}
-                          >
-                            <Edit className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-                          </Button>
+                          {isAdmin && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                title="Edit Staff Member"
+                                onClick={() => {
+                                  setSelectedStaff(member);
+                                  setFormOpen(true);
+                                }}
+                              >
+                                <Edit className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+                              </Button>
 
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                            title="Delete Staff Member"
-                            onClick={() => {
-                              setDeleteId(member.id);
-                              setDeleteName(member.fullName);
-                              setDeleteOpen(true);
-                            }}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                                title="Delete Staff Member"
+                                onClick={() => {
+                                  setDeleteId(member.id);
+                                  setDeleteName(member.fullName);
+                                  setDeleteOpen(true);
+                                }}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       )}
                     </td>
@@ -422,25 +478,29 @@ export default function StaffDirectoryPage() {
         </div>
       </div>
 
-      <StaffFormModal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        staff={selectedStaff}
-        departments={departments}
-        designations={designations}
-        onSuccess={loadData}
-      />
+      {isAdmin && (
+        <>
+          <StaffFormModal
+            open={formOpen}
+            onClose={() => setFormOpen(false)}
+            staff={selectedStaff}
+            departments={departments}
+            designations={designations}
+            onSuccess={loadData}
+          />
 
-      <ConfirmModal
-        isOpen={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
-        onConfirm={handleDeleteConfirm}
-        title="Delete Staff Member"
-        description={`Are you sure you want to delete ${deleteName}? This will remove their record from the staff directory.`}
-        confirmText="Delete Staff Member"
-        isDestructive={true}
-        isLoading={deleting}
-      />
+          <ConfirmModal
+            isOpen={deleteOpen}
+            onClose={() => setDeleteOpen(false)}
+            onConfirm={handleDeleteConfirm}
+            title="Delete Staff Member"
+            description={`Are you sure you want to delete ${deleteName}? This will remove their record from the staff directory.`}
+            confirmText="Delete Staff Member"
+            isDestructive={true}
+            isLoading={deleting}
+          />
+        </>
+      )}
     </div>
   );
 }

@@ -11,8 +11,8 @@ export default function PMSIndexPage() {
 
   useEffect(() => {
     if (isLoading) return;
-    router.replace(getDefaultPmsHomeRoute(user?.roles ?? [], user?.department));
-  }, [isLoading, user?.roles, user?.department, router]);
+    router.replace(getDefaultPmsHomeRoute(user?.roles ?? [], user?.department, user?.departmentScope));
+  }, [isLoading, user?.roles, user?.department, user?.departmentScope, router]);
 
   return (
     <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">

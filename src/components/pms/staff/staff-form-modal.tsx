@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
-import { Loader2, UserPlus, Save, Briefcase } from "lucide-react";
+import { Loader2, UserPlus, Save, Briefcase, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { AppSelect } from "@/components/ui/app-select";
 import { IsoDatePicker } from "@/components/ui/date-picker";
 import {
@@ -21,6 +22,8 @@ import {
   type Department,
   type Designation,
 } from "@/lib/staff-api";
+import { PMS_STAFF_ROLE_OPTIONS, ROLES } from "@/lib/roles";
+import { useAuth } from "@/providers/AuthContext";
 import { toast } from "sonner";
 
 interface StaffFormModalProps {
@@ -57,6 +60,8 @@ type StaffFormValues = {
   emergencyPhone: string;
   address: string;
   notes: string;
+  createUserAccount: boolean;
+  unlinkUser: boolean;
   role: string;
   password: string;
 };
@@ -91,21 +96,12 @@ const PAYMENT_METHOD_OPTIONS = [
   { value: "MobileBanking", label: "Mobile Banking (bKash/Nagad)" },
 ];
 
-const PORTAL_ROLE_OPTIONS = [
-  { value: "Staff", label: "Staff (Department Employee)" },
-  { value: "FrontDeskManager", label: "FrontDeskManager" },
-  { value: "HotelServiceManager", label: "HotelServiceManager" },
-  { value: "RestaurantManager", label: "RestaurantManager" },
-  { value: "FinanceManager", label: "FinanceManager" },
-  { value: "Admin", label: "Admin" },
-];
-
 function normalizeShiftOption(raw?: string | null): string {
   if (!raw) return "Morning (7:00 AM - 3:30 PM)";
   if (raw.includes("07:00") || raw.toLowerCase() === "morning") return "Morning (7:00 AM - 3:30 PM)";
-  if (raw.toLowerCase() === "evening") return "Evening (3:00 PM - 11:30 PM)";
-  if (raw.toLowerCase() === "night") return "Night (11:00 PM - 7:30 AM)";
-  if (raw.toLowerCase() === "general") return "General (9:00 AM - 6:00 PM)";
+  if (raw.includes("15:00") || raw.toLowerCase() === "evening") return "Evening (3:00 PM - 11:30 PM)";
+  if (raw.includes("23:00") || raw.toLowerCase() === "night") return "Night (11:00 PM - 7:30 AM)";
+  if (raw.includes("09:00") || raw.toLowerCase() === "general") return "General (9:00 AM - 6:00 PM)";
   return SHIFT_OPTIONS.some((o) => o.value === raw) ? raw : "Morning (7:00 AM - 3:30 PM)";
 }
 
@@ -118,6 +114,19 @@ export function StaffFormModal({
   onSuccess,
 }: StaffFormModalProps) {
   const isEdit = Boolean(staff);
+  const { user: currentUser } = useAuth();
+  const callerIsSuperAdmin = currentUser?.roles?.includes(ROLES.SUPER_ADMIN) ?? false;
+  const lastAutoSalaryRef = useRef<string>("");
+
+  const roleOptions = callerIsSuperAdmin
+    ? [...PMS_STAFF_ROLE_OPTIONS, { value: ROLES.SUPER_ADMIN, label: "SuperAdmin" }]
+    : [...PMS_STAFF_ROLE_OPTIONS];
+
+  const resolveSafeRole = (candidate?: string | null): string => {
+    if (!candidate) return ROLES.STAFF;
+    if (candidate === ROLES.SUPER_ADMIN && !callerIsSuperAdmin) return ROLES.ADMIN;
+    return roleOptions.some((r) => r.value === candidate) ? candidate : ROLES.STAFF;
+  };
 
   const form = useForm<StaffFormValues>({
     defaultValues: {
@@ -145,16 +154,23 @@ export function StaffFormModal({
       emergencyPhone: "",
       address: "",
       notes: "",
-      role: "Staff",
+      createUserAccount: true,
+      unlinkUser: false,
+      role: ROLES.STAFF,
       password: "",
     },
   });
 
   const watchedDeptId = useWatch({ control: form.control, name: "departmentId" });
+  const watchedCreateUser = useWatch({ control: form.control, name: "createUserAccount" });
+  const watchedUnlinkUser = useWatch({ control: form.control, name: "unlinkUser" });
 
   useEffect(() => {
     if (!open) return;
+
     if (staff) {
+      const currentRole = resolveSafeRole(staff.roles?.[0] ?? staff.designationDefaultRole);
+      lastAutoSalaryRef.current = staff.salary ? String(staff.salary) : "";
       form.reset({
         staffCode: staff.staffCode || "",
         firstName: staff.firstName || "",
@@ -180,22 +196,31 @@ export function StaffFormModal({
         emergencyPhone: staff.emergencyPhone || "",
         address: staff.address || "",
         notes: staff.notes || "",
-        role: "Staff",
+        createUserAccount: Boolean(staff.userId),
+        unlinkUser: false,
+        role: currentRole,
         password: "",
       });
     } else {
+      const defaultDeptId = departments[0]?.id || "";
+      const matchingDesig = designations.find(
+        (d) => d.isActive !== false && (!d.departmentId || d.departmentId === defaultDeptId)
+      );
+      const initialSalary = matchingDesig?.baseSalary != null ? String(matchingDesig.baseSalary) : "";
+      lastAutoSalaryRef.current = initialSalary;
+
       form.reset({
         staffCode: "",
         firstName: "",
         lastName: "",
         email: "",
         phone: "",
-        departmentId: departments[0]?.id || "",
-        designationId: designations[0]?.id || "",
+        departmentId: defaultDeptId,
+        designationId: matchingDesig?.id || "",
         employmentType: "Full-time",
         status: "Active",
-        shift: "Morning (7:00 AM - 3:30 PM)",
-        salary: "",
+        shift: normalizeShiftOption(matchingDesig?.defaultShift),
+        salary: initialSalary,
         bonusAllowance: "0",
         deductions: "0",
         paymentMethod: "BankTransfer",
@@ -209,15 +234,77 @@ export function StaffFormModal({
         emergencyPhone: "",
         address: "",
         notes: "",
-        role: "Staff",
+        createUserAccount: true,
+        unlinkUser: false,
+        role: resolveSafeRole(matchingDesig?.defaultRole),
         password: "",
       });
     }
-  }, [staff, open, departments, designations, form]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staff, open, departments, designations]);
 
-  const filteredDesignations = watchedDeptId
-    ? designations.filter((d) => !d.departmentId || d.departmentId === watchedDeptId)
-    : designations;
+  const filteredDesignations = designations.filter((d) => {
+    const isAllowedActive = d.isActive !== false || d.id === staff?.designationId;
+    if (!isAllowedActive) return false;
+    if (!watchedDeptId) return true;
+    return !d.departmentId || d.departmentId === watchedDeptId;
+  });
+
+  const handleDepartmentChange = (nextDeptId: string) => {
+    form.setValue("departmentId", nextDeptId, { shouldDirty: true });
+    const currentDesigId = form.getValues("designationId");
+    const currentMatches = currentDesigId
+      ? designations.some(
+          (d) =>
+            d.id === currentDesigId &&
+            (!nextDeptId || !d.departmentId || d.departmentId === nextDeptId)
+        )
+      : false;
+
+    if (!currentMatches) {
+      const nextMatch = designations.find(
+        (d) => d.isActive !== false && (!nextDeptId || !d.departmentId || d.departmentId === nextDeptId)
+      );
+      const nextId = isEdit ? "" : (nextMatch?.id || "");
+      form.setValue("designationId", nextId, { shouldDirty: true });
+
+      if (!isEdit && nextMatch) {
+        if (nextMatch.baseSalary != null) {
+          const val = String(nextMatch.baseSalary);
+          form.setValue("salary", val);
+          lastAutoSalaryRef.current = val;
+        }
+        if (nextMatch.defaultShift) {
+          form.setValue("shift", normalizeShiftOption(nextMatch.defaultShift));
+        }
+        form.setValue("role", resolveSafeRole(nextMatch.defaultRole));
+      }
+    }
+  };
+
+  const handleDesignationChange = (nextDesigId: string) => {
+    form.setValue("designationId", nextDesigId, { shouldDirty: true });
+    const dg = designations.find((d) => d.id === nextDesigId);
+    if (!dg) return;
+
+    if (!form.getValues("departmentId") && dg.departmentId) {
+      form.setValue("departmentId", dg.departmentId);
+    }
+
+    const currSalary = form.getValues("salary");
+    if (dg.baseSalary != null && (!currSalary || currSalary === lastAutoSalaryRef.current)) {
+      const nextSalary = String(dg.baseSalary);
+      form.setValue("salary", nextSalary);
+      lastAutoSalaryRef.current = nextSalary;
+    }
+
+    if (!isEdit) {
+      if (dg.defaultShift) {
+        form.setValue("shift", normalizeShiftOption(dg.defaultShift));
+      }
+      form.setValue("role", resolveSafeRole(dg.defaultRole));
+    }
+  };
 
   const departmentOptions = [
     { value: "", label: "Select Department..." },
@@ -225,7 +312,7 @@ export function StaffFormModal({
   ];
 
   const designationOptions = [
-    { value: "", label: "Select Designation..." },
+    { value: "", label: filteredDesignations.length > 0 ? "Select Designation..." : "No designations in this department" },
     ...filteredDesignations.map((dg) => ({
       value: dg.id,
       label: `${dg.title}${dg.level ? ` (${dg.level})` : ""}`,
@@ -239,6 +326,7 @@ export function StaffFormModal({
     }
 
     try {
+      const shouldProvideRole = values.createUserAccount && !values.unlinkUser;
       const payload = {
         staffCode: values.staffCode.trim() || undefined,
         firstName: values.firstName.trim(),
@@ -264,15 +352,24 @@ export function StaffFormModal({
         emergencyPhone: values.emergencyPhone.trim() || undefined,
         address: values.address.trim() || undefined,
         notes: values.notes.trim() || undefined,
-        ...(isEdit ? {} : { role: values.role, password: values.password.trim() || undefined }),
+        createUserAccount: values.createUserAccount,
+        unlinkUser: isEdit ? values.unlinkUser : false,
+        role: shouldProvideRole ? values.role : undefined,
+        password: values.createUserAccount && values.password.trim() ? values.password.trim() : undefined,
       };
 
       if (isEdit && staff) {
-        await updateStaff(staff.id, payload);
+        const res = await updateStaff(staff.id, payload);
         toast.success(`Staff member ${values.firstName} ${values.lastName} updated successfully.`);
+        if (res.temporaryPassword) {
+          toast.info(`Portal account created. Temporary password: ${res.temporaryPassword}`, { duration: 12000 });
+        }
       } else {
         const res = await createStaff(payload);
         toast.success(`Staff member created (${res.staffCode}).`);
+        if (res.temporaryPassword) {
+          toast.info(`Portal login created. Temporary password: ${res.temporaryPassword}`, { duration: 12000 });
+        }
       }
       onSuccess();
       onClose();
@@ -298,7 +395,9 @@ export function StaffFormModal({
               {isEdit ? `Edit Staff Member (${staff?.staffCode})` : "Add New Staff Member"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              {isEdit ? "Update employee profile, role assignments, and shift details." : "Register an employee into the hotel staff directory."}
+              {isEdit
+                ? "Update employee profile, department, designation, portal role, and shift details."
+                : "Register an employee, assign department & designation, and sync their PMS portal account."}
             </DialogDescription>
           </div>
         </div>
@@ -356,10 +455,10 @@ export function StaffFormModal({
             </div>
           </div>
 
-          {/* Department & Role */}
+          {/* Department & Position */}
           <div className="pt-2 border-t border-border">
             <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-              Organization & Position
+              Organization &amp; Position
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -370,7 +469,7 @@ export function StaffFormModal({
                   render={({ field }) => (
                     <AppSelect
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={handleDepartmentChange}
                       options={departmentOptions}
                       className="h-9 rounded-md px-3 text-sm"
                     />
@@ -386,12 +485,17 @@ export function StaffFormModal({
                   render={({ field }) => (
                     <AppSelect
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={handleDesignationChange}
                       options={designationOptions}
                       className="h-9 rounded-md px-3 text-sm"
                     />
                   )}
                 />
+                {filteredDesignations.length === 0 && (
+                  <p className="text-[11px] text-amber-600 mt-1">
+                    No active designations belong to this department yet. Create one under Staff &rarr; Designations.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -534,7 +638,7 @@ export function StaffFormModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
               <div>
                 <label className="text-xs font-medium text-foreground mb-1 block">National ID / Passport</label>
                 <Input
@@ -549,8 +653,57 @@ export function StaffFormModal({
                   {...form.register("taxId")}
                 />
               </div>
-              {!isEdit && (
-                <>
+            </div>
+
+            {/* Portal Login & Role Sync Panel */}
+            <div className="mt-4 p-3.5 rounded-xl bg-muted/40 border border-border space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Controller
+                    control={form.control}
+                    name="createUserAccount"
+                    render={({ field }) => (
+                      <Checkbox
+                        id="staff-portal-sync"
+                        checked={Boolean(field.value)}
+                        disabled={Boolean(isEdit && staff?.userId)}
+                        onCheckedChange={(checked) => {
+                          field.onChange(Boolean(checked));
+                          if (checked) form.setValue("unlinkUser", false);
+                        }}
+                      />
+                    )}
+                  />
+                  <label htmlFor="staff-portal-sync" className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer">
+                    <Link2 className="w-3.5 h-3.5 text-primary" />
+                    {isEdit && staff?.userId
+                      ? `Linked Portal Login: ${staff.userEmail}`
+                      : "Provision PMS Portal Login Account"}
+                  </label>
+                </div>
+
+                {isEdit && staff?.userId && !staff.isProtectedSuperAdmin && (
+                  <div className="flex items-center gap-2">
+                    <Controller
+                      control={form.control}
+                      name="unlinkUser"
+                      render={({ field }) => (
+                        <Checkbox
+                          id="staff-unlink-user"
+                          checked={Boolean(field.value)}
+                          onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                        />
+                      )}
+                    />
+                    <label htmlFor="staff-unlink-user" className="text-[11px] font-medium text-rose-600 cursor-pointer">
+                      Unlink user account
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {watchedCreateUser && !watchedUnlinkUser && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
                     <label className="text-xs font-medium text-foreground mb-1 block">Portal Access Role</label>
                     <Controller
@@ -560,21 +713,24 @@ export function StaffFormModal({
                         <AppSelect
                           value={field.value}
                           onValueChange={field.onChange}
-                          options={PORTAL_ROLE_OPTIONS}
+                          options={roleOptions}
+                          disabled={Boolean(staff?.isProtectedSuperAdmin)}
                           className="h-9 rounded-md px-3 text-sm"
                         />
                       )}
                     />
                   </div>
-                  <div>
-                    <label className="text-xs font-medium text-foreground mb-1 block">Initial Password (Optional)</label>
-                    <Input
-                      type="password"
-                      placeholder="Default: VeloraStaff@2026"
-                      {...form.register("password")}
-                    />
-                  </div>
-                </>
+                  {(!isEdit || !staff?.userId) && (
+                    <div>
+                      <label className="text-xs font-medium text-foreground mb-1 block">Initial Password (Optional)</label>
+                      <Input
+                        type="password"
+                        placeholder="Auto-generates temp password if blank"
+                        {...form.register("password")}
+                      />
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -582,11 +738,11 @@ export function StaffFormModal({
           {/* Emergency & Address */}
           <div className="pt-2 border-t border-border">
             <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-              Emergency Contact & Address
+              Emergency Contact &amp; Address
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">Emergency Contact Name & Relation</label>
+                <label className="text-xs font-medium text-foreground mb-1 block">Emergency Contact Name &amp; Relation</label>
                 <Input
                   placeholder="e.g. Nasrin (Spouse)"
                   {...form.register("emergencyContact")}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
-import { PrintBrandHeader } from "@/components/shared/print-brand-header";
+import { FinancialStatementHeaderTemplate } from "@/templates/print/financial-statement-header-template";
 import { BarChart3, Download, Printer, RefreshCw } from "lucide-react";
 import { downloadCsv, getRevenueReport, type RevenueReportDto } from "@/lib/reports-api";
 import { formatBDT } from "@/lib/dashboard-api";
@@ -102,23 +102,12 @@ export default function RevenueSummaryPage() {
       </div>
 
       <div ref={printRef} className="space-y-6">
-        <div className="hidden print:block rounded-xl bg-white p-4 text-slate-900">
-          <PrintBrandHeader
-            hotelName={hotelInfo.hotelName}
-            subtitle="Hotels & Suites · Revenue & Night Audit"
-            contactLine={`${hotelInfo.address} • ${hotelInfo.phone} • ${hotelInfo.email}`}
-            rightContent={
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                  Revenue Statement
-                </p>
-                <p className="text-xs font-semibold text-slate-700 mt-0.5">
-                  {printedDate ? `Printed ${printedDate}` : "Official Statement"}
-                </p>
-              </div>
-            }
-          />
-        </div>
+        <FinancialStatementHeaderTemplate
+          hotelInfo={hotelInfo}
+          subtitle="Hotels & Suites · Revenue & Night Audit"
+          statementLabel="Revenue Statement"
+          printedDate={printedDate}
+        />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="rounded-2xl border border-border bg-card p-4">
             <span className="text-xs text-muted-foreground">Total Realized Revenue</span>

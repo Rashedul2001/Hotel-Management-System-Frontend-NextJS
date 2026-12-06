@@ -9,9 +9,21 @@ export function isManagerRole(userRoles: string[]): boolean {
   return PMS_MANAGER_ROLES.some((r) => userRoles.includes(r));
 }
 
+function normalizeScopeText(
+  userDepartment?: string | null,
+  userDepartmentScope?: string | null
+): string {
+  const scope = (userDepartmentScope ?? "").trim().toLowerCase();
+  if (scope && scope !== "general") {
+    return scope;
+  }
+  return (userDepartment ?? "").trim().toLowerCase();
+}
+
 export function getDefaultPmsHomeRoute(
   userRoles: string[],
-  userDepartment?: string | null
+  userDepartment?: string | null,
+  userDepartmentScope?: string | null
 ): string {
   if (isAdminRole(userRoles)) {
     return "/pms/dashboard";
@@ -33,21 +45,21 @@ export function getDefaultPmsHomeRoute(
     return "/pms/housekeeping";
   }
 
-  const dept = (userDepartment ?? "").trim().toLowerCase();
+  const dept = normalizeScopeText(userDepartment, userDepartmentScope);
   if (dept) {
-    if (dept.includes("front") || dept.includes("concierge") || dept.includes("reception")) {
+    if (dept === "frontdesk" || dept.includes("front") || dept.includes("concierge") || dept.includes("reception")) {
       return "/pms/front-desk";
     }
-    if (dept.includes("maintenance") || dept.includes("engineering")) {
+    if (dept === "maintenance" || dept.includes("maintenance") || dept.includes("engineering")) {
       return "/pms/maintenance";
     }
-    if (dept.includes("housekeeping") || dept.includes("hotel service") || dept.includes("hotelservice")) {
+    if (dept === "housekeeping" || dept === "hotelservice" || dept.includes("housekeeping") || dept.includes("hotel service") || dept.includes("hotelservice")) {
       return "/pms/housekeeping";
     }
-    if (dept.includes("restaurant") || dept.includes("food") || dept.includes("kitchen") || dept.includes("beverage") || dept.includes("f&b")) {
+    if (dept === "restaurant" || dept.includes("restaurant") || dept.includes("food") || dept.includes("kitchen") || dept.includes("beverage") || dept.includes("f&b")) {
       return "/pms/room-service";
     }
-    if (dept.includes("finance") || dept.includes("account")) {
+    if (dept === "finance" || dept.includes("finance") || dept.includes("account")) {
       return "/pms/finance";
     }
   }
@@ -58,7 +70,8 @@ export function getDefaultPmsHomeRoute(
 export function matchesDepartmentScopes(
   userRoles: string[],
   userDepartment?: string | null,
-  requiredScopes?: readonly string[]
+  requiredScopes?: readonly string[],
+  userDepartmentScope?: string | null
 ): boolean {
   if (isAdminRole(userRoles)) return true;
   if (!requiredScopes || requiredScopes.length === 0) return true;
@@ -67,37 +80,38 @@ export function matchesDepartmentScopes(
   if (isManagerRole(userRoles)) return true;
 
   // Operational Staff must belong to one of the matching department scopes
-  const dept = (userDepartment ?? "").trim().toLowerCase();
+  const dept = normalizeScopeText(userDepartment, userDepartmentScope);
   if (!dept) return false;
 
   return requiredScopes.some((scope) => {
     const s = scope.toLowerCase();
     if (s === "frontdesk") {
-      return dept.includes("front") || dept.includes("concierge") || dept.includes("reception");
+      return dept === "frontdesk" || dept.includes("front") || dept.includes("concierge") || dept.includes("reception");
     }
     if (s === "housekeeping") {
-      return dept.includes("housekeeping") || dept.includes("hotel service") || dept.includes("hotelservice");
+      return dept === "housekeeping" || dept === "hotelservice" || dept.includes("housekeeping") || dept.includes("hotel service") || dept.includes("hotelservice");
     }
     if (s === "maintenance") {
-      return dept.includes("maintenance") || dept.includes("engineering") || dept.includes("hotel service") || dept.includes("hotelservice");
+      return dept === "maintenance" || dept === "hotelservice" || dept.includes("maintenance") || dept.includes("engineering") || dept.includes("hotel service") || dept.includes("hotelservice");
     }
     if (s === "hotelservice") {
-      return dept.includes("hotel service") || dept.includes("hotelservice") || dept.includes("housekeeping") || dept.includes("maintenance") || dept.includes("engineering");
+      return dept === "hotelservice" || dept === "housekeeping" || dept === "maintenance" || dept.includes("hotel service") || dept.includes("hotelservice") || dept.includes("housekeeping") || dept.includes("maintenance") || dept.includes("engineering");
     }
     if (s === "restaurant") {
-      return dept.includes("restaurant") || dept.includes("food") || dept.includes("kitchen") || dept.includes("beverage") || dept.includes("f&b");
+      return dept === "restaurant" || dept.includes("restaurant") || dept.includes("food") || dept.includes("kitchen") || dept.includes("beverage") || dept.includes("f&b");
     }
     if (s === "finance") {
-      return dept.includes("finance") || dept.includes("account");
+      return dept === "finance" || dept.includes("finance") || dept.includes("account");
     }
-    return dept.includes(s) || s.includes(dept);
+    return dept === s || dept.includes(s) || s.includes(dept);
   });
 }
 
 export function isSubItemAccessible(
   item: NavSubItem,
   userRoles: string[],
-  userDepartment?: string | null
+  userDepartment?: string | null,
+  userDepartmentScope?: string | null
 ): boolean {
   if (item.disabled) return false;
   if (isAdminRole(userRoles)) return true;
@@ -108,13 +122,14 @@ export function isSubItemAccessible(
     }
   }
 
-  return matchesDepartmentScopes(userRoles, userDepartment, item.departmentScopes);
+  return matchesDepartmentScopes(userRoles, userDepartment, item.departmentScopes, userDepartmentScope);
 }
 
 export function filterAccessibleNavItem(
   item: NavItem,
   userRoles: string[],
-  userDepartment?: string | null
+  userDepartment?: string | null,
+  userDepartmentScope?: string | null
 ): NavItem | null {
   if (item.disabled) return null;
   if (isAdminRole(userRoles)) return item;
@@ -125,13 +140,13 @@ export function filterAccessibleNavItem(
     }
   }
 
-  if (!matchesDepartmentScopes(userRoles, userDepartment, item.departmentScopes)) {
+  if (!matchesDepartmentScopes(userRoles, userDepartment, item.departmentScopes, userDepartmentScope)) {
     return null;
   }
 
   if (item.children && item.children.length > 0) {
     const accessibleChildren = item.children.filter((child) =>
-      isSubItemAccessible(child, userRoles, userDepartment)
+      isSubItemAccessible(child, userRoles, userDepartment, userDepartmentScope)
     );
 
     if (accessibleChildren.length === 0) {
@@ -148,7 +163,8 @@ export function filterAccessibleNavItem(
 export function filterAccessibleNavigation(
   groups: NavGroup[],
   userRoles: string[],
-  userDepartment?: string | null
+  userDepartment?: string | null,
+  userDepartmentScope?: string | null
 ): NavGroup[] {
   if (isAdminRole(userRoles)) return groups;
 
@@ -160,12 +176,12 @@ export function filterAccessibleNavigation(
         }
       }
 
-      if (!matchesDepartmentScopes(userRoles, userDepartment, group.departmentScopes)) {
+      if (!matchesDepartmentScopes(userRoles, userDepartment, group.departmentScopes, userDepartmentScope)) {
         return null;
       }
 
       const accessibleItems = group.items
-        .map((item) => filterAccessibleNavItem(item, userRoles, userDepartment))
+        .map((item) => filterAccessibleNavItem(item, userRoles, userDepartment, userDepartmentScope))
         .filter((item): item is NavItem => item !== null);
 
       if (accessibleItems.length === 0) {

@@ -86,7 +86,7 @@ export function Navbar() {
   const { openLogin } = useAuthModal();
   const { user, isAuthenticated, logout, isLoading, hasAnyRole } = useAuth();
   const canAccessDashboard = hasAnyRole([...PMS_ALL_ROLES]);
-  const pmsHomeRoute = getDefaultPmsHomeRoute(user?.roles ?? [], user?.department);
+  const pmsHomeRoute = getDefaultPmsHomeRoute(user?.roles ?? [], user?.department, user?.departmentScope);
 
   const [activeStay, setActiveStay] = useState<{ isInHotel: boolean; roomNumber?: string } | null>(null);
 

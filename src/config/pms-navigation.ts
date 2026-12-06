@@ -64,6 +64,12 @@ export const PMS_NAVIGATION: NavGroup[] = [
             badgeKey: "assignedTasks",
             roles: [...PMS_ALL_ROLES],
           },
+          {
+            id: "notif-my-hr",
+            title: "My HR & Payslips",
+            href: "/pms/my-profile",
+            roles: [...PMS_ALL_ROLES],
+          },
         ],
       },
     ],
@@ -371,12 +377,12 @@ export const PMS_NAVIGATION: NavGroup[] = [
   },
 
   // ==========================================
-  // GROUP 5: MARKETING & ADMINISTRATION (ADMIN/SUPERADMIN ONLY)
+  // GROUP 5: MARKETING, STAFF & ADMINISTRATION
   // ==========================================
   {
     id: "group-admin",
     heading: "Marketing & Administration",
-    roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
+    roles: [...PMS_MANAGER_ROLES],
     items: [
       {
         id: "nav-offers",
@@ -390,12 +396,14 @@ export const PMS_NAVIGATION: NavGroup[] = [
         title: "Staff & Departments",
         href: "/pms/staff",
         icon: UserCog,
-        roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
+        roles: [...PMS_MANAGER_ROLES],
         children: [
-          { id: "staff-all", title: "All Staff Directory", href: "/pms/staff" },
-          { id: "staff-dept", title: "Departments", href: "/pms/staff/departments" },
-          { id: "staff-desig", title: "Designations", href: "/pms/staff/designations" },
-          { id: "staff-assign", title: "Department Assignments", href: "/pms/staff/assignments" },
+          { id: "staff-all", title: "Staff Directory", href: "/pms/staff", roles: [...PMS_MANAGER_ROLES] },
+          { id: "staff-profiles", title: "Employee Profiles", href: "/pms/staff/profiles", roles: [...PMS_MANAGER_ROLES] },
+          { id: "staff-shifts", title: "Shift Schedule Board", href: "/pms/staff/assignments", roles: [...PMS_MANAGER_ROLES] },
+          { id: "staff-dept", title: "Departments", href: "/pms/staff/departments", roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN] },
+          { id: "staff-desig", title: "Designations", href: "/pms/staff/designations", roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN] },
+          { id: "staff-status", title: "Employment Lifecycle", href: "/pms/staff/employment-status", roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN] },
         ],
       },
       {
@@ -406,8 +414,9 @@ export const PMS_NAVIGATION: NavGroup[] = [
         roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
         children: [
           { id: "usr-all", title: "All Users", href: "/pms/users" },
-          { id: "usr-roles", title: "Roles & Permissions", href: "/pms/users/roles" },
-          { id: "usr-policies", title: "Access Policies", href: "/pms/users/policies" },
+          { id: "usr-depts", title: "User Department Sync", href: "/pms/users/departments" },
+          { id: "usr-assign", title: "Role Assignment Matrix", href: "/pms/users/assignments" },
+          { id: "usr-roles", title: "System Roles", href: "/pms/users/roles" },
         ],
       },
       {
@@ -420,7 +429,7 @@ export const PMS_NAVIGATION: NavGroup[] = [
           { id: "set-hotel", title: "Hotel Information", href: "/pms/settings/hotel-info" },
           { id: "set-contacts", title: "Departments, Contacts & Social", href: "/pms/settings/contacts" },
           { id: "set-hero", title: "Hero Section Management", href: "/pms/settings/hero" },
-          { id: "set-print-template", title: "Confirmation Print Template", href: "/pms/settings/print-template" },
+          { id: "set-templates", title: "See Templates", href: "/pms/settings/templates" },
         ],
       },
       {

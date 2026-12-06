@@ -32,7 +32,8 @@ export function RoleGuard({
   const hasDeptAccess = matchesDepartmentScopes(
     roles,
     user?.department,
-    allowedDepartmentScopes
+    allowedDepartmentScopes,
+    user?.departmentScope
   );
 
   const canAccess = hasRoleAccess && hasDeptAccess;
@@ -54,7 +55,7 @@ export function RoleGuard({
           {isSignedIn ? (
             <Link
               className="inline-flex rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground"
-              href={getDefaultPmsHomeRoute(roles, user?.department)}
+              href={getDefaultPmsHomeRoute(roles, user?.department, user?.departmentScope)}
             >
               Go to My Workspace
             </Link>

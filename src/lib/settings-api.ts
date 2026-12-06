@@ -88,6 +88,13 @@ export interface RoomReviewsResponse {
 // HERO SECTION SETTINGS
 // ---------------------------------------------------------------------------
 
+function broadcastHeroUpdated(imageUrl?: string | null) {
+  if (typeof window === "undefined" || !imageUrl) return;
+  window.dispatchEvent(
+    new CustomEvent("velora:hero-updated", { detail: { imageUrl } })
+  );
+}
+
 export async function getHeroSetting(): Promise<HeroSettingResponse> {
   const res = await apiFetch("/api/settings/hero", {
     method: "GET",
@@ -96,7 +103,7 @@ export async function getHeroSetting(): Promise<HeroSettingResponse> {
   if (!res.ok) {
     throw new Error("Unable to fetch hero settings.");
   }
-  return res.json();
+  return (await res.json()) as HeroSettingResponse;
 }
 
 export async function updateHeroImage(file?: File, imageUrl?: string): Promise<HeroSettingResponse> {
@@ -125,7 +132,9 @@ export async function updateHeroImage(file?: File, imageUrl?: string): Promise<H
     throw new Error(getErrorMessage(json, "Unable to update hero image."));
   }
 
-  return json as HeroSettingResponse;
+  const result = json as HeroSettingResponse;
+  broadcastHeroUpdated(result?.imageUrl);
+  return result;
 }
 
 export async function resetHeroImage(): Promise<HeroSettingResponse> {
@@ -135,7 +144,9 @@ export async function resetHeroImage(): Promise<HeroSettingResponse> {
   if (!res.ok) {
     throw new Error("Unable to reset hero image.");
   }
-  return res.json();
+  const result = (await res.json()) as HeroSettingResponse;
+  broadcastHeroUpdated(result?.imageUrl);
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -329,87 +340,4 @@ export async function deleteReview(id: number): Promise<void> {
     }
     throw new Error(getErrorMessage(json, "Unable to delete review."));
   }
-}
-
-export type PrintTemplateLayoutStyle = "editorial" | "compact" | "executive";
-export type PrintTemplateAccentTone = "slate" | "emerald" | "amber";
-
-export interface ConfirmationPrintTemplateConfig {
-  layoutStyle: PrintTemplateLayoutStyle;
-  documentTitle: string;
-  headerSubnote: string;
-  accentTone: PrintTemplateAccentTone;
-  footerMessage: string;
-  showHotelContact: boolean;
-  showGuestNid: boolean;
-  showPriceBreakdown: boolean;
-  showSpecialRequests: boolean;
-  showCancellationPolicy: boolean;
-}
-
-export interface ConfirmationPrintTemplateResponse extends ConfirmationPrintTemplateConfig {
-  isCustomized?: boolean;
-  updatedAt?: string | null;
-  message?: string | null;
-}
-
-export const DEFAULT_CONFIRMATION_PRINT_TEMPLATE: ConfirmationPrintTemplateConfig = {
-  layoutStyle: "editorial",
-  documentTitle: "Official Reservation Confirmation",
-  headerSubnote: "",
-  accentTone: "slate",
-  footerMessage:
-    "Thank you for choosing Hotel Velora. Please present a valid government photo ID (NID or Passport) during check-in.",
-  showHotelContact: true,
-  showGuestNid: true,
-  showPriceBreakdown: true,
-  showSpecialRequests: true,
-  showCancellationPolicy: true,
-};
-
-async function parsePrintTemplateResponse(
-  res: Response,
-  fallbackError: string
-): Promise<ConfirmationPrintTemplateResponse> {
-  const text = await res.text();
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = null;
-  }
-  if (!res.ok) {
-    throw new Error(getErrorMessage(json, fallbackError));
-  }
-  const data = (json && typeof json === "object" ? json : {}) as Partial<ConfirmationPrintTemplateResponse>;
-  return {
-    ...DEFAULT_CONFIRMATION_PRINT_TEMPLATE,
-    ...data,
-  };
-}
-
-export async function getConfirmationPrintTemplate(): Promise<ConfirmationPrintTemplateResponse> {
-  const res = await apiFetch("/api/settings/confirmation-template", {
-    method: "GET",
-    cache: "no-store",
-  });
-  return parsePrintTemplateResponse(res, "Unable to load confirmation print template.");
-}
-
-export async function updateConfirmationPrintTemplate(
-  payload: ConfirmationPrintTemplateConfig
-): Promise<ConfirmationPrintTemplateResponse> {
-  const res = await apiFetch("/api/settings/confirmation-template", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return parsePrintTemplateResponse(res, "Unable to update confirmation print template.");
-}
-
-export async function resetConfirmationPrintTemplate(): Promise<ConfirmationPrintTemplateResponse> {
-  const res = await apiFetch("/api/settings/confirmation-template", {
-    method: "DELETE",
-  });
-  return parsePrintTemplateResponse(res, "Unable to reset confirmation print template.");
 }

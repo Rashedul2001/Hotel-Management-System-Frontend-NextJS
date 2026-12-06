@@ -56,7 +56,8 @@ export default function UserRoleAssignmentsPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const t = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(t);
   }, [loadData]);
 
   const toggleUserRole = (userId: string, roleName: string) => {
@@ -73,9 +74,17 @@ export default function UserRoleAssignmentsPage() {
   };
 
   const handleSaveUserRoles = async (user: ManagedUser) => {
+    const updatedRoles = Array.from(assignments[user.id] || []);
+    if (updatedRoles.length === 0) {
+      toast.error("Assign at least one system role before saving.");
+      return;
+    }
+    if (updatedRoles.includes("Guest") && updatedRoles.length > 1) {
+      toast.error("Guest cannot be combined with internal PMS roles.");
+      return;
+    }
     try {
       setSavingUserId(user.id);
-      const updatedRoles = Array.from(assignments[user.id] || []);
       await assignUserRoles(user.id, updatedRoles);
       toast.success(`Security roles updated for '${user.fullName}'.`);
       loadData();
@@ -139,8 +148,8 @@ export default function UserRoleAssignmentsPage() {
                 {roles.map((r) => (
                   <th key={r.id} className="px-3 py-3.5 text-center min-w-[120px]">
                     <span className="block">{r.name}</span>
-                    <span className="text-[10px] lowercase text-muted-foreground font-normal">
-                      {r.isSystem ? "system" : "custom"}
+                    <span className="text-[10px] text-muted-foreground font-normal">
+                      {r.scopeSummary || "Fixed Role"}
                     </span>
                   </th>
                 ))}

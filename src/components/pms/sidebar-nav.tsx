@@ -71,7 +71,8 @@ export function SidebarNavigation({
     const filtered = filterAccessibleNavigation(
       PMS_NAVIGATION,
       user?.roles ?? [],
-      user?.department
+      user?.department,
+      user?.departmentScope
     );
 
     return filtered.map((group): NavGroup => ({
@@ -85,7 +86,7 @@ export function SidebarNavigation({
         })),
       })),
     }));
-  }, [user?.roles, user?.department, badges]);
+  }, [user?.roles, user?.department, user?.departmentScope, badges]);
 
   const filteredGroups = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

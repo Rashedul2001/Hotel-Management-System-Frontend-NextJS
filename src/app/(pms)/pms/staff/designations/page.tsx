@@ -23,6 +23,8 @@ import {
 } from "@/lib/staff-api";
 import { DesignationFormModal } from "@/components/pms/staff/designation-form-modal";
 import { formatBDT } from "@/lib/dashboard-api";
+import { RoleGuard } from "@/providers/role-guard";
+import { ROLES } from "@/lib/roles";
 import { toast } from "sonner";
 
 export default function DesignationsPage() {
@@ -58,7 +60,8 @@ export default function DesignationsPage() {
   }, [deptFilter]);
 
   useEffect(() => {
-    loadData();
+    const t = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(t);
   }, [loadData]);
 
   const handleDeleteConfirm = async () => {
@@ -109,7 +112,8 @@ export default function DesignationsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+      <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -171,6 +175,7 @@ export default function DesignationsPage() {
                 <th className="px-5 py-3.5">Designation Title</th>
                 <th className="px-4 py-3.5">Department</th>
                 <th className="px-4 py-3.5">Tier Level</th>
+                <th className="px-4 py-3.5">Default Role & Shift</th>
                 <th className="px-4 py-3.5">Base Salary</th>
                 <th className="px-4 py-3.5">Staff Count</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
@@ -179,14 +184,14 @@ export default function DesignationsPage() {
             <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-5 py-12 text-center text-muted-foreground">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
                     Loading designations...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-5 py-12 text-center text-muted-foreground">
                     <Award className="w-10 h-10 mx-auto mb-2 opacity-30" />
                     No designations found.
                   </td>
@@ -195,7 +200,14 @@ export default function DesignationsPage() {
                 filtered.map((dg) => (
                   <tr key={dg.id} className="hover:bg-muted/30 transition-colors">
                     <td className="px-5 py-3.5">
-                      <div className="font-semibold text-foreground">{dg.title}</div>
+                      <div className="font-semibold text-foreground flex items-center gap-2">
+                        <span>{dg.title}</span>
+                        {!dg.isActive && (
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
+                            Inactive
+                          </span>
+                        )}
+                      </div>
                       {dg.description && (
                         <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{dg.description}</div>
                       )}
@@ -219,6 +231,15 @@ export default function DesignationsPage() {
                         )}`}
                       >
                         {dg.level || "Mid-Level"}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+                        {dg.defaultRole || "Staff"}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground block mt-0.5">
+                        {dg.defaultShift || "Flexible shift"}
                       </span>
                     </td>
 
@@ -288,6 +309,7 @@ export default function DesignationsPage() {
         isDestructive={true}
         isLoading={deleting}
       />
-    </div>
+      </div>
+    </RoleGuard>
   );
 }

@@ -12,12 +12,12 @@ import {
   CheckCircle2,
   Loader2,
   Building,
-  FileText,
   Settings,
   Sparkles,
   ExternalLink,
   ShieldCheck,
   Save,
+  FileCode2,
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
@@ -25,8 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Share2 } from "lucide-react";
 import { BdTimePicker } from "@/components/ui/bd-time-picker";
-import { ConfirmationTemplateTab } from "@/components/pms/settings/confirmation-template-tab";
 import { ContactsSocialTab } from "@/components/pms/settings/contacts-social-tab";
+import { HeroLoadingSkeleton } from "@/components/shared/hero-loading-skeleton";
 import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
 import { normalizeToBdAmPm } from "@/lib/date-utils";
 import {
@@ -39,12 +39,11 @@ import {
   type HotelInfoResponse,
 } from "@/lib/settings-api";
 
-type SettingsTab = "hero" | "hotel" | "contacts" | "template";
+type SettingsTab = "hero" | "hotel" | "contacts";
 
 function resolveSettingsTab(pathname: string | null): SettingsTab {
   if (pathname?.endsWith("/hotel-info")) return "hotel";
   if (pathname?.endsWith("/contacts")) return "contacts";
-  if (pathname?.endsWith("/print-template")) return "template";
   return "hero";
 }
 
@@ -67,7 +66,7 @@ export default function SystemConfigurationPage() {
   const [manualUrl, setManualUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Hotel Info State (kept for ConfirmationTemplateTab preview sync)
+  // Hotel Info State (kept for ContactsSocialTab sync)
   const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
   const [savingHotel, setSavingHotel] = useState(false);
 
@@ -229,7 +228,6 @@ export default function SystemConfigurationPage() {
                   { id: "hero", label: "Hero Section Image", icon: ImageIcon },
                   { id: "hotel", label: "Hotel Information", icon: Building },
                   { id: "contacts", label: "Departments, Contacts & Social", icon: Share2 },
-                  { id: "template", label: "Print Template", icon: FileText },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -246,6 +244,13 @@ export default function SystemConfigurationPage() {
               })}
             </TabsList>
           </Tabs>
+          <Link
+            href="/pms/settings/templates"
+            className="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition"
+          >
+            <FileCode2 className="size-3.5 text-primary" />
+            See Templates
+          </Link>
           <Link
             href="/pms/gallery"
             className="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition"
@@ -303,9 +308,7 @@ export default function SystemConfigurationPage() {
 
                 <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-border bg-muted/40 shadow-inner group">
                   {heroLoading ? (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <Loader2 className="size-8 animate-spin text-muted-foreground" />
-                    </div>
+                    <HeroLoadingSkeleton isLoading={true} visible={true} />
                   ) : (
                     <Image
                       src={previewUrl || heroData?.imageUrl || "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2200&q=90"}
@@ -625,7 +628,7 @@ export default function SystemConfigurationPage() {
         </form>
       )}
 
-      {/* TAB 3: CONFIRMATION PRINT TEMPLATE CONFIGURATION */}
+      {/* TAB 3: DEPARTMENTS, CONTACTS & SOCIAL LINKS */}
       {activeTab === "contacts" && (
         <ContactsSocialTab
           hotelInfo={hotelInfo}
@@ -634,10 +637,6 @@ export default function SystemConfigurationPage() {
             hotelForm.reset(updated);
           }}
         />
-      )}
-
-      {activeTab === "template" && (
-        <ConfirmationTemplateTab hotelInfo={hotelInfo} />
       )}
 
       {/* Hero Image Reset Confirmation Modal */}

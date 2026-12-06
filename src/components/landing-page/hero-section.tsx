@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { motion } from "motion/react";
 import { Search, CalendarDays, Users, ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { errorToast } from "@/components/ui/toast";
 import { DatePicker } from "@/components/ui/date-picker";
+import { HeroLoadingSkeleton } from "@/components/shared/hero-loading-skeleton";
 import { getHeroSetting } from "@/lib/settings-api";
 import {
   Select,
@@ -20,32 +22,105 @@ import {
 } from "@/lib/date-utils";
 import { startOfDay, isBefore, isSameDay, addDays } from "date-fns";
 
-export function HeroSection() {
+const DEFAULT_HERO_IMAGE =
+  "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2200&q=90";
+
+export function HeroSection({
+  initialHeroImageUrl = null,
+}: {
+  initialHeroImageUrl?: string | null;
+}) {
   const router = useRouter();
 
-  const [heroImageUrl, setHeroImageUrl] = useState<string>(
-    "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2200&q=90"
-  );
+  const [heroUrl, setHeroUrl] = useState<string | null>(initialHeroImageUrl);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const [skeletonDismissedFor, setSkeletonDismissedFor] = useState<string | null>(null);
+  const targetUrlRef = useRef<string | null>(initialHeroImageUrl);
+
   const [checkInDate, setCheckInDate] = useState<Date | undefined>();
   const [checkOutDate, setCheckOutDate] = useState<Date | undefined>();
   const [guests, setGuests] = useState("1");
 
+  const isHeroReady = Boolean(heroUrl && loadedUrl === heroUrl);
+  const showSkeleton = !heroUrl || skeletonDismissedFor !== heroUrl;
+
   useEffect(() => {
     let isMounted = true;
+    let dismissTimer: number | undefined;
+
+    const loadAndReveal = (nextUrl: string, markLoading = false) => {
+      if (!isMounted || !nextUrl) return;
+      targetUrlRef.current = nextUrl;
+
+      if (markLoading) {
+        setHeroUrl(nextUrl);
+      }
+
+      const probe = new window.Image();
+      const finish = () => {
+        if (!isMounted || targetUrlRef.current !== nextUrl) return;
+        setHeroUrl(nextUrl);
+        requestAnimationFrame(() => {
+          if (!isMounted || targetUrlRef.current !== nextUrl) return;
+          setLoadedUrl(nextUrl);
+          if (dismissTimer) window.clearTimeout(dismissTimer);
+          dismissTimer = window.setTimeout(() => {
+            if (isMounted && targetUrlRef.current === nextUrl) {
+              setSkeletonDismissedFor(nextUrl);
+            }
+          }, 750);
+        });
+      };
+
+      probe.onload = () => {
+        if (typeof probe.decode === "function") {
+          probe.decode().catch(() => {}).finally(finish);
+        } else {
+          finish();
+        }
+      };
+      probe.onerror = () => {
+        if (!isMounted) return;
+        if (nextUrl !== DEFAULT_HERO_IMAGE) {
+          loadAndReveal(DEFAULT_HERO_IMAGE, markLoading);
+        } else {
+          finish();
+        }
+      };
+      probe.src = nextUrl;
+    };
+
+    if (initialHeroImageUrl) {
+      loadAndReveal(initialHeroImageUrl, false);
+    }
+
     getHeroSetting()
       .then((data) => {
-        if (isMounted && data?.imageUrl) {
-          setHeroImageUrl(data.imageUrl);
+        const liveUrl = data?.imageUrl?.trim() || DEFAULT_HERO_IMAGE;
+        if (!targetUrlRef.current || targetUrlRef.current !== liveUrl) {
+          loadAndReveal(liveUrl, Boolean(targetUrlRef.current));
         }
       })
-      .catch((err) => {
-        // Fallback to default gracefully if backend is offline or loading
-        console.warn("[HeroSection] Using default hero image:", err?.message);
+      .catch(() => {
+        if (!targetUrlRef.current) {
+          loadAndReveal(DEFAULT_HERO_IMAGE, false);
+        }
       });
+
+    const handleHeroUpdated = (event: Event) => {
+      const updatedUrl = (event as CustomEvent<{ imageUrl?: string }>).detail?.imageUrl;
+      if (updatedUrl && updatedUrl !== targetUrlRef.current) {
+        loadAndReveal(updatedUrl, true);
+      }
+    };
+
+    window.addEventListener("velora:hero-updated", handleHeroUpdated);
     return () => {
       isMounted = false;
+      if (dismissTimer) window.clearTimeout(dismissTimer);
+      window.removeEventListener("velora:hero-updated", handleHeroUpdated);
     };
-  }, []);
+  }, [initialHeroImageUrl]);
 
   const handleCheckInChange = (date: Date | undefined) => {
     if (date) {
@@ -113,13 +188,29 @@ export function HeroSection() {
   };
 
   return (
-    <section className="relative min-h-195 lg:min-h-212.5 overflow-hidden">
-      <div
-        className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-        style={{
-          backgroundImage: `url('${heroImageUrl}')`,
-        }}
-      />
+    <section className="relative min-h-195 lg:min-h-212.5 overflow-hidden bg-background">
+      {/* Themed hero loading skeleton + corner-to-corner glowlight bar (only while loading) */}
+      {showSkeleton && (
+        <HeroLoadingSkeleton
+          isLoading={!isHeroReady}
+          visible={!isHeroReady}
+        />
+      )}
+
+      {/* Single decoded hero image fading smoothly over skeleton */}
+      {heroUrl && (
+        <Image
+          src={heroUrl}
+          alt="Hotel Velora sanctuary"
+          fill
+          priority
+          unoptimized
+          sizes="100vw"
+          className={`object-cover object-center transition-opacity duration-700 ease-out ${
+            isHeroReady ? "opacity-100" : "opacity-0"
+          }`}
+        />
+      )}
 
       <div className="absolute inset-0 bg-black/45 dark:bg-black/55" />
 

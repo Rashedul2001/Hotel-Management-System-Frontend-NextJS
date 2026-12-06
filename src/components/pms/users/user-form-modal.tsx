@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, useWatch } from "react-hook-form";
 import { Loader2, UserPlus, Save, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,7 @@ import {
   type ManagedUser,
   type RoleItem,
 } from "@/lib/users-roles-api";
-import { type Department, type StaffMember } from "@/lib/staff-api";
+import { type Department, type Designation, type StaffMember } from "@/lib/staff-api";
 import { useAuth } from "@/providers/AuthContext";
 import { ROLES } from "@/lib/roles";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ interface UserFormModalProps {
   user?: ManagedUser | null;
   roles: RoleItem[];
   departments: Department[];
+  designations?: Designation[];
   staffList: StaffMember[];
   onSuccess: () => void;
 }
@@ -41,7 +42,9 @@ type UserFormValues = {
   phoneNumber: string;
   selectedRoles: string[];
   departmentId: string;
+  designationId: string;
   linkedStaffId: string;
+  createStaffProfile: boolean;
   isActive: boolean;
 };
 
@@ -51,6 +54,7 @@ export function UserFormModal({
   user,
   roles,
   departments,
+  designations = [],
   staffList,
   onSuccess,
 }: UserFormModalProps) {
@@ -67,12 +71,18 @@ export function UserFormModal({
       email: "",
       password: "",
       phoneNumber: "",
-      selectedRoles: ["Staff"],
+      selectedRoles: [ROLES.STAFF],
       departmentId: "",
+      designationId: "",
       linkedStaffId: "",
+      createStaffProfile: false,
       isActive: true,
     },
   });
+
+  const watchedDeptId = useWatch({ control: form.control, name: "departmentId" });
+  const watchedLinkedStaffId = useWatch({ control: form.control, name: "linkedStaffId" });
+  const watchedRoles = useWatch({ control: form.control, name: "selectedRoles" });
 
   useEffect(() => {
     if (!open) return;
@@ -84,7 +94,9 @@ export function UserFormModal({
         phoneNumber: user.phoneNumber || "",
         selectedRoles: user.roles || [],
         departmentId: user.departmentId || "",
+        designationId: user.designationId || "",
         linkedStaffId: user.linkedStaffId || "",
+        createStaffProfile: false,
         isActive: user.isActive,
       });
     } else {
@@ -93,30 +105,77 @@ export function UserFormModal({
         email: "",
         password: "",
         phoneNumber: "",
-        selectedRoles: ["Staff"],
+        selectedRoles: [ROLES.STAFF],
         departmentId: departments[0]?.id || "",
+        designationId: "",
         linkedStaffId: "",
+        createStaffProfile: false,
         isActive: true,
       });
     }
   }, [user, open, departments, form]);
 
+  const availableStaff = staffList.filter(
+    (s) => !s.userId || s.userId === user?.id || s.id === user?.linkedStaffId
+  );
+
+  const filteredDesignations = designations.filter((dg) => {
+    if (dg.isActive === false && dg.id !== user?.designationId) return false;
+    if (!watchedDeptId) return true;
+    return !dg.departmentId || dg.departmentId === watchedDeptId;
+  });
+
   const handleStaffSelect = (staffId: string) => {
     form.setValue("linkedStaffId", staffId);
     if (staffId) {
+      form.setValue("createStaffProfile", false);
       const match = staffList.find((s) => s.id === staffId);
       if (match) {
         if (!form.getValues("fullName")) form.setValue("fullName", match.fullName);
         if (!form.getValues("email")) form.setValue("email", match.email);
         if (!form.getValues("phoneNumber")) form.setValue("phoneNumber", match.phone);
         if (match.departmentId) form.setValue("departmentId", match.departmentId);
+        if (match.designationId) form.setValue("designationId", match.designationId);
+        if (!isEdit && match.designationDefaultRole) {
+          const suggested =
+            match.designationDefaultRole === ROLES.SUPER_ADMIN && !callerIsSuperAdmin
+              ? ROLES.ADMIN
+              : match.designationDefaultRole;
+          form.setValue("selectedRoles", [suggested]);
+        }
       }
     }
   };
 
+  const handleDepartmentChange = (deptId: string) => {
+    form.setValue("departmentId", deptId);
+    const currentDesigId = form.getValues("designationId");
+    const stillValid = currentDesigId
+      ? designations.some((d) => d.id === currentDesigId && (!deptId || !d.departmentId || d.departmentId === deptId))
+      : false;
+    if (!stillValid) {
+      form.setValue("designationId", "");
+    }
+  };
+
+  const hasNonGuestRole = (watchedRoles || []).some((r) => r !== ROLES.GUEST);
+
   const handleSubmit = async (values: UserFormValues) => {
     if (!values.fullName.trim() || !values.email.trim()) {
       toast.error("Full Name and Email are required.");
+      return;
+    }
+
+    if (!isEdit && values.selectedRoles.length === 0) {
+      toast.error("Select at least one system role.");
+      return;
+    }
+
+    if (
+      values.selectedRoles.includes(ROLES.GUEST) &&
+      values.selectedRoles.some((r) => r !== ROLES.GUEST)
+    ) {
+      toast.error("Guest role cannot be combined with internal PMS roles.");
       return;
     }
 
@@ -132,7 +191,9 @@ export function UserFormModal({
           email: values.email.trim().toLowerCase(),
           phoneNumber: values.phoneNumber.trim() || undefined,
           departmentId: values.departmentId || undefined,
+          designationId: values.designationId || undefined,
           linkedStaffId: values.linkedStaffId || undefined,
+          unlinkStaff: Boolean(user.linkedStaffId && !values.linkedStaffId),
           isActive: values.isActive,
         });
         toast.success(`User '${values.fullName}' updated successfully.`);
@@ -144,7 +205,9 @@ export function UserFormModal({
           phoneNumber: values.phoneNumber.trim() || undefined,
           roles: values.selectedRoles,
           departmentId: values.departmentId || undefined,
+          designationId: values.designationId || undefined,
           linkedStaffId: values.linkedStaffId || undefined,
+          createStaffProfile: Boolean(!values.linkedStaffId && values.createStaffProfile && hasNonGuestRole),
           isActive: values.isActive,
         });
         toast.success(`User account for '${values.fullName}' created.`);
@@ -157,8 +220,8 @@ export function UserFormModal({
   };
 
   const staffSelectOptions = [
-    { value: "", label: "Create independent account (or select employee)..." },
-    ...staffList.map((s) => ({
+    { value: "", label: isEdit ? "Unlinked (No Employee Record)" : "Independent account (or select unlinked employee)..." },
+    ...availableStaff.map((s) => ({
       value: s.id,
       label: `${s.staffCode} - ${s.fullName} (${s.departmentName || "Unassigned"} - ${s.designationTitle || "Staff"})`,
     })),
@@ -167,6 +230,14 @@ export function UserFormModal({
   const departmentOptions = [
     { value: "", label: "No Department Assigned" },
     ...departments.map((d) => ({ value: d.id, label: `${d.name} (${d.code})` })),
+  ];
+
+  const designationOptions = [
+    { value: "", label: "Select Designation (Optional)..." },
+    ...filteredDesignations.map((dg) => ({
+      value: dg.id,
+      label: `${dg.title}${dg.level ? ` (${dg.level})` : ""}`,
+    })),
   ];
 
   return (
@@ -186,32 +257,30 @@ export function UserFormModal({
               {isEdit ? `Edit User: ${user?.fullName}` : "Create System User Account"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Provision authenticated hotel PMS accounts, role assignments, and department scopes.
+              Provision authenticated hotel PMS accounts, fixed role assignments, and employee links.
             </DialogDescription>
           </div>
         </div>
 
         <form onSubmit={form.handleSubmit(handleSubmit)} className="mt-5 space-y-4">
           {/* Link to Existing Staff */}
-          {!isEdit && (
-            <div className="p-3 rounded-xl bg-muted/40 border border-border">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">
-                Link Existing Employee (Optional)
-              </label>
-              <Controller
-                control={form.control}
-                name="linkedStaffId"
-                render={({ field }) => (
-                  <AppSelect
-                    value={field.value}
-                    onValueChange={handleStaffSelect}
-                    options={staffSelectOptions}
-                    className="h-9 rounded-md px-3 text-sm"
-                  />
-                )}
-              />
-            </div>
-          )}
+          <div className="p-3 rounded-xl bg-muted/40 border border-border">
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">
+              Linked Employee Profile (1:1 Sync)
+            </label>
+            <Controller
+              control={form.control}
+              name="linkedStaffId"
+              render={({ field }) => (
+                <AppSelect
+                  value={field.value}
+                  onValueChange={handleStaffSelect}
+                  options={staffSelectOptions}
+                  className="h-9 rounded-md px-3 text-sm"
+                />
+              )}
+            />
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -263,70 +332,113 @@ export function UserFormModal({
             </div>
           </div>
 
-          <div>
-            <label className="text-xs font-medium text-foreground mb-1 block">Department Affiliation</label>
-            <Controller
-              control={form.control}
-              name="departmentId"
-              render={({ field }) => (
-                <AppSelect
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  options={departmentOptions}
-                  className="h-9 rounded-md px-3 text-sm"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-medium text-foreground mb-1 block">Department Affiliation</label>
+              <Controller
+                control={form.control}
+                name="departmentId"
+                render={({ field }) => (
+                  <AppSelect
+                    value={field.value}
+                    onValueChange={handleDepartmentChange}
+                    options={departmentOptions}
+                    className="h-9 rounded-md px-3 text-sm"
+                  />
+                )}
+              />
+            </div>
+
+            {designations.length > 0 && (Boolean(watchedLinkedStaffId) || !isEdit) && (
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">Staff Designation</label>
+                <Controller
+                  control={form.control}
+                  name="designationId"
+                  render={({ field }) => (
+                    <AppSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={designationOptions}
+                      className="h-9 rounded-md px-3 text-sm"
+                    />
+                  )}
                 />
-              )}
-            />
+              </div>
+            )}
           </div>
 
-          {/* Role Checkboxes */}
-          <div>
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">
-              Assigned Security Roles
-            </label>
-            <Controller
-              control={form.control}
-              name="selectedRoles"
-              render={({ field }) => {
-                const selected = field.value || [];
-                const toggleRole = (roleName: string) => {
-                  if (selected.includes(roleName)) {
-                    field.onChange(selected.filter((r) => r !== roleName));
-                  } else {
-                    field.onChange([...selected, roleName]);
-                  }
-                };
-                return (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {assignableRoles.map((r) => {
-                      const checked = selected.includes(r.name);
-                      return (
-                        <button
-                          key={r.id}
-                          type="button"
-                          onClick={() => toggleRole(r.name)}
-                          className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-all ${
-                            checked
-                              ? "border-primary bg-primary/10 text-primary font-medium"
-                              : "border-border hover:border-muted-foreground/30 text-foreground"
-                          }`}
-                        >
-                          <div
-                            className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                              checked ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/40"
+          {!isEdit && !watchedLinkedStaffId && hasNonGuestRole && (
+            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-primary/5 border border-primary/20">
+              <Controller
+                control={form.control}
+                name="createStaffProfile"
+                render={({ field }) => (
+                  <Checkbox
+                    id="user-create-staff"
+                    checked={Boolean(field.value)}
+                    onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                  />
+                )}
+              />
+              <label htmlFor="user-create-staff" className="text-xs font-medium text-foreground cursor-pointer">
+                Also create an employee record in Staff Directory &amp; Payroll
+              </label>
+            </div>
+          )}
+
+          {/* Fixed System Roles */}
+          {!isEdit && (
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">
+                Assigned Security Roles
+              </label>
+              <Controller
+                control={form.control}
+                name="selectedRoles"
+                render={({ field }) => {
+                  const selected = field.value || [];
+                  const toggleRole = (roleName: string) => {
+                    if (selected.includes(roleName)) {
+                      field.onChange(selected.filter((r) => r !== roleName));
+                    } else if (roleName === ROLES.GUEST) {
+                      field.onChange([ROLES.GUEST]);
+                    } else {
+                      field.onChange([...selected.filter((r) => r !== ROLES.GUEST), roleName]);
+                    }
+                  };
+                  return (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {assignableRoles.map((r) => {
+                        const checked = selected.includes(r.name);
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => toggleRole(r.name)}
+                            className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-all ${
+                              checked
+                                ? "border-primary bg-primary/10 text-primary font-medium"
+                                : "border-border hover:border-muted-foreground/30 text-foreground"
                             }`}
                           >
-                            {checked && <span className="text-[10px] font-bold">✓</span>}
-                          </div>
-                          <span className="text-xs truncate">{r.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              }}
-            />
-          </div>
+                            <div
+                              className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                                checked ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/40"
+                              }`}
+                            >
+                              {checked && <span className="text-[10px] font-bold">✓</span>}
+                            </div>
+                            <span className="text-xs truncate">{r.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                }}
+              />
+            </div>
+          )}
 
           {/* Account Status */}
           <div className="flex items-center gap-2 pt-2 border-t border-border">
@@ -342,7 +454,7 @@ export function UserFormModal({
               )}
             />
             <label htmlFor="user-active" className="text-xs font-medium text-foreground cursor-pointer">
-              Account is Active and allowed to sign in to PMS
+              Account is Active and allowed to sign in to PMS (syncs with Staff status)
             </label>
           </div>
 

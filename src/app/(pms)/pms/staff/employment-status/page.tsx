@@ -23,6 +23,8 @@ import {
   updateStaffStatus,
   type StaffMember,
 } from "@/lib/staff-api";
+import { RoleGuard } from "@/providers/role-guard";
+import { ROLES } from "@/lib/roles";
 import { toast } from "sonner";
 
 const STATUS_TABS = ["All", "Active", "On Leave", "Probation", "Suspended", "Terminated"];
@@ -40,7 +42,7 @@ export default function EmploymentStatusPage() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await getStaffList({ limit: 100 });
+      const res = await getStaffList({ limit: 200 });
       setStaffList(res.items);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to load staff list.");
@@ -50,7 +52,8 @@ export default function EmploymentStatusPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const t = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(t);
   }, [loadData]);
 
   const handleStatusTransition = async () => {
@@ -101,7 +104,8 @@ export default function EmploymentStatusPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+      <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -276,6 +280,7 @@ export default function EmploymentStatusPage() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </RoleGuard>
   );
 }

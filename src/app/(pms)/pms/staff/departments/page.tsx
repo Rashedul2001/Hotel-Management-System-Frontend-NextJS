@@ -21,15 +21,20 @@ import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
   getDepartments,
+  getStaffList,
   deleteDepartment,
   type Department,
+  type StaffMember,
 } from "@/lib/staff-api";
 import { DepartmentFormModal } from "@/components/pms/staff/department-form-modal";
 import { formatBDT } from "@/lib/dashboard-api";
+import { RoleGuard } from "@/providers/role-guard";
+import { ROLES } from "@/lib/roles";
 import { toast } from "sonner";
 
 export default function DepartmentsPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Modals
@@ -45,8 +50,12 @@ export default function DepartmentsPage() {
   const loadDepartments = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getDepartments();
-      setDepartments(data);
+      const [deptsData, staffRes] = await Promise.all([
+        getDepartments(),
+        getStaffList({ limit: 200 }),
+      ]);
+      setDepartments(deptsData);
+      setStaffList(staffRes.items);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to load departments.");
     } finally {
@@ -55,7 +64,8 @@ export default function DepartmentsPage() {
   }, []);
 
   useEffect(() => {
-    loadDepartments();
+    const t = window.setTimeout(() => void loadDepartments(), 0);
+    return () => window.clearTimeout(t);
   }, [loadDepartments]);
 
   const handleDeleteConfirm = async () => {
@@ -77,7 +87,8 @@ export default function DepartmentsPage() {
   const totalStaff = departments.reduce((acc, d) => acc + d.staffCount, 0);
 
   return (
-    <div className="space-y-6">
+    <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]}>
+      <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -189,6 +200,9 @@ export default function DepartmentsPage() {
                       <p className="text-xs text-muted-foreground">
                         Head: <span className="text-foreground font-medium">{dept.headOfDepartment || "Unassigned"}</span>
                       </p>
+                      <span className="inline-block mt-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                        Scope: {dept.scopeKey || "General"}
+                      </span>
                     </div>
                   </div>
 
@@ -299,6 +313,7 @@ export default function DepartmentsPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         department={selectedDept}
+        staffList={staffList}
         onSuccess={loadDepartments}
       />
 
@@ -313,6 +328,7 @@ export default function DepartmentsPage() {
         isDestructive={true}
         isLoading={deleting}
       />
-    </div>
+      </div>
+    </RoleGuard>
   );
 }
