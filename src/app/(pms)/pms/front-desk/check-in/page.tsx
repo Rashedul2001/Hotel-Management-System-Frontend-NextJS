@@ -29,6 +29,7 @@ import { formatBDT } from "@/lib/dashboard-api";
 import { normalizeToBdAmPm } from "@/lib/date-utils";
 import { ReservationDetailsModal } from "@/components/pms/reservations/reservation-details-modal";
 import { ReassignRoomModal } from "@/components/pms/reservations/reassign-room-modal";
+import { VipTierBadge } from "@/components/pms/guests/vip-tier-badge";
 import { toast } from "sonner";
 
 export default function CheckInOperationsPage() {
@@ -187,7 +188,15 @@ export default function CheckInOperationsPage() {
                           #{item.roomNumber || "—"}
                         </div>
                         <div>
-                          <h4 className="font-bold text-foreground text-sm">{item.guestName}</h4>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <h4 className="font-bold text-foreground text-sm">{item.guestName}</h4>
+                            <VipTierBadge
+                              tier={item.guestLoyaltyTier}
+                              isVip={item.isVipGuest}
+                              notes={item.guestVipNotes}
+                              compact
+                            />
+                          </div>
                           <span className="font-mono text-[11px] text-muted-foreground block">
                             {item.confirmationNumber}
                           </span>

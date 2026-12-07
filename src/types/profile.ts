@@ -64,8 +64,13 @@ export interface GuestProfile {
   accessibilityNeeds?: string;
   favoriteRoomIds?: string[];
 
+  membershipNumber?: string;
   loyaltyTier?: string;
   loyaltyPoints?: number;
+  lifetimePoints?: number;
+  isVip?: boolean;
+  isVipOverride?: boolean;
+  vipNotes?: string;
 
   notificationPreferences: NotificationPreferences;
   connectedAccounts: {

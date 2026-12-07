@@ -29,6 +29,7 @@ import {
   getDepartments,
   getDesignations,
   updateStaffStatus,
+  getNameInitials,
   type StaffMember,
   type Department,
   type Designation,
@@ -176,8 +177,7 @@ function EmployeeProfilesContent() {
                           isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
                         }`}
                       >
-                        {m.firstName[0]}
-                        {m.lastName[0]}
+                        {getNameInitials(m.fullName)}
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold truncate text-foreground">{m.fullName}</p>
@@ -205,8 +205,7 @@ function EmployeeProfilesContent() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <div className="w-16 h-16 rounded-2xl bg-primary text-primary-foreground font-bold text-xl flex items-center justify-center shadow-lg">
-                      {selectedStaff.firstName[0]}
-                      {selectedStaff.lastName[0]}
+                      {getNameInitials(selectedStaff.fullName)}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">

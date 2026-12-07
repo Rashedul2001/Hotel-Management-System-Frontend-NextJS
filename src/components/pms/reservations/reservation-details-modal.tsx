@@ -33,6 +33,7 @@ import { normalizeToBdAmPm } from "@/lib/date-utils";
 import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
 import { RegistrationFolioCardTemplate } from "@/templates/print/registration-folio-card-template";
+import { VipTierBadge } from "@/components/pms/guests/vip-tier-badge";
 import { toast } from "sonner";
 
 interface ReservationDetailsModalProps {
@@ -228,9 +229,22 @@ export function ReservationDetailsModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-muted-foreground">Full Name</span>
-                <p className="font-semibold text-foreground text-sm mt-0.5">
-                  {reservation.guestName}
-                </p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <p className="font-semibold text-foreground text-sm">
+                    {reservation.guestName}
+                  </p>
+                  <VipTierBadge
+                    tier={reservation.guestLoyaltyTier}
+                    isVip={reservation.isVipGuest}
+                    notes={reservation.guestVipNotes}
+                    compact
+                  />
+                </div>
+                {reservation.guestMembershipNumber && (
+                  <span className="text-[10px] font-mono text-muted-foreground block">
+                    Member: {reservation.guestMembershipNumber}
+                  </span>
+                )}
               </div>
 
               <div>
@@ -266,6 +280,15 @@ export function ReservationDetailsModal({
                 </div>
               )}
             </div>
+
+            {reservation.guestVipNotes && (
+              <div className="pt-2 border-t border-border/40 text-xs">
+                <span className="text-amber-600 dark:text-amber-400 font-semibold">VIP Hospitality Instructions:</span>
+                <p className="mt-1 p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-foreground italic">
+                  &ldquo;{reservation.guestVipNotes}&rdquo;
+                </p>
+              </div>
+            )}
 
             {reservation.specialRequests && (
               <div className="pt-2 border-t border-border/40 text-xs">
@@ -381,6 +404,27 @@ export function ReservationDetailsModal({
                 </p>
               </div>
             </div>
+
+            {(Boolean(reservation.loyaltyDiscountAmount) || Boolean(reservation.pointsRedeemed) || Boolean(reservation.pointsEarned)) && (
+              <div className="pt-2 border-t border-border/60 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                {Boolean(reservation.loyaltyDiscountAmount) && (
+                  <span>
+                    Member / Points Savings:{" "}
+                    <strong className="text-emerald-600">{formatBDT(reservation.loyaltyDiscountAmount ?? 0)}</strong>
+                  </span>
+                )}
+                {Boolean(reservation.pointsRedeemed) && (
+                  <span>
+                    Points Redeemed: <strong className="text-foreground">{reservation.pointsRedeemed}</strong>
+                  </span>
+                )}
+                {Boolean(reservation.pointsEarned) && (
+                  <span>
+                    Points Earned: <strong className="text-primary">+{reservation.pointsEarned}</strong>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

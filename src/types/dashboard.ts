@@ -48,6 +48,12 @@ export interface HotelOverviewKpis {
   todaysServiceRevenue: number | null;
   revenueChangePercentage: number | null;
 
+  // 6b. Period Operating Expenses (null if unauthorized)
+  todaysExpenses: number | null;
+  todaysPayrollExpenses: number | null;
+  todaysOperationalExpenses: number | null;
+  expensesChangePercentage: number | null;
+
   // 7. ADR
   averageDailyRate: number | null;
 
@@ -119,6 +125,9 @@ export interface RevenueTrendPoint {
   roomRevenue: number;
   serviceRevenue: number;
   totalRevenue: number;
+  payrollExpenses?: number;
+  operationalExpenses?: number;
+  totalExpenses?: number;
   occupancyRate: number;
 }
 
@@ -135,6 +144,12 @@ export interface FinancialOverview {
   refunds: number;
   refundsCount?: number;
   expenses: number;
+  payrollExpenses?: number;
+  operationalExpenses?: number;
+  monthlyExpenses?: number;
+  expensesCount?: number;
+  topExpenseCategory?: string;
+  topExpenseCategoryAmount?: number;
   netOperatingProfit: number;
   dailyTrends: RevenueTrendPoint[];
   weeklyTrends: RevenueTrendPoint[];

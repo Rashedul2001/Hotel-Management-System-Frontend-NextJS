@@ -24,6 +24,7 @@ import {
   ChevronRight,
   Clock3,
   CreditCard,
+  Crown,
   Edit3,
   ExternalLink,
   Eye,
@@ -58,6 +59,7 @@ import { AppSelect } from "@/components/ui/app-select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { UserReviewsModal } from "@/components/profile/user-reviews-modal";
 import { submitGuestRoomRequest } from "@/lib/housekeeping-api";
+import { getMyLoyaltySummary, type LoyaltyMemberSummary } from "@/lib/loyalty-api";
 import "@/styles/profile.css";
 
 import type {
@@ -171,6 +173,22 @@ export default function ProfilePage({
   const [changeEmailOpen, setChangeEmailOpen] = useState(false);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [reviewsModalOpen, setReviewsModalOpen] = useState(false);
+  const [loyaltySummary, setLoyaltySummary] = useState<LoyaltyMemberSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const t = window.setTimeout(() => {
+      getMyLoyaltySummary()
+        .then((res) => {
+          if (active) setLoyaltySummary(res);
+        })
+        .catch(() => {});
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(t);
+    };
+  }, []);
   const clientPushPermission = useSyncExternalStore<PushPermissionState>(
     () => () => {},
     () => getPushPermissionState(),
@@ -1674,24 +1692,112 @@ export default function ProfilePage({
             <section className="profile-card profile-section ">
               <SectionHeader
                 icon={<Star />}
-                title="Guest benefits"
-                description="Your hotel membership information."
+                title="VIP &amp; Loyalty Rewards"
+                description="Your Hotel Velora membership tier &amp; points."
               />
               <div className="profile-loyalty">
                 <div className="profile-loyalty-tier">
-                  <span>Membership</span>
-                  <strong>{profile.loyaltyTier || "Guest"}</strong>
+                  <div>
+                    <span>Membership Tier</span>
+                    {(loyaltySummary?.membershipNumber || profile.membershipNumber) && (
+                      <div className="text-[10px] font-mono opacity-85 mt-0.5">
+                        {loyaltySummary?.membershipNumber || profile.membershipNumber}
+                      </div>
+                    )}
+                  </div>
+                  <strong className="flex items-center gap-1.5">
+                    {(loyaltySummary?.isVip || profile.isVip) && (
+                      <Crown className="w-4 h-4 text-amber-300" />
+                    )}
+                    {loyaltySummary?.loyaltyTier || profile.loyaltyTier || "Guest"}
+                  </strong>
                 </div>
                 <div className="profile-loyalty-points">
-                  <strong>{profile.loyaltyPoints ?? 0}</strong>
-                  <span>points</span>
+                  <div>
+                    <strong>{(loyaltySummary?.loyaltyPoints ?? profile.loyaltyPoints ?? 0).toLocaleString()}</strong>
+                    <span className="ml-1.5">spendable pts</span>
+                  </div>
+                  <span className="text-[11px] opacity-90">
+                    {(loyaltySummary?.lifetimePoints ?? profile.lifetimePoints ?? 0).toLocaleString()} lifetime pts
+                  </span>
                 </div>
+
+                {loyaltySummary && (
+                  <div className="mt-3 pt-3 border-t border-white/20 space-y-1.5 text-[11px]">
+                    {loyaltySummary.nextTier ? (
+                      <>
+                        <div className="flex items-center justify-between opacity-95">
+                          <span>Progress to {loyaltySummary.nextTier}</span>
+                          <span>{loyaltySummary.progressPercentage}%</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-amber-300 transition-all"
+                            style={{ width: `${loyaltySummary.progressPercentage}%` }}
+                          />
+                        </div>
+                        <p className="opacity-85">
+                          {loyaltySummary.pointsToNextTier > 0
+                            ? `${loyaltySummary.pointsToNextTier.toLocaleString()} more lifetime pts`
+                            : "Points met"}{" "}
+                          or {loyaltySummary.staysToNextTier} more completed stay{loyaltySummary.staysToNextTier === 1 ? "" : "s"}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="opacity-95 font-medium">
+                        {loyaltySummary.isVipOverride
+                          ? "Protected Executive VIP Status"
+                          : "Top Automatic Loyalty Tier Unlocked"}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {loyaltySummary && loyaltySummary.discountPercentage > 0 && (
+                <div className="mt-3 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 font-semibold flex items-center justify-between">
+                  <span>Active Member Stay Discount</span>
+                  <span>{loyaltySummary.discountPercentage}% OFF ({loyaltySummary.earnMultiplier}x Earn)</span>
+                </div>
+              )}
+
               <div className="profile-benefit-list">
-                <BenefitRow text="Faster booking with saved preferences" />
-                <BenefitRow text="Centralized reservation history" />
-                <BenefitRow text="Personalized guest communication" />
+                {(loyaltySummary?.activePerks && loyaltySummary.activePerks.length > 0
+                  ? loyaltySummary.activePerks
+                  : [
+                      "Faster booking with saved preferences",
+                      "Centralized reservation history",
+                      "Personalized guest communication",
+                    ]
+                ).map((perk) => (
+                  <BenefitRow key={perk} text={perk} />
+                ))}
               </div>
+
+              {loyaltySummary?.recentTransactions && loyaltySummary.recentTransactions.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-border space-y-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+                    Recent Points Activity
+                  </span>
+                  <div className="space-y-1.5">
+                    {loyaltySummary.recentTransactions.slice(0, 5).map((tx) => (
+                      <div
+                        key={tx.id}
+                        className="flex items-center justify-between gap-2 text-xs p-2 rounded-lg bg-muted/40 border border-border/60"
+                      >
+                        <span className="truncate text-foreground">{tx.description}</span>
+                        <span
+                          className={`font-bold shrink-0 ${
+                            tx.pointsDelta >= 0 ? "text-emerald-600" : "text-rose-600"
+                          }`}
+                        >
+                          {tx.pointsDelta >= 0 ? `+${tx.pointsDelta}` : tx.pointsDelta}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="profile-card profile-section">

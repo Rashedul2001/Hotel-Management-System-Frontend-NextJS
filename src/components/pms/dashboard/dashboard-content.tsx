@@ -6,6 +6,7 @@ import { DashboardHeader } from "./dashboard-header";
 import { DashboardKpiGrid } from "./dashboard-kpi-grid";
 import { ArrivalsDeparturesPanel } from "./arrivals-departures-panel";
 import { RevenueOverview } from "./revenue-overview";
+import { ExpenseOverview } from "./expense-overview";
 import { DepartmentOverviewGrid } from "./department-overview-grid";
 import { ExecutiveApprovalsCard } from "./executive-approvals-card";
 import { SystemGovernancePanel } from "./system-governance-panel";
@@ -57,7 +58,10 @@ export function DashboardContent() {
 
   // Initial load & period changes
   useEffect(() => {
-    void loadDashboardData(Boolean(data), dateFilter);
+    const t = window.setTimeout(() => {
+      void loadDashboardData(Boolean(data), dateFilter);
+    }, 0);
+    return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateFilter, loadDashboardData]);
 
@@ -178,7 +182,7 @@ export function DashboardContent() {
       {/* Compact Priority Action Alert Strip */}
       <PendingActions actions={data.pendingActions} />
 
-      {/* BAND 2: 4 Core Executive KPI Cards (with embedded 5-segment Room Status Bar) */}
+      {/* BAND 2: 5 Core Executive KPI Cards (with embedded 5-segment Room Status Bar & Expenses) */}
       <DashboardKpiGrid
         kpis={data.kpis}
         roomStatuses={data.roomStatuses}
@@ -187,44 +191,89 @@ export function DashboardContent() {
         dateFilter={dateFilter}
       />
 
-      {/* BAND 3: Analytics (Left 7/12) + Unified Front Desk & Pipeline Queue (Right 5/12) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
-        <div className="lg:col-span-7">
-          <RevenueOverview
-            financials={data.financials}
-            canViewFinancials={canViewFinancials}
+      {/* BAND 3: Financial Charts (Revenue + Expenses) & Front Desk Pipeline */}
+      {canViewFinancials && data.financials?.canAccess ? (
+        <>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
+            <RevenueOverview
+              financials={data.financials}
+              canViewFinancials={canViewFinancials}
+            />
+            <ExpenseOverview
+              financials={data.financials}
+              canViewFinancials={canViewFinancials}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+            <div className="lg:col-span-7">
+              <ArrivalsDeparturesPanel
+                arrivals={data.todaysArrivals}
+                departures={data.todaysDepartures}
+                upcoming={data.upcomingReservations}
+                dateFilter={dateFilter}
+              />
+            </div>
+            <div className="lg:col-span-5">
+              <ExecutiveApprovalsCard executive={data.executive} />
+            </div>
+          </div>
+
+          {/* BAND 4: Slim 4-Card Department & Guest Pulse Strip */}
+          <DepartmentOverviewGrid
+            departments={data.departments}
+            executive={data.executive}
           />
-        </div>
-        <div className="lg:col-span-5">
-          <ArrivalsDeparturesPanel
-            arrivals={data.todaysArrivals}
-            departures={data.todaysDepartures}
-            upcoming={data.upcomingReservations}
-            dateFilter={dateFilter}
-          />
-        </div>
-      </div>
 
-      {/* BAND 4: Slim 4-Card Department & Guest Pulse Strip */}
-      <DepartmentOverviewGrid
-        departments={data.departments}
-        executive={data.executive}
-      />
+          {/* BAND 5A (SuperAdmin Exclusive): Platform Errors, Security & RBAC Governance */}
+          {isSuperAdmin && data.governance && (
+            <SystemGovernancePanel governance={data.governance} />
+          )}
 
-      {/* BAND 5A (SuperAdmin Exclusive): Platform Errors, Security & RBAC Governance */}
-      {isSuperAdmin && data.governance && (
-        <SystemGovernancePanel governance={data.governance} />
-      )}
-
-      {/* BAND 5B: Management Approvals / Workforce + Live Operations Audit Feed */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
-        <div className="lg:col-span-5">
-          <ExecutiveApprovalsCard executive={data.executive} />
-        </div>
-        <div className="lg:col-span-7">
+          {/* BAND 5B: Live Operations Audit Feed */}
           <RecentActivities activities={data.recentActivities} />
-        </div>
-      </div>
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+            <div className="lg:col-span-7">
+              <RevenueOverview
+                financials={data.financials}
+                canViewFinancials={canViewFinancials}
+              />
+            </div>
+            <div className="lg:col-span-5">
+              <ArrivalsDeparturesPanel
+                arrivals={data.todaysArrivals}
+                departures={data.todaysDepartures}
+                upcoming={data.upcomingReservations}
+                dateFilter={dateFilter}
+              />
+            </div>
+          </div>
+
+          {/* BAND 4: Slim 4-Card Department & Guest Pulse Strip */}
+          <DepartmentOverviewGrid
+            departments={data.departments}
+            executive={data.executive}
+          />
+
+          {/* BAND 5A (SuperAdmin Exclusive): Platform Errors, Security & RBAC Governance */}
+          {isSuperAdmin && data.governance && (
+            <SystemGovernancePanel governance={data.governance} />
+          )}
+
+          {/* BAND 5B: Management Approvals / Workforce + Live Operations Audit Feed */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+            <div className="lg:col-span-5">
+              <ExecutiveApprovalsCard executive={data.executive} />
+            </div>
+            <div className="lg:col-span-7">
+              <RecentActivities activities={data.recentActivities} />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

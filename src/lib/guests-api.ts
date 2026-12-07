@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import type { LoyaltyTransaction } from "@/lib/loyalty-api";
 
 export interface GuestDirectoryItem {
   id: string;
@@ -8,9 +9,13 @@ export interface GuestDirectoryItem {
   city: string;
   country: string;
   nationality: string;
+  membershipNumber?: string;
   loyaltyTier: string;
   loyaltyPoints: number;
+  lifetimePoints?: number;
   isVip: boolean;
+  isVipOverride?: boolean;
+  vipNotes?: string | null;
   totalStays: number;
   totalNights: number;
   totalSpent: number;
@@ -31,8 +36,12 @@ export interface GuestDetailResponse {
   profilePictureUrl?: string | null;
   createdAt: string;
   profile?: {
+    membershipNumber?: string | null;
     loyaltyTier: string;
     loyaltyPoints: number;
+    lifetimePoints?: number;
+    isVipOverride?: boolean;
+    vipNotes?: string | null;
     preferredRoomType?: string | null;
     preferredBedType?: string | null;
     preferredFloor?: string | null;
@@ -66,11 +75,15 @@ export interface GuestDetailResponse {
     roomNumber: number;
     roomName: string;
   }>;
+  loyaltyTransactions?: LoyaltyTransaction[];
 }
 
 export interface GuestFeedbackResponse {
   averageRating: number;
   totalReviews: number;
+  filteredCount?: number;
+  ratingCounts?: Record<string, number>;
+  categories?: string[];
   reviews: Array<{
     id: number;
     userId: string;
@@ -117,7 +130,31 @@ export async function updateGuestLoyalty(
     method: "PUT",
     body: JSON.stringify({ loyaltyTier, loyaltyPoints }),
   });
-  if (!res.ok) throw new Error("Failed to update loyalty tier");
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message || "Failed to update loyalty tier");
+  }
+}
+
+export async function adjustGuestLoyalty(
+  userId: string,
+  payload: {
+    loyaltyTier?: string;
+    pointsDelta?: number;
+    setExactPoints?: number;
+    isVipOverride?: boolean;
+    vipNotes?: string;
+    reason?: string;
+  }
+): Promise<void> {
+  const res = await apiFetch(`/api/guests/${userId}/loyalty/adjust`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message || "Failed to update guest loyalty");
+  }
 }
 
 export async function updateGuestPreferences(
@@ -138,8 +175,26 @@ export async function updateGuestPreferences(
   if (!res.ok) throw new Error("Failed to update guest preferences");
 }
 
-export async function getGuestFeedback(minRating?: number): Promise<GuestFeedbackResponse> {
-  const suffix = minRating ? `?minRating=${minRating}` : "";
+export async function getGuestFeedback(
+  params?:
+    | number
+    | {
+        rating?: number;
+        minRating?: number;
+        category?: string;
+        search?: string;
+      }
+): Promise<GuestFeedbackResponse> {
+  const qs = new URLSearchParams();
+  if (typeof params === "number") {
+    qs.set("minRating", String(params));
+  } else if (params) {
+    if (params.rating) qs.set("rating", String(params.rating));
+    if (params.minRating) qs.set("minRating", String(params.minRating));
+    if (params.category && params.category !== "all") qs.set("category", params.category);
+    if (params.search?.trim()) qs.set("search", params.search.trim());
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
   const res = await apiFetch(`/api/guests/feedback${suffix}`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch guest feedback");
   return res.json();

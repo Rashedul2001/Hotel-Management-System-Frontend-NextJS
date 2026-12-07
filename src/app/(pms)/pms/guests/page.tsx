@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import {
-  Award,
   BedDouble,
   Crown,
   Eye,
@@ -17,11 +16,14 @@ import {
 import {
   getGuestDetails,
   getGuests,
-  updateGuestLoyalty,
+  adjustGuestLoyalty,
   updateGuestPreferences,
   type GuestDetailResponse,
   type GuestDirectoryItem,
 } from "@/lib/guests-api";
+import { VipTierBadge } from "@/components/pms/guests/vip-tier-badge";
+import { useAuth } from "@/providers/AuthContext";
+import { isAdminRole } from "@/lib/role-utils";
 import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +35,9 @@ import { toast } from "sonner";
 
 type GuestMetaValues = {
   loyaltyTier: string;
-  loyaltyPoints: string;
+  pointsDelta: string;
+  vipNotes: string;
+  reason: string;
   preferredRoomType: string;
   preferredBedType: string;
   about: string;
@@ -48,6 +52,8 @@ const LOYALTY_TIER_OPTIONS = [
 ];
 
 export default function GuestsDirectoryPage() {
+  const { user: currentUser } = useAuth();
+  const isAdmin = isAdminRole(currentUser?.roles ?? []);
   const [guests, setGuests] = useState<GuestDirectoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -59,7 +65,9 @@ export default function GuestsDirectoryPage() {
   const metaForm = useForm<GuestMetaValues>({
     defaultValues: {
       loyaltyTier: "Guest",
-      loyaltyPoints: "0",
+      pointsDelta: "",
+      vipNotes: "",
+      reason: "",
       preferredRoomType: "",
       preferredBedType: "",
       about: "",
@@ -92,7 +100,9 @@ export default function GuestsDirectoryPage() {
       setSelectedDetail(detail);
       metaForm.reset({
         loyaltyTier: detail.profile?.loyaltyTier || "Guest",
-        loyaltyPoints: String(detail.profile?.loyaltyPoints ?? 0),
+        pointsDelta: "",
+        vipNotes: detail.profile?.vipNotes || "",
+        reason: "",
         preferredRoomType: detail.profile?.preferredRoomType || "",
         preferredBedType: detail.profile?.preferredBedType || "",
         about: detail.profile?.about || "",
@@ -104,10 +114,20 @@ export default function GuestsDirectoryPage() {
 
   const handleSaveGuestMeta = async (values: GuestMetaValues) => {
     if (!selectedDetail) return;
+    const delta = values.pointsDelta.trim() ? Number(values.pointsDelta) : undefined;
+    if (delta && delta !== 0 && !values.reason.trim()) {
+      toast.error("Please enter a reason for adjusting loyalty points.");
+      return;
+    }
     try {
       setSaving(true);
       await Promise.all([
-        updateGuestLoyalty(selectedDetail.id, values.loyaltyTier, Number(values.loyaltyPoints) || 0),
+        adjustGuestLoyalty(selectedDetail.id, {
+          loyaltyTier: values.loyaltyTier,
+          pointsDelta: delta,
+          vipNotes: values.vipNotes,
+          reason: values.reason.trim() || undefined,
+        }),
         updateGuestPreferences(selectedDetail.id, {
           preferredRoomType: values.preferredRoomType,
           preferredBedType: values.preferredBedType,
@@ -117,8 +137,8 @@ export default function GuestsDirectoryPage() {
       toast.success("Guest loyalty & stay preferences updated.");
       setSelectedDetail(null);
       await loadGuests();
-    } catch {
-      toast.error("Failed to save guest updates.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to save guest updates.");
     } finally {
       setSaving(false);
     }
@@ -217,13 +237,17 @@ export default function GuestsDirectoryPage() {
                     </div>
                   </td>
                   <td className="py-3.5 px-4">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                        g.isVip ? "bg-amber-500/15 text-amber-600" : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      <Award className="w-3 h-3" /> {g.loyaltyTier} ({g.loyaltyPoints} pts)
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <VipTierBadge tier={g.loyaltyTier} isVip={g.isVip} notes={g.vipNotes} />
+                      <span className="text-[11px] font-semibold text-foreground">
+                        {g.loyaltyPoints.toLocaleString()} pts
+                      </span>
+                    </div>
+                    {g.membershipNumber && (
+                      <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
+                        {g.membershipNumber}
+                      </span>
+                    )}
                   </td>
                   <td className="py-3.5 px-4 font-semibold text-foreground">
                     {g.totalStays} stays • {g.totalNights} nights
@@ -269,8 +293,22 @@ export default function GuestsDirectoryPage() {
                 />
               </div>
               <div>
-                <label className="font-semibold text-foreground mb-1 block">Loyalty Points</label>
-                <Input type="number" {...metaForm.register("loyaltyPoints")} />
+                <label className="font-semibold text-foreground mb-1 block">
+                  {isAdmin ? "Points Delta (+ / -)" : "Goodwill Bonus Points (max +500)"}
+                </label>
+                <Input
+                  type="number"
+                  placeholder={`Current: ${selectedDetail.profile?.loyaltyPoints ?? 0} pts`}
+                  {...metaForm.register("pointsDelta")}
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-foreground mb-1 block">Point Adjustment Reason</label>
+                <Input placeholder="Optional unless adjusting points" {...metaForm.register("reason")} />
+              </div>
+              <div>
+                <label className="font-semibold text-foreground mb-1 block">VIP Hospitality Notes</label>
+                <Input placeholder="e.g. Airport transfer, welcome amenity" {...metaForm.register("vipNotes")} />
               </div>
               <div>
                 <label className="font-semibold text-foreground mb-1 block">Preferred Room Type</label>

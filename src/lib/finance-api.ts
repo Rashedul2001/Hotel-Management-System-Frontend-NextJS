@@ -68,6 +68,14 @@ export interface PayrollEmployeeRow {
   bankRoutingOrBranch?: string | null;
   lastPaidAt?: string | null;
   paidForPeriod: boolean;
+  lastPaymentRecord?: {
+    id: string;
+    bonus: number;
+    deductions: number;
+    netAmount: number;
+    paymentMethod: string;
+    paidAt: string;
+  } | null;
 }
 
 export interface PayrollDataDto {
@@ -147,6 +155,25 @@ export async function getFundRequests(status?: string): Promise<FundRequestItem[
   return res.json();
 }
 
+async function readFinanceApiError(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await res.json()) as {
+      message?: string;
+      title?: string;
+      errors?: Record<string, string[]>;
+    };
+    if (body?.message) return body.message;
+    if (body?.errors) {
+      const details = Object.values(body.errors).flat().filter(Boolean).join(" ");
+      if (details) return details;
+    }
+    if (body?.title) return body.title;
+  } catch {
+    // Non-JSON response body
+  }
+  return `${fallback} (HTTP ${res.status})`;
+}
+
 export async function createFundRequest(input: {
   title: string;
   description?: string;
@@ -159,8 +186,7 @@ export async function createFundRequest(input: {
     body: JSON.stringify(input),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to submit fund request");
+    throw new Error(await readFinanceApiError(res, "Failed to submit fund request"));
   }
   return res.json();
 }
@@ -174,8 +200,7 @@ export async function reviewFundRequest(
     body: JSON.stringify(input),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to review fund request");
+    throw new Error(await readFinanceApiError(res, "Failed to review fund request"));
   }
   return res.json();
 }
@@ -183,7 +208,7 @@ export async function reviewFundRequest(
 export async function getPayrollData(payPeriod?: string): Promise<PayrollDataDto> {
   const suffix = payPeriod ? `?payPeriod=${encodeURIComponent(payPeriod)}` : "";
   const res = await apiFetch(`/api/finance/payroll${suffix}`, { cache: "no-store" });
-  if (!res.ok) throw new Error("Failed to load payroll data");
+  if (!res.ok) throw new Error(await readFinanceApiError(res, "Failed to load payroll data"));
   return res.json();
 }
 
@@ -194,20 +219,22 @@ export async function payIndividualSalary(input: {
   deductions?: number;
   paymentMethod?: string;
   notes?: string;
-}): Promise<void> {
+}): Promise<{ message?: string }> {
   const res = await apiFetch("/api/finance/payroll/pay-individual", {
     method: "POST",
     body: JSON.stringify(input),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to disburse salary");
+    throw new Error(await readFinanceApiError(res, "Failed to disburse salary"));
   }
+  return res.json().catch(() => ({}));
 }
 
 export async function payBulkSalary(input: {
   payPeriod: string;
   staffMemberIds?: string[];
+  bonus?: number;
+  deductions?: number;
   paymentMethod?: string;
   notes?: string;
 }): Promise<{ message: string; paidCount: number; totalDisbursed: number }> {
@@ -216,8 +243,7 @@ export async function payBulkSalary(input: {
     body: JSON.stringify(input),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to run bulk payroll");
+    throw new Error(await readFinanceApiError(res, "Failed to run bulk payroll"));
   }
   return res.json();
 }

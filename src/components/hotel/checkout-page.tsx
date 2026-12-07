@@ -7,10 +7,12 @@ import { useForm, Controller } from "react-hook-form";
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   CalendarDays,
   CheckCircle2,
   Clock,
   CreditCard,
+  Crown,
   Info,
   Loader2,
   LockKeyhole,
@@ -27,6 +29,7 @@ import { apiFetch } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
 import type { Room } from "@/types/room";
 import { getOfferById, getActiveOffers, type OfferItem } from "@/lib/settings-api";
+import { getCheckoutLoyaltyQuote, type LoyaltyCheckoutQuote } from "@/lib/loyalty-api";
 import { useAuth } from "@/providers/AuthContext";
 import { useAuthModal } from "@/providers/auth-modal-context";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -39,7 +42,7 @@ import {
   parseDateString,
   validateStayDates,
 } from "@/lib/date-utils";
-import { startOfDay, isBefore, isSameDay, addDays } from "date-fns";
+import { startOfDay, isBefore, isSameDay, addDays, format } from "date-fns";
 
 type Props = {
   roomId: string;
@@ -67,6 +70,9 @@ export default function CheckoutPage({
 
   const [room, setRoom] = useState<Room | null>(null);
   const [appliedOffer, setAppliedOffer] = useState<OfferItem | null>(null);
+  const [loyaltyQuote, setLoyaltyQuote] = useState<LoyaltyCheckoutQuote | null>(null);
+  const [useLoyaltyPoints, setUseLoyaltyPoints] = useState(false);
+  const [pointsToRedeem, setPointsToRedeem] = useState(0);
   const [loadingRoom, setLoadingRoom] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -320,6 +326,30 @@ export default function CheckoutPage({
     };
   }, [room, offerId]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !room || !checkInDate || !checkOutDate || !isBefore(checkInDate, checkOutDate)) {
+      return;
+    }
+    let active = true;
+    const t = window.setTimeout(() => {
+      getCheckoutLoyaltyQuote({
+        roomId: room.id,
+        checkInDate: format(checkInDate, "yyyy-MM-dd"),
+        checkOutDate: format(checkOutDate, "yyyy-MM-dd"),
+        offerId: appliedOffer?.id,
+        pointsToRedeem: useLoyaltyPoints ? pointsToRedeem : 0,
+      })
+        .then((q) => {
+          if (active) setLoyaltyQuote(q);
+        })
+        .catch(() => {});
+    }, 150);
+    return () => {
+      active = false;
+      window.clearTimeout(t);
+    };
+  }, [isAuthenticated, room, checkInDate, checkOutDate, appliedOffer?.id, useLoyaltyPoints, pointsToRedeem]);
+
   const nights = useMemo(() => {
     if (!checkInDate || !checkOutDate) return 1;
     const diff = checkOutDate.getTime() - checkInDate.getTime();
@@ -327,13 +357,16 @@ export default function CheckoutPage({
     return Math.ceil(diff / (1000 * 60 * 60 * 24));
   }, [checkInDate, checkOutDate]);
 
-  // Whole number BDT price calculations with dynamic offer deduction
+  // Whole number BDT price calculations with best-of-Offer/Tier discount + points redemption
   const pricePerNight = Math.round(room?.price || 100);
   const roomSubtotal = pricePerNight * nights;
-  const discountPercentage = appliedOffer?.discountPercentage ?? 0;
-  const discountAmount = Math.round((roomSubtotal * discountPercentage) / 100);
+  const offerDiscountPercentage = appliedOffer?.discountPercentage ?? 0;
+  const offerDiscountAmount = Math.round((roomSubtotal * offerDiscountPercentage) / 100);
+  const activeQuote = loyaltyQuote && loyaltyQuote.roomSubtotal === roomSubtotal ? loyaltyQuote : null;
   const taxes = 0;
-  const total = Math.max(0, roomSubtotal - discountAmount + taxes);
+  const total = activeQuote
+    ? activeQuote.finalPayableTotal
+    : Math.max(0, roomSubtotal - offerDiscountAmount + taxes);
 
   const formatDate = (date: Date | undefined) => {
     if (!date) return "Select date";
@@ -399,17 +432,15 @@ export default function CheckoutPage({
     try {
       setSubmitting(true);
 
-      const nameParts = formValues.fullName.trim().split(/\s+/);
       const payload = {
         roomId: room.id,
         checkInDate: formatDateToDDMMYYYY(checkInDate),
         checkOutDate: formatDateToDDMMYYYY(checkOutDate),
         guestsCount: guests,
         offerId: appliedOffer ? appliedOffer.id : undefined,
+        redeemPoints: useLoyaltyPoints && activeQuote ? activeQuote.pointsRedeemed : 0,
         bookingForSomeoneElse: formValues.bookingForSomeoneElse,
         guestFullName: formValues.fullName.trim(),
-        guestFirstName: nameParts[0] || "",
-        guestLastName: nameParts.slice(1).join(" ") || "",
         guestNidNumber: formValues.nidNumber.trim(),
         guestEmail: formValues.email.trim(),
         guestPhone: formValues.phone.trim(),
@@ -773,6 +804,94 @@ export default function CheckoutPage({
                 </div>
               </section>
 
+              {/* VIP & Loyalty Rewards Redemption */}
+              {isAuthenticated && activeQuote && (
+                <section className="rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                        {activeQuote.isVip ? <Crown className="size-4" /> : <Award className="size-4" />}
+                      </div>
+                      <div>
+                        <h2 className="text-lg font-semibold">Velora Rewards &amp; Points</h2>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {activeQuote.loyaltyTier} Member ({activeQuote.membershipNumber || "Active"}) • Balance:{" "}
+                          <span className="font-semibold text-foreground">
+                            {activeQuote.availablePoints.toLocaleString()} pts
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    {activeQuote.tierDiscountPercentage > 0 && (
+                      <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                        {activeQuote.tierDiscountPercentage}% Member Discount
+                      </span>
+                    )}
+                  </div>
+
+                  {activeQuote.maxRedeemablePoints >= activeQuote.minRedeemPoints ? (
+                    <div className="mt-4 rounded-2xl border border-primary/25 bg-primary/5 p-4 space-y-3">
+                      <label className="flex items-center justify-between gap-3 cursor-pointer">
+                        <div className="flex items-center gap-2.5">
+                          <Checkbox
+                            checked={useLoyaltyPoints}
+                            onCheckedChange={(checked) => {
+                              const next = Boolean(checked);
+                              setUseLoyaltyPoints(next);
+                              if (next && pointsToRedeem < activeQuote.minRedeemPoints) {
+                                setPointsToRedeem(activeQuote.maxRedeemablePoints);
+                              }
+                            }}
+                          />
+                          <div>
+                            <span className="text-sm font-semibold text-foreground block">
+                              Redeem loyalty points for instant discount
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              Use {activeQuote.minRedeemPoints.toLocaleString()} to{" "}
+                              {activeQuote.maxRedeemablePoints.toLocaleString()} pts (1 pt ={" "}
+                              {formatCurrency(activeQuote.bdtPerPointRedeem)})
+                            </span>
+                          </div>
+                        </div>
+                      </label>
+
+                      {useLoyaltyPoints && (
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2 border-t border-border/60">
+                          <Input
+                            type="number"
+                            min={activeQuote.minRedeemPoints}
+                            max={activeQuote.maxRedeemablePoints}
+                            value={pointsToRedeem}
+                            onChange={(e) => setPointsToRedeem(Number(e.target.value) || 0)}
+                            className="h-9 sm:w-44"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setPointsToRedeem(activeQuote.maxRedeemablePoints)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer self-start sm:self-auto"
+                          >
+                            Use Max ({activeQuote.maxRedeemablePoints.toLocaleString()} pts)
+                          </button>
+                          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 sm:ml-auto">
+                            Saves {formatCurrency(activeQuote.pointsDiscountAmount)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      Earn{" "}
+                      <span className="font-semibold text-primary">
+                        +{activeQuote.estimatedPointsToEarn.toLocaleString()} pts
+                      </span>{" "}
+                      upon completing this stay. Minimum {activeQuote.minRedeemPoints.toLocaleString()} pts required to redeem.
+                    </p>
+                  )}
+                </section>
+              )}
+
               {/* Payment Gateway: SSLCommerz */}
               <section className="rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-sm">
                 <div className="flex items-start gap-3">
@@ -903,20 +1022,60 @@ export default function CheckoutPage({
                       <span className="font-medium">{formatCurrency(roomSubtotal)}</span>
                     </div>
 
-                    {appliedOffer && discountAmount > 0 && (
-                      <div className="flex justify-between gap-4 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                        <span className="flex items-center gap-1">
-                          <Sparkles className="size-3" />
-                          {appliedOffer.title} ({appliedOffer.discount})
-                        </span>
-                        <span>- {formatCurrency(discountAmount)}</span>
-                      </div>
+                    {activeQuote ? (
+                      <>
+                        {activeQuote.appliedDiscountSource === "LoyaltyTier" && activeQuote.appliedDiscountAmount > 0 ? (
+                          <div className="flex justify-between gap-4 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            <span className="flex items-center gap-1">
+                              <Crown className="size-3" />
+                              {activeQuote.loyaltyTier} Member Rate ({activeQuote.appliedDiscountPercentage}%)
+                            </span>
+                            <span>- {formatCurrency(activeQuote.appliedDiscountAmount)}</span>
+                          </div>
+                        ) : appliedOffer && offerDiscountAmount > 0 ? (
+                          <div className="flex justify-between gap-4 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            <span className="flex items-center gap-1">
+                              <Sparkles className="size-3" />
+                              {appliedOffer.title} ({appliedOffer.discount})
+                            </span>
+                            <span>- {formatCurrency(offerDiscountAmount)}</span>
+                          </div>
+                        ) : null}
+
+                        {activeQuote.pointsRedeemed > 0 && (
+                          <div className="flex justify-between gap-4 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            <span className="flex items-center gap-1">
+                              <Award className="size-3" />
+                              Points Redeemed ({activeQuote.pointsRedeemed.toLocaleString()} pts)
+                            </span>
+                            <span>- {formatCurrency(activeQuote.pointsDiscountAmount)}</span>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      appliedOffer &&
+                      offerDiscountAmount > 0 && (
+                        <div className="flex justify-between gap-4 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="flex items-center gap-1">
+                            <Sparkles className="size-3" />
+                            {appliedOffer.title} ({appliedOffer.discount})
+                          </span>
+                          <span>- {formatCurrency(offerDiscountAmount)}</span>
+                        </div>
+                      )
                     )}
 
                     <div className="flex justify-between gap-4 text-xs text-muted-foreground">
-                      <span>Taxes & fees</span>
+                      <span>Taxes &amp; fees</span>
                       <span>Included</span>
                     </div>
+
+                    {activeQuote && activeQuote.estimatedPointsToEarn > 0 && (
+                      <div className="flex justify-between gap-4 text-xs text-primary font-medium">
+                        <span>Estimated points earned at check-out</span>
+                        <span>+{activeQuote.estimatedPointsToEarn.toLocaleString()} pts</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-5 flex items-end justify-between border-t border-border pt-4">

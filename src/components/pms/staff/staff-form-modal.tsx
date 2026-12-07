@@ -37,8 +37,7 @@ interface StaffFormModalProps {
 
 type StaffFormValues = {
   staffCode: string;
-  firstName: string;
-  lastName: string;
+  fullName: string;
   email: string;
   phone: string;
   departmentId: string;
@@ -131,8 +130,7 @@ export function StaffFormModal({
   const form = useForm<StaffFormValues>({
     defaultValues: {
       staffCode: "",
-      firstName: "",
-      lastName: "",
+      fullName: "",
       email: "",
       phone: "",
       departmentId: "",
@@ -173,8 +171,7 @@ export function StaffFormModal({
       lastAutoSalaryRef.current = staff.salary ? String(staff.salary) : "";
       form.reset({
         staffCode: staff.staffCode || "",
-        firstName: staff.firstName || "",
-        lastName: staff.lastName || "",
+        fullName: staff.fullName || "",
         email: staff.email || "",
         phone: staff.phone || "",
         departmentId: staff.departmentId || "",
@@ -211,8 +208,7 @@ export function StaffFormModal({
 
       form.reset({
         staffCode: "",
-        firstName: "",
-        lastName: "",
+        fullName: "",
         email: "",
         phone: "",
         departmentId: defaultDeptId,
@@ -320,8 +316,8 @@ export function StaffFormModal({
   ];
 
   const handleSubmit = async (values: StaffFormValues) => {
-    if (!values.firstName.trim() || !values.lastName.trim() || !values.email.trim() || !values.phone.trim()) {
-      toast.error("Please fill in all required fields (First name, Last name, Email, Phone).");
+    if (!values.fullName.trim() || !values.email.trim() || !values.phone.trim()) {
+      toast.error("Please fill in all required fields (Full Name, Email, Phone).");
       return;
     }
 
@@ -329,8 +325,7 @@ export function StaffFormModal({
       const shouldProvideRole = values.createUserAccount && !values.unlinkUser;
       const payload = {
         staffCode: values.staffCode.trim() || undefined,
-        firstName: values.firstName.trim(),
-        lastName: values.lastName.trim(),
+        fullName: values.fullName.trim(),
         email: values.email.trim().toLowerCase(),
         phone: values.phone.trim(),
         departmentId: values.departmentId || undefined,
@@ -360,7 +355,7 @@ export function StaffFormModal({
 
       if (isEdit && staff) {
         const res = await updateStaff(staff.id, payload);
-        toast.success(`Staff member ${values.firstName} ${values.lastName} updated successfully.`);
+        toast.success(`Staff member ${values.fullName.trim()} updated successfully.`);
         if (res.temporaryPassword) {
           toast.info(`Portal account created. Temporary password: ${res.temporaryPassword}`, { duration: 12000 });
         }
@@ -408,7 +403,7 @@ export function StaffFormModal({
             <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
               Personal Information
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-xs font-medium text-foreground mb-1 block">Staff Code (Optional)</label>
                 <Input
@@ -417,19 +412,11 @@ export function StaffFormModal({
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">First Name *</label>
+                <label className="text-xs font-medium text-foreground mb-1 block">Full Name *</label>
                 <Input
                   required
-                  placeholder="e.g. Liam"
-                  {...form.register("firstName", { required: true })}
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">Last Name *</label>
-                <Input
-                  required
-                  placeholder="e.g. Chowdhury"
-                  {...form.register("lastName", { required: true })}
+                  placeholder="e.g. Liam Chowdhury"
+                  {...form.register("fullName", { required: true })}
                 />
               </div>
             </div>

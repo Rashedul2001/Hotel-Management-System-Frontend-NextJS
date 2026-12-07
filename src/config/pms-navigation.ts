@@ -426,9 +426,9 @@ export const PMS_NAVIGATION: NavGroup[] = [
         icon: Settings,
         roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
         children: [
+          { id: "set-hero", title: "Hero Section Management", href: "/pms/settings/hero" },
           { id: "set-hotel", title: "Hotel Information", href: "/pms/settings/hotel-info" },
           { id: "set-contacts", title: "Departments, Contacts & Social", href: "/pms/settings/contacts" },
-          { id: "set-hero", title: "Hero Section Management", href: "/pms/settings/hero" },
           { id: "set-templates", title: "See Templates", href: "/pms/settings/templates" },
         ],
       },

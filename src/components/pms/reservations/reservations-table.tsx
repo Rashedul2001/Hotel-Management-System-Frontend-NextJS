@@ -16,6 +16,7 @@ import {
   ArrowRightLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { VipTierBadge } from "@/components/pms/guests/vip-tier-badge";
 import { formatBDT } from "@/lib/dashboard-api";
 import type { Reservation } from "@/lib/reservations-api";
 
@@ -140,9 +141,17 @@ export function ReservationsTable({
                 {/* Guest */}
                 <td className="py-3.5 px-4">
                   <div className="flex flex-col">
-                    <span className="font-bold text-foreground group-hover:text-primary transition-colors">
-                      {item.guestName}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-foreground group-hover:text-primary transition-colors">
+                        {item.guestName}
+                      </span>
+                      <VipTierBadge
+                        tier={item.guestLoyaltyTier}
+                        isVip={item.isVipGuest}
+                        notes={item.guestVipNotes}
+                        compact
+                      />
+                    </div>
                     <span className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                       <Phone className="w-2.5 h-2.5" /> {item.guestPhone || "N/A"}
                     </span>

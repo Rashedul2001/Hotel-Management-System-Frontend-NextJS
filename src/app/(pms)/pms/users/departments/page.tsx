@@ -16,6 +16,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ROLES } from "@/lib/roles";
 import {
   getManagedUsers,
   assignUserDepartment,
@@ -26,6 +27,11 @@ import {
   type Department,
 } from "@/lib/staff-api";
 import { toast } from "sonner";
+
+function isNonGuestAccount(user: ManagedUser): boolean {
+  if (user.roles.length === 0) return false;
+  return !user.roles.some((r) => r.toLowerCase() === ROLES.GUEST.toLowerCase());
+}
 
 export default function UserDepartmentAssignmentsPage() {
   const [users, setUsers] = useState<ManagedUser[]>([]);
@@ -41,10 +47,10 @@ export default function UserDepartmentAssignmentsPage() {
     try {
       setLoading(true);
       const [usersRes, deptsRes] = await Promise.all([
-        getManagedUsers({ limit: 100 }),
+        getManagedUsers({ limit: 200, excludeGuests: true }),
         getDepartments(),
       ]);
-      setUsers(usersRes.items);
+      setUsers(usersRes.items.filter(isNonGuestAccount));
       setDepartments(deptsRes);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to load user assignments.");
@@ -54,7 +60,10 @@ export default function UserDepartmentAssignmentsPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const t = window.setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [loadData]);
 
   const handleAssignSave = async () => {
@@ -64,7 +73,7 @@ export default function UserDepartmentAssignmentsPage() {
       await assignUserDepartment(targetUser.id, selectedDeptId || null);
       toast.success(`Department affiliation for '${targetUser.fullName}' updated.`);
       setTargetUser(null);
-      loadData();
+      await loadData();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to update department.");
     } finally {
@@ -78,7 +87,8 @@ export default function UserDepartmentAssignmentsPage() {
     return (
       u.fullName.toLowerCase().includes(q) ||
       u.email.toLowerCase().includes(q) ||
-      (u.departmentName && u.departmentName.toLowerCase().includes(q))
+      (u.departmentName && u.departmentName.toLowerCase().includes(q)) ||
+      (u.linkedStaffCode && u.linkedStaffCode.toLowerCase().includes(q))
     );
   });
 
@@ -91,17 +101,17 @@ export default function UserDepartmentAssignmentsPage() {
             User Department Assignments
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Assign and transfer system user accounts to operational hotel department scopes.
+            Assign and transfer internal user accounts to operational hotel department scopes (guests excluded).
           </p>
         </div>
 
-        <Button variant="outline" size="sm" onClick={() => loadData()} disabled={loading} className="gap-2">
+        <Button variant="outline" size="sm" onClick={() => void loadData()} disabled={loading} className="gap-2">
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </Button>
       </div>
 
-      <div className="p-4 rounded-2xl bg-card border border-border shadow-sm flex items-center justify-between">
+      <div className="p-4 rounded-2xl bg-card border border-border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
           <Input
@@ -261,7 +271,7 @@ export default function UserDepartmentAssignmentsPage() {
                 <Button variant="outline" size="sm" onClick={() => setTargetUser(null)} disabled={saving}>
                   Cancel
                 </Button>
-                <Button size="sm" onClick={handleAssignSave} disabled={saving}>
+                <Button size="sm" onClick={() => void handleAssignSave()} disabled={saving}>
                   {saving ? "Saving..." : "Save Assignment"}
                 </Button>
               </div>

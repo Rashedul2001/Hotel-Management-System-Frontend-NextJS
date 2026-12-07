@@ -76,6 +76,7 @@ export async function getManagedUsers(params?: {
   search?: string;
   role?: string;
   departmentId?: string;
+  excludeGuests?: boolean;
   page?: number;
   limit?: number;
 }): Promise<ManagedUsersResponse> {
@@ -83,6 +84,7 @@ export async function getManagedUsers(params?: {
   if (params?.search) query.set("search", params.search);
   if (params?.role) query.set("role", params.role);
   if (params?.departmentId) query.set("departmentId", params.departmentId);
+  if (params?.excludeGuests) query.set("excludeGuests", "true");
   if (params?.page) query.set("page", params.page.toString());
   if (params?.limit) query.set("limit", params.limit.toString());
 

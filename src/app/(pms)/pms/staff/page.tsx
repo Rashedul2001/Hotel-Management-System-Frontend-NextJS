@@ -28,6 +28,7 @@ import {
   getDepartments,
   getDesignations,
   deleteStaff,
+  getNameInitials,
   type StaffMember,
   type StaffSummary,
   type Department,
@@ -341,8 +342,7 @@ export default function StaffDirectoryPage() {
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full bg-primary/10 text-primary font-semibold flex items-center justify-center text-xs shrink-0">
-                          {member.firstName[0]}
-                          {member.lastName[0]}
+                          {getNameInitials(member.fullName)}
                         </div>
                         <div>
                           <div className="font-semibold text-foreground flex items-center gap-2">

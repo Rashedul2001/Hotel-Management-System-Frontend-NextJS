@@ -33,6 +33,13 @@ export interface Reservation {
   bookingSource?: string;
   amountPaid?: number;
   balanceDue?: number;
+  guestLoyaltyTier?: string | null;
+  guestMembershipNumber?: string | null;
+  isVipGuest?: boolean;
+  guestVipNotes?: string | null;
+  loyaltyDiscountAmount?: number;
+  pointsRedeemed?: number;
+  pointsEarned?: number;
   createdAt: string;
   updatedAt?: string;
 }

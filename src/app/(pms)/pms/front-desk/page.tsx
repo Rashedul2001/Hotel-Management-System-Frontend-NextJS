@@ -38,6 +38,7 @@ import { normalizeToBdAmPm } from "@/lib/date-utils";
 import { ReservationDetailsModal } from "@/components/pms/reservations/reservation-details-modal";
 import { CreateReservationModal } from "@/components/pms/reservations/create-reservation-modal";
 import { ReassignRoomModal } from "@/components/pms/reservations/reassign-room-modal";
+import { VipTierBadge } from "@/components/pms/guests/vip-tier-badge";
 import { toast } from "sonner";
 
 export default function FrontDeskPage() {
@@ -372,6 +373,12 @@ export default function FrontDeskPage() {
                         <span className="font-bold text-foreground text-sm group-hover:text-primary transition-colors">
                           {item.guestName}
                         </span>
+                        <VipTierBadge
+                          tier={item.guestLoyaltyTier}
+                          isVip={item.isVipGuest}
+                          notes={item.guestVipNotes}
+                          compact
+                        />
                         <span className="font-mono text-[10px] text-muted-foreground">
                           {item.confirmationNumber}
                         </span>
@@ -454,6 +461,12 @@ export default function FrontDeskPage() {
                         <span className="font-bold text-foreground text-sm group-hover:text-primary transition-colors">
                           {item.guestName}
                         </span>
+                        <VipTierBadge
+                          tier={item.guestLoyaltyTier}
+                          isVip={item.isVipGuest}
+                          notes={item.guestVipNotes}
+                          compact
+                        />
                         <span className="font-mono text-[10px] text-muted-foreground">
                           {item.confirmationNumber}
                         </span>
@@ -523,6 +536,12 @@ export default function FrontDeskPage() {
                       <span className="font-bold text-foreground text-sm group-hover:text-primary transition-colors">
                         {item.guestName}
                       </span>
+                      <VipTierBadge
+                        tier={item.guestLoyaltyTier}
+                        isVip={item.isVipGuest}
+                        notes={item.guestVipNotes}
+                        compact
+                      />
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600">
                         In-House
                       </span>
