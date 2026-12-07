@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { toast } from "sonner";
 
 type CreateLostItemValues = {
@@ -42,6 +43,8 @@ export default function LostAndFoundPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [claimItem, setClaimItem] = useState<LostAndFoundItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<LostAndFoundItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const createForm = useForm<CreateLostItemValues>({
     defaultValues: {
@@ -205,7 +208,7 @@ export default function LostAndFoundPage() {
                       </Button>
                     )}
                     {canDelete && (
-                      <Button size="sm" variant="ghost" onClick={() => deleteLostAndFoundItem(it.id).then(loadItems)} className="h-8 w-8 p-0 text-destructive">
+                      <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(it)} className="h-8 w-8 p-0 text-destructive" title="Delete Lost & Found item">
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     )}
@@ -269,6 +272,29 @@ export default function LostAndFoundPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        isLoading={deleting}
+        title="Delete Lost & Found Record"
+        description="This will permanently remove this Lost & Found entry from the housekeeping registry."
+        itemName={deleteTarget?.itemName}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          try {
+            setDeleting(true);
+            await deleteLostAndFoundItem(deleteTarget.id);
+            toast.success("Lost & Found record deleted.");
+            setDeleteTarget(null);
+            await loadItems();
+          } catch (err: unknown) {
+            toast.error(err instanceof Error ? err.message : "Failed to delete item.");
+          } finally {
+            setDeleting(false);
+          }
+        }}
+      />
     </div>
   );
 }

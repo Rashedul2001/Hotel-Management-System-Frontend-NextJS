@@ -30,6 +30,7 @@ import {
 } from "@/lib/reservations-api";
 import { ReservationDetailsModal } from "@/components/pms/reservations/reservation-details-modal";
 import { CreateReservationModal } from "@/components/pms/reservations/create-reservation-modal";
+import { formatLocalIsoDate } from "@/lib/date-utils";
 import { toast } from "sonner";
 
 export default function ReservationCalendarPage() {
@@ -47,6 +48,9 @@ export default function ReservationCalendarPage() {
   const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null);
   const [detailsModalOpen, setDetailsModalOpen] = useState<boolean>(false);
   const [createModalOpen, setCreateModalOpen] = useState<boolean>(false);
+  const [presetRoomId, setPresetRoomId] = useState<string | undefined>(undefined);
+  const [presetCheckIn, setPresetCheckIn] = useState<string | undefined>(undefined);
+  const [presetCheckOut, setPresetCheckOut] = useState<string | undefined>(undefined);
 
   const fetchCalendar = useCallback(async () => {
     try {
@@ -122,21 +126,7 @@ export default function ReservationCalendarPage() {
     return true;
   });
 
-  const getBookingForRoomAndDay = (roomId: string, day: number) => {
-    const dateStr = `${currentYear}-${String(currentMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    return (calendarData?.bookings || []).find((b) => {
-      if (b.roomId !== roomId) return false;
-      // b.checkInDate is YYYY-MM-DD or DD/MM/YYYY
-      // Normalize
-      const inDate = parseDateString(b.checkInDate);
-      const outDate = parseDateString(b.checkOutDate);
-      const cellDate = new Date(currentYear, currentMonth - 1, day);
-
-      return cellDate >= inDate && cellDate < outDate;
-    });
-  };
-
-  const parseDateString = (str: string): Date => {
+  const parseCalendarDateString = (str: string): Date => {
     if (!str) return new Date();
     if (str.includes("/")) {
       const [d, m, y] = str.split("/").map(Number);
@@ -144,6 +134,36 @@ export default function ReservationCalendarPage() {
     }
     const [y, m, d] = str.split("-").map(Number);
     return new Date(y, m - 1, d);
+  };
+
+  const getCellBookings = (roomId: string, day: number) => {
+    const cellDate = new Date(currentYear, currentMonth - 1, day);
+    const roomBookings = (calendarData?.bookings || []).filter((b) => b.roomId === roomId);
+    const primary = roomBookings.find((b) => {
+      const inDate = parseCalendarDateString(b.checkInDate);
+      const outDate = parseCalendarDateString(b.checkOutDate);
+      return cellDate >= inDate && cellDate < outDate;
+    });
+    const checkingOut = roomBookings.find((b) => {
+      const outDate = parseCalendarDateString(b.checkOutDate);
+      return outDate.getTime() === cellDate.getTime() && b.id !== primary?.id;
+    });
+    return { primary, isTurnover: Boolean(primary && checkingOut), checkingOut };
+  };
+
+  const openCreateFromCell = (roomId?: string, day?: number) => {
+    if (roomId && day) {
+      const ci = new Date(currentYear, currentMonth - 1, day);
+      const co = new Date(currentYear, currentMonth - 1, day + 1);
+      setPresetRoomId(roomId);
+      setPresetCheckIn(formatLocalIsoDate(ci));
+      setPresetCheckOut(formatLocalIsoDate(co));
+    } else {
+      setPresetRoomId(undefined);
+      setPresetCheckIn(undefined);
+      setPresetCheckOut(undefined);
+    }
+    setCreateModalOpen(true);
   };
 
   const getStatusColor = (status: string) => {
@@ -224,7 +244,7 @@ export default function ReservationCalendarPage() {
 
           <Button
             size="sm"
-            onClick={() => setCreateModalOpen(true)}
+            onClick={() => openCreateFromCell()}
             className="rounded-xl text-xs font-bold gap-1.5 bg-primary text-primary-foreground shadow-xs h-9"
           >
             <Plus className="w-3.5 h-3.5" /> New Reservation
@@ -340,7 +360,7 @@ export default function ReservationCalendarPage() {
 
                   {/* Day Cells */}
                   {daysArray.map((day) => {
-                    const booking = getBookingForRoomAndDay(room.id, day);
+                    const { primary: booking, isTurnover, checkingOut } = getCellBookings(room.id, day);
                     const todayCell = isToday(day);
 
                     return (
@@ -353,18 +373,21 @@ export default function ReservationCalendarPage() {
                         {booking ? (
                           <div
                             onClick={() => handleBookingClick(booking.id)}
-                            className={`w-full h-8 rounded-lg p-1 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-all shadow-2xs truncate ${getStatusColor(
+                            className={`w-full h-8 rounded-lg p-1 flex items-center justify-center gap-0.5 text-[10px] font-bold cursor-pointer transition-all shadow-2xs truncate ${getStatusColor(
                               booking.status
                             )}`}
-                            title={`${booking.confirmationNumber} — ${booking.guestName} (${booking.checkInDate} to ${booking.checkOutDate})`}
+                            title={`${isTurnover && checkingOut ? `Turnover (Check-out: ${checkingOut.guestName}) · ` : ""}${booking.confirmationNumber} — ${booking.guestName} (${booking.checkInDate} to ${booking.checkOutDate})`}
                           >
+                            {isTurnover && (
+                              <span className="shrink-0 size-1.5 rounded-full bg-amber-300" aria-label="Same-day turnover" />
+                            )}
                             <span className="truncate">{booking.guestName.split(" ")[0]}</span>
                           </div>
                         ) : (
                           <div
-                            onClick={() => setCreateModalOpen(true)}
+                            onClick={() => openCreateFromCell(room.id, day)}
                             className="w-full h-8 rounded-lg hover:bg-primary/10 transition-colors cursor-pointer group flex items-center justify-center"
-                            title={`Book Room #${room.roomNumber} for day ${day}`}
+                            title={`Book Room #${room.roomNumber} starting ${currentYear}-${String(currentMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`}
                           >
                             <Plus className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                           </div>
@@ -392,6 +415,9 @@ export default function ReservationCalendarPage() {
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         onSuccess={fetchCalendar}
+        defaultRoomId={presetRoomId}
+        defaultCheckInDate={presetCheckIn}
+        defaultCheckOutDate={presetCheckOut}
       />
     </div>
   );

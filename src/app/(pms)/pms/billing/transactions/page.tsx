@@ -6,6 +6,7 @@ import { getBillingTransactions, type BillingTransactionItem } from "@/lib/billi
 import { formatBDT } from "@/lib/dashboard-api";
 import { formatBdDateTime } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 export default function BillingTransactionsPage() {
   const [rows, setRows] = useState<BillingTransactionItem[]>([]);
@@ -17,6 +18,8 @@ export default function BillingTransactionsPage() {
       setLoading(true);
       const data = await getBillingTransactions({ type: typeFilter });
       setRows(data);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load transactions");
     } finally {
       setLoading(false);
     }

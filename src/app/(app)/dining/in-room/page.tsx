@@ -81,7 +81,7 @@ interface OrderHistoryItem {
   deliveredAt?: string;
 }
 
-const CATEGORIES = ["All", "Breakfast", "Main Courses", "Snacks", "Desserts", "Beverages"];
+const CATEGORIES = ["All", "Breakfast", "Main Courses", "Snacks", "Curd & Dairy", "Desserts", "Beverages"];
 
 export default function InRoomDiningPage() {
   const router = useRouter();
@@ -151,7 +151,7 @@ export default function InRoomDiningPage() {
   useEffect(() => {
     let isMounted = true;
     setFoodsLoading(true);
-    apiFetch("/api/food")
+    apiFetch("/api/food?includeUnavailable=true")
       .then((res) => (res.ok ? res.json() : []))
       .then((data: FoodItem[]) => {
         if (isMounted) {
@@ -461,8 +461,8 @@ export default function InRoomDiningPage() {
       )}
 
       {/* Category Tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+        <div className="flex flex-wrap items-center gap-1.5 pb-1">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -510,7 +510,7 @@ export default function InRoomDiningPage() {
             return (
               <article
                 key={food.id}
-                className="group flex flex-col rounded-2xl border border-border bg-card overflow-hidden shadow-xs hover:shadow-md transition duration-200"
+                className={`group flex flex-col rounded-2xl border border-border bg-card overflow-hidden shadow-xs hover:shadow-md transition duration-200 ${!food.isAvailable ? "opacity-75" : ""}`}
               >
                 <div className="relative aspect-16/10 w-full overflow-hidden bg-muted">
                   <Image

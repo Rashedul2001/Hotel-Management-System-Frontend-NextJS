@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { motion } from "motion/react";
 import {
   ArrowUpRight,
@@ -8,8 +9,29 @@ import {
   MapPin,
   Plane,
 } from "lucide-react";
+import { HOTEL_OFFICIAL_ADDRESS, openGoogleMapsDirections } from "@/lib/directions";
+import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 
 export function LocationSection() {
+  const [hotelInfo, setHotelInfo] = React.useState<HotelInfoResponse | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    getHotelInfo()
+      .then((info) => {
+        if (active) setHotelInfo(info);
+      })
+      .catch(() => {
+        // Keep default official address fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const displayAddress = hotelInfo?.address?.trim() || HOTEL_OFFICIAL_ADDRESS;
+  const displayHotelName = hotelInfo?.hotelName?.trim() || "Velora Hotels";
+
   return (
     <section className="py-24 sm:py-32">
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
@@ -32,10 +54,10 @@ export function LocationSection() {
 
                   <div>
                     <p className="text-sm font-semibold">
-                      Velora Hotels
+                      {displayHotelName}
                     </p>
                     <p className="mt-1 text-xs text-white/70">
-                      18 Rose Avenue, Downtown
+                      {displayAddress}
                     </p>
                   </div>
                 </div>
@@ -83,7 +105,11 @@ export function LocationSection() {
                 />
               </div>
 
-              <button className="mt-10 flex w-fit items-center gap-2 rounded-xl bg-foreground px-5 py-3 text-sm font-semibold text-background">
+              <button
+                type="button"
+                onClick={() => openGoogleMapsDirections(displayAddress)}
+                className="mt-10 flex w-fit items-center gap-2 rounded-xl bg-foreground px-5 py-3 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+              >
                 Explore location
                 <ArrowUpRight className="size-4" />
               </button>

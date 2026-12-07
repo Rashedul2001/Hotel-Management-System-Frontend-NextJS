@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useAuth } from "@/providers/AuthContext";
 import { useAuthModal } from "@/providers/auth-modal-context";
 import { getDefaultPmsHomeRoute, matchesDepartmentScopes } from "@/lib/role-utils";
+import { PMS_ALL_ROLES } from "@/lib/roles";
 
 interface RoleGuardProps {
   children: React.ReactNode;
@@ -53,12 +54,21 @@ export function RoleGuard({
               : "Sign in with an authorized account to continue."}
           </p>
           {isSignedIn ? (
-            <Link
-              className="inline-flex rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground"
-              href={getDefaultPmsHomeRoute(roles, user?.department, user?.departmentScope)}
-            >
-              Go to My Workspace
-            </Link>
+            roles.some((r) => (PMS_ALL_ROLES as readonly string[]).includes(r)) ? (
+              <Link
+                className="inline-flex rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground"
+                href={getDefaultPmsHomeRoute(roles, user?.department, user?.departmentScope)}
+              >
+                Go to My Workspace
+              </Link>
+            ) : (
+              <Link
+                className="inline-flex rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground"
+                href="/"
+              >
+                Back to Home
+              </Link>
+            )
           ) : (
             <button
               type="button"

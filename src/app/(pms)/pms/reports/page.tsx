@@ -14,15 +14,16 @@ import {
   type RevenueReportDto,
 } from "@/lib/reports-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { formatLocalIsoDate } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 import { IsoDatePicker } from "@/components/ui/date-picker";
 
 function getInitialDateRange() {
   const now = new Date();
-  const fromDate = new Date(now.getTime() - 29 * 86400000);
+  const fromDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
   return {
-    from: fromDate.toISOString().split("T")[0],
-    to: now.toISOString().split("T")[0],
+    from: formatLocalIsoDate(fromDate),
+    to: formatLocalIsoDate(now),
   };
 }
 

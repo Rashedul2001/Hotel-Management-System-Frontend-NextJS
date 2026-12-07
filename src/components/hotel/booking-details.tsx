@@ -35,7 +35,7 @@ import {
 import { errorToast, infoToast, successToast } from "@/components/ui/toast";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
-import { calculateNights, formatDisplayDate, normalizeToBdAmPm } from "@/lib/date-utils";
+import { calculateNights, formatDisplayDate, normalizeToBdAmPm, parseDateString } from "@/lib/date-utils";
 import { DEFAULT_HOTEL_INFO, safeLoad } from "@/lib/public-hotel-api";
 import {
   getHotelInfo,
@@ -63,6 +63,7 @@ type Booking = {
   arrivalTime?: string;
   bookingForSomeoneElse: boolean;
   total: number;
+  balanceDue?: number;
   paymentStatus: string;
   paymentMethod: string;
   status: string;
@@ -101,6 +102,22 @@ function getStatusStyles(status: string) {
           "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
       };
 
+    case "checked-in":
+      return {
+        label: "Checked In",
+        icon: CheckCircle2,
+        className:
+          "border-teal-500/20 bg-teal-500/10 text-teal-600 dark:text-teal-400",
+      };
+
+    case "pending":
+      return {
+        label: "Pending Payment",
+        icon: Clock3,
+        className:
+          "border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      };
+
     case "completed":
       return {
         label: "Completed",
@@ -110,8 +127,9 @@ function getStatusStyles(status: string) {
       };
 
     case "cancelled":
+    case "no-show":
       return {
-        label: "Cancelled",
+        label: status === "no-show" ? "No-Show" : "Cancelled",
         icon: XCircle,
         className:
           "border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400",
@@ -169,20 +187,24 @@ export default function BookingDetails({
               arrivalTime: data.arrivalTime || "",
               bookingForSomeoneElse: data.isBookingForSomeoneElse,
               total: data.totalPrice,
-              paymentStatus: data.paidAt ? "Paid" : "Pending",
+              balanceDue: data.balanceDue ?? 0,
+              paymentStatus: data.paymentStatus || (data.paidAt ? "Paid" : "Pending"),
               paymentMethod: data.paymentMethod || "SSLCommerz",
               status: data.status,
               specialRequests: data.specialRequests || "",
-              roomSize: "45 sq m",
-              beds: "King Bed",
+              roomSize: data.roomSize ? `${data.roomSize} sq m` : "Standard Suite",
+              beds: data.roomBedType ? `${data.roomBedCount || 1} ${data.roomBedType}` : "King Bed",
               maxGuests: data.guestsCount,
-              amenities: [
-                "Free High-speed Wi-Fi",
-                "Air Conditioning",
-                "Ensuite Bathroom",
-                "Smart TV",
-                "Breakfast Service Available",
-              ],
+              amenities:
+                Array.isArray(data.roomAmenities) && data.roomAmenities.length > 0
+                  ? data.roomAmenities
+                  : [
+                      "Free High-speed Wi-Fi",
+                      "Air Conditioning",
+                      "Ensuite Bathroom",
+                      "Smart TV",
+                      "Breakfast Service Available",
+                    ],
             });
           }
         } catch (err: any) {
@@ -228,7 +250,7 @@ export default function BookingDetails({
   });
 
   // Dynamic cancellation policy calculation (7 days full, 3-6 days 50%, < 3 days 0%)
-  const checkInDate = currentBooking ? new Date(currentBooking.checkIn) : new Date();
+  const checkInDate = currentBooking ? (parseDateString(currentBooking.checkIn) ?? new Date()) : new Date();
   const todayDate = new Date();
   todayDate.setHours(0, 0, 0, 0);
   checkInDate.setHours(0, 0, 0, 0);
@@ -264,8 +286,15 @@ export default function BookingDetails({
         refundPercentage: processedRefundPercentage,
         policyNote: data.policyNote || `Refund of ৳${processedRefundAmount.toLocaleString()} approved.`,
       });
-      successToast("Reservation Cancelled", data.policyNote || `Refund of ৳${processedRefundAmount.toLocaleString()} approved.`);
-      setCurrentBooking((prev) => (prev ? { ...prev, status: "cancelled" } : prev));
+      setCurrentBooking((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: "cancelled",
+              paymentStatus: processedRefundAmount > 0 ? "Refunded" : prev.paymentStatus,
+            }
+          : prev
+      );
     } catch (err: any) {
       errorToast("Cancellation Error", err.message || "Could not cancel booking.");
     } finally {
@@ -338,9 +367,6 @@ export default function BookingDetails({
   const nights = getNights(booking.checkIn, booking.checkOut);
   const status = getStatusStyles(booking.status);
   const StatusIcon = status.icon;
-
-  const subtotal = booking.total * 0.9;
-  const taxes = booking.total - subtotal;
 
   async function copyConfirmation() {
     try {
@@ -834,7 +860,7 @@ export default function BookingDetails({
                   </span>
 
                   <span>
-                    {formatCurrency(subtotal)}
+                    {formatCurrency(booking.total)}
                   </span>
                 </div>
 
@@ -843,7 +869,7 @@ export default function BookingDetails({
                     Taxes & fees
                   </span>
 
-                  <span>{formatCurrency(taxes)}</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">Included</span>
                 </div>
 
                 <div className="my-4 border-t" />
@@ -860,12 +886,24 @@ export default function BookingDetails({
                 </p>
 
                 <div className="mt-2 flex items-center gap-2">
-                  <CheckCircle2 className="size-4 text-emerald-500" />
+                  {booking.paymentStatus.toLowerCase() === "paid" ? (
+                    <CheckCircle2 className="size-4 text-emerald-500" />
+                  ) : booking.paymentStatus.toLowerCase() === "refunded" ? (
+                    <CheckCircle2 className="size-4 text-sky-500" />
+                  ) : (
+                    <Clock3 className="size-4 text-amber-500" />
+                  )}
 
                   <span className="text-sm font-medium">
                     {booking.paymentStatus}
                   </span>
                 </div>
+
+                {(booking.balanceDue ?? 0) > 0 && (
+                  <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+                    Remaining balance: {formatCurrency(booking.balanceDue!)}
+                  </p>
+                )}
 
                 <p className="mt-1 text-xs text-muted-foreground">
                   Method: {booking.paymentMethod}

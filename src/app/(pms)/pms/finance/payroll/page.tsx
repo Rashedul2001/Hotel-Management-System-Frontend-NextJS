@@ -13,7 +13,7 @@ import {
   type PayrollEmployeeRow,
 } from "@/lib/finance-api";
 import { formatBDT } from "@/lib/dashboard-api";
-import { formatBdDateTime } from "@/lib/date-utils";
+import { formatBdDateTime, formatLocalIsoMonth } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -58,7 +58,7 @@ export default function PayrollPage() {
 }
 
 function PayrollConsole() {
-  const [payPeriod, setPayPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const [payPeriod, setPayPeriod] = useState(() => formatLocalIsoMonth());
   const [data, setData] = useState<PayrollDataDto | null>(null);
   const [tab, setTab] = useState<"employees" | "history">("employees");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);

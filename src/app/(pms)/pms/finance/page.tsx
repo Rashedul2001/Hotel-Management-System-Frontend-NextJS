@@ -9,6 +9,7 @@ import { getFinanceSummary, type FinanceSummaryDto } from "@/lib/finance-api";
 import { FinanceLedgerView } from "@/components/pms/finance/finance-ledger-view";
 import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 export default function FinanceDashboardPage() {
   return (
@@ -26,6 +27,8 @@ function FinanceDashboardContent() {
     try {
       setLoading(true);
       setSummary(await getFinanceSummary());
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load finance summary");
     } finally {
       setLoading(false);
     }

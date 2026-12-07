@@ -336,7 +336,7 @@ export default function RoomTypesPage() {
                         {type.name}
                       </h3>
                       <span className="text-[11px] text-muted-foreground">
-                        Standard tier
+                        {type.defaultCapacity}-guest category tier
                       </span>
                     </div>
                   </div>
@@ -411,7 +411,7 @@ export default function RoomTypesPage() {
               {/* Action Links */}
               <div className="mt-5 pt-4 border-t border-border flex items-center justify-between">
                 <Link
-                  href={`/pms/rooms?category=${encodeURIComponent(type.name)}`}
+                  href={`/pms/rooms?Category=${encodeURIComponent(type.name)}`}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline underline-offset-2"
                 >
                   Manage {type.roomsCount} Rooms

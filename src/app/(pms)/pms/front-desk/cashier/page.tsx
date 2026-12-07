@@ -57,6 +57,7 @@ function FrontDeskCashierConsole() {
   const [activeTab, setActiveTab] = useState<"settled" | "pending">("settled");
   const [searchQuery, setSearchQuery] = useState("");
   const [printingTx, setPrintingTx] = useState<CashierTransaction | null>(null);
+  const printPendingRef = useRef(false);
   const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
   const receiptPrintRef = useRef<HTMLDivElement>(null);
 
@@ -64,6 +65,13 @@ function FrontDeskCashierConsole() {
     contentRef: receiptPrintRef,
     documentTitle: printingTx ? `Receipt-${printingTx.transactionId}` : "Velora-Cashier-Receipt",
   });
+
+  useEffect(() => {
+    if (printPendingRef.current && printingTx) {
+      printPendingRef.current = false;
+      triggerReceiptPrint();
+    }
+  }, [printingTx, triggerReceiptPrint]);
 
   // Payment settle modal
   const [settlingFolio, setSettlingFolio] = useState<{
@@ -141,10 +149,8 @@ function FrontDeskCashierConsole() {
   };
 
   const handlePrintReceipt = (tx: CashierTransaction) => {
+    printPendingRef.current = true;
     setPrintingTx(tx);
-    window.setTimeout(() => {
-      triggerReceiptPrint();
-    }, 60);
   };
 
   const summary = data?.summary;

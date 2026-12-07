@@ -89,7 +89,7 @@ export default function PrivacyPolicyPage() {
             <p>• Facilitating room reservations, room allocation, check-in, and departure logistics.</p>
             <p>• Preparing and delivering in-room dining orders accurately to your room.</p>
             <p>• Sending automated transactional communications, such as booking confirmation codes, two-factor security codes, and invoice receipts.</p>
-            <p>• Processing cancellations and refunds per our tiered policy (100% refund $\ge$ 7 days before check-in; 50% refund 3–6 days; no refund &lt; 3 days).</p>
+            <p>• Processing cancellations and refunds per our tiered policy (100% refund ≥ 7 days before check-in; 50% refund 3–6 days; no refund &lt; 3 days).</p>
             <p>• Complying with municipal hospitality, anti-money laundering, and law enforcement reporting mandates.</p>
           </div>
         </section>

@@ -426,7 +426,7 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
       {/* NAVIGATION TABS (6 CONSOLIDATED SECTIONS)                  */}
       {/* ========================================================= */}
       <div className="border-b border-border scrollbar-none">
-        <div className="flex space-x-1 pb-1 overflow-x-auto scrollbar-thin scrollbar-thumb-rounded-full scrollbar-track-rounded-full scrollbar-thumb-muted/50 scrollbar-track-muted/10">
+        <div className="flex flex-wrap gap-1 pb-2">
           <Link
             href="/pms/audit-logs"
             onClick={resetTabFilters}
@@ -822,12 +822,12 @@ export function AuditLogsView({ initialSection }: AuditLogsViewProps) {
               <table className="w-full lg:table-fixed text-left text-sm">
                 <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="w-[14%] px-3 py-3.5">Timestamp</th>
-                    <th className="w-[12%] px-3 py-3.5">Category</th>
-                    <th className="w-[16%] px-3 py-3.5">Action</th>
+                    <th className="w-[13%] px-3 py-3.5">Timestamp</th>
+                    <th className="w-[14%] px-3 py-3.5">Category</th>
+                    <th className="w-[19%] px-3 py-3.5">Action</th>
                     <th className="w-[18%] px-3 py-3.5">Actor</th>
-                    <th className="w-[28%] px-3 py-3.5">Details</th>
-                    <th className="w-[12%] px-3 py-3.5 text-right">Actions</th>
+                    <th className="w-[25%] px-3 py-3.5">Details</th>
+                    <th className="w-[11%] px-3 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

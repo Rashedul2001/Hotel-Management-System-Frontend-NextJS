@@ -119,21 +119,37 @@ export default function GuestsDirectoryPage() {
       toast.error("Please enter a reason for adjusting loyalty points.");
       return;
     }
+    const tierChanged = values.loyaltyTier !== (selectedDetail.profile?.loyaltyTier || "Guest");
+    const notesChanged = values.vipNotes.trim() !== (selectedDetail.profile?.vipNotes || "").trim();
+    const loyaltyChanged = tierChanged || notesChanged || Boolean(delta && delta !== 0);
+
+    const prefsChanged =
+      values.preferredRoomType.trim() !== (selectedDetail.profile?.preferredRoomType || "").trim() ||
+      values.preferredBedType.trim() !== (selectedDetail.profile?.preferredBedType || "").trim() ||
+      values.about.trim() !== (selectedDetail.profile?.about || "").trim();
+
+    if (!loyaltyChanged && !prefsChanged) {
+      setSelectedDetail(null);
+      return;
+    }
+
     try {
       setSaving(true);
-      await Promise.all([
-        adjustGuestLoyalty(selectedDetail.id, {
+      if (loyaltyChanged) {
+        await adjustGuestLoyalty(selectedDetail.id, {
           loyaltyTier: values.loyaltyTier,
           pointsDelta: delta,
           vipNotes: values.vipNotes,
           reason: values.reason.trim() || undefined,
-        }),
-        updateGuestPreferences(selectedDetail.id, {
+        });
+      }
+      if (prefsChanged) {
+        await updateGuestPreferences(selectedDetail.id, {
           preferredRoomType: values.preferredRoomType,
           preferredBedType: values.preferredBedType,
           about: values.about,
-        }),
-      ]);
+        });
+      }
       toast.success("Guest loyalty & stay preferences updated.");
       setSelectedDetail(null);
       await loadGuests();

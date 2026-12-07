@@ -48,20 +48,24 @@ async function getBooking(bookingId: string) {
       arrivalTime: data.arrivalTime || "",
       bookingForSomeoneElse: data.isBookingForSomeoneElse,
       total: data.totalPrice,
-      paymentStatus: data.paidAt ? "Paid" : "Pending",
+      balanceDue: data.balanceDue ?? 0,
+      paymentStatus: data.paymentStatus || (data.paidAt ? "Paid" : "Pending"),
       paymentMethod: data.paymentMethod || "SSLCommerz",
       status: data.status,
       specialRequests: data.specialRequests || "",
-      roomSize: "45 sq m",
-      beds: "King Bed",
+      roomSize: data.roomSize ? `${data.roomSize} sq m` : "Standard Suite",
+      beds: data.roomBedType ? `${data.roomBedCount || 1} ${data.roomBedType}` : "King Bed",
       maxGuests: data.guestsCount,
-      amenities: [
-        "Free High-speed Wi-Fi",
-        "Air Conditioning",
-        "Ensuite Bathroom",
-        "Smart TV",
-        "Breakfast Service Available",
-      ],
+      amenities:
+        Array.isArray(data.roomAmenities) && data.roomAmenities.length > 0
+          ? data.roomAmenities
+          : [
+              "Free High-speed Wi-Fi",
+              "Air Conditioning",
+              "Ensuite Bathroom",
+              "Smart TV",
+              "Breakfast Service Available",
+            ],
     };
   } catch (error) {
     console.error("Failed to fetch booking details:", error);

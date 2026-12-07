@@ -58,6 +58,16 @@ export function formatDateToDDMMYYYY(date: Date | string | null | undefined): st
   return "";
 }
 
+/** Formats a Date into local calendar YYYY-MM-DD without UTC timezone day-shift. */
+export function formatLocalIsoDate(date: Date = new Date()): string {
+  return isValid(date) ? format(date, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd");
+}
+
+/** Formats a Date into local calendar YYYY-MM without UTC timezone month-shift. */
+export function formatLocalIsoMonth(date: Date = new Date()): string {
+  return isValid(date) ? format(date, "yyyy-MM") : format(new Date(), "yyyy-MM");
+}
+
 export function formatDisplayDate(
   date: Date | string | null | undefined,
   pattern: string = "MMM d, yyyy"

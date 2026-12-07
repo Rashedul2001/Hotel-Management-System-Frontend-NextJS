@@ -7,6 +7,9 @@ import { useDebouncedCallback } from "use-debounce";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/providers/AuthContext";
+import { isAdminRole, matchesDepartmentScopes } from "@/lib/role-utils";
+import { ROLES } from "@/lib/roles";
 
 interface GuestSearchResult {
   id: string;
@@ -56,6 +59,20 @@ function subscribeNoop() {
 
 export function PMSTopbarSearch() {
   const router = useRouter();
+  const { user } = useAuth();
+  const roles = useMemo(() => user?.roles ?? [], [user?.roles]);
+  const canViewReservations =
+    isAdminRole(roles) ||
+    roles.includes(ROLES.FRONT_DESK_MANAGER) ||
+    (roles.includes(ROLES.STAFF) && matchesDepartmentScopes(roles, user?.department, ["FrontDesk"], user?.departmentScope));
+  const canViewRooms =
+    isAdminRole(roles) ||
+    roles.includes(ROLES.FRONT_DESK_MANAGER) ||
+    roles.includes(ROLES.HOTEL_SERVICE_MANAGER) ||
+    (roles.includes(ROLES.STAFF) &&
+      matchesDepartmentScopes(roles, user?.department, ["FrontDesk", "Housekeeping", "Maintenance", "HotelService"], user?.departmentScope));
+  const canUseSearch = canViewReservations || canViewRooms;
+
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestSeqRef = useRef(0);
@@ -73,6 +90,7 @@ export function PMSTopbarSearch() {
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const runSearch = useCallback(async (searchText: string) => {
+    if (!canUseSearch) return;
     const trimmed = searchText.trim();
     if (!trimmed) {
       requestSeqRef.current += 1;
@@ -100,9 +118,9 @@ export function PMSTopbarSearch() {
       if (seq !== requestSeqRef.current) return;
 
       setResults({
-        guests: (data.guests || []).slice(0, 3),
-        rooms: (data.rooms || []).slice(0, 3),
-        reservations: (data.reservations || []).slice(0, 3),
+        guests: canViewReservations ? (data.guests || []).slice(0, 3) : [],
+        rooms: canViewRooms ? (data.rooms || []).slice(0, 3) : [],
+        reservations: canViewReservations ? (data.reservations || []).slice(0, 3) : [],
       });
       setActiveIndex(-1);
     } catch {
@@ -114,7 +132,7 @@ export function PMSTopbarSearch() {
         setLoading(false);
       }
     }
-  }, []);
+  }, [canUseSearch, canViewReservations, canViewRooms]);
 
   const debouncedSearch = useDebouncedCallback((value: string) => {
     void runSearch(value);
@@ -154,9 +172,14 @@ export function PMSTopbarSearch() {
       });
     }
     for (const r of results.rooms) {
+      const targetHref = isAdminRole(roles)
+        ? `/pms/rooms?SearchTerm=${encodeURIComponent(String(r.roomNumber))}`
+        : canViewReservations
+          ? `/pms/reservations/rooms?SearchTerm=${encodeURIComponent(String(r.roomNumber))}`
+          : `/pms/housekeeping`;
       items.push({
         key: `room-${r.id}`,
-        href: `/pms/rooms?SearchTerm=${encodeURIComponent(String(r.roomNumber))}`,
+        href: targetHref,
       });
     }
     for (const b of results.reservations) {
@@ -166,7 +189,7 @@ export function PMSTopbarSearch() {
       });
     }
     return items;
-  }, [results]);
+  }, [results, roles, canViewReservations]);
 
   const navigateTo = (href: string) => {
     setOpen(false);
@@ -203,6 +226,10 @@ export function PMSTopbarSearch() {
   const roomsCount = results?.rooms.length ?? 0;
   const reservationsCount = results?.reservations.length ?? 0;
   const totalCount = guestsCount + roomsCount + reservationsCount;
+
+  if (!canUseSearch) {
+    return <div className="flex-1 max-w-md mx-2 sm:mx-6" />;
+  }
 
   return (
     <div ref={containerRef} className="relative flex flex-1 max-w-md mx-2 sm:mx-6">
@@ -327,7 +354,11 @@ export function PMSTopbarSearch() {
                   <div className="mt-1 space-y-0.5">
                     {results.rooms.map((room, i) => {
                       const idx = guestsCount + i;
-                      const href = `/pms/rooms?SearchTerm=${encodeURIComponent(String(room.roomNumber))}`;
+                      const href = isAdminRole(roles)
+                        ? `/pms/rooms?SearchTerm=${encodeURIComponent(String(room.roomNumber))}`
+                        : canViewReservations
+                          ? `/pms/reservations/rooms?SearchTerm=${encodeURIComponent(String(room.roomNumber))}`
+                          : `/pms/housekeeping`;
                       return (
                         <button
                           key={room.id}

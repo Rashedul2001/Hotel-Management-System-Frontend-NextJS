@@ -15,6 +15,7 @@ import { formatBDT } from "@/lib/dashboard-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "sonner";
 
 export default function ReservationsRoomsReadonlyPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -28,6 +29,8 @@ export default function ReservationsRoomsReadonlyPage() {
       setLoading(true);
       const res = await getRooms({ pageSize: 150 });
       setRooms(res.rooms || []);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load rooms inventory");
     } finally {
       setLoading(false);
     }

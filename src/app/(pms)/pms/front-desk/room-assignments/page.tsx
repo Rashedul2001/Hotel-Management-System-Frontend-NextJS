@@ -190,8 +190,21 @@ export default function RoomAssignmentsPage() {
                   </td>
 
                   <td className="py-3.5 px-4">
-                    <span className="font-bold text-foreground block">{item.guestName}</span>
-                    <span className="text-[10px] text-muted-foreground">{item.confirmationNumber}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedRes(item);
+                        setDetailsOpen(true);
+                      }}
+                      className="text-left group cursor-pointer"
+                    >
+                      <span className="font-bold text-foreground block group-hover:text-primary transition-colors">
+                        {item.guestName}
+                      </span>
+                      <span className="text-[10px] text-primary/80 group-hover:underline">
+                        {item.confirmationNumber}
+                      </span>
+                    </button>
                   </td>
 
                   <td className="py-3.5 px-4 text-foreground">

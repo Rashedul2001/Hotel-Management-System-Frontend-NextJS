@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AppSelect } from "@/components/ui/app-select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { toast } from "sonner";
 
 type InventoryItemFormValues = {
@@ -79,6 +80,8 @@ export default function DepartmentInventoryPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryItemDto | null>(null);
   const [movementTarget, setMovementTarget] = useState<InventoryItemDto | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<InventoryItemDto | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const itemForm = useForm<InventoryItemFormValues>({
     defaultValues: {
@@ -356,7 +359,7 @@ export default function DepartmentInventoryPage() {
                       <Button size="sm" variant="ghost" onClick={() => openEdit(it)} className="h-8 w-8 p-0">
                         <Edit className="w-3.5 h-3.5" />
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => deleteInventoryItem(it.id).then(loadData)} className="h-8 w-8 p-0 text-destructive">
+                      <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(it)} className="h-8 w-8 p-0 text-destructive" title="Delete inventory item">
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </>
@@ -450,6 +453,29 @@ export default function DepartmentInventoryPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        isLoading={deleting}
+        title="Delete Inventory Item"
+        description="Are you sure you want to permanently remove this inventory SKU and its configuration?"
+        itemName={deleteTarget?.itemName}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          try {
+            setDeleting(true);
+            await deleteInventoryItem(deleteTarget.id);
+            toast.success("Inventory item deleted.");
+            setDeleteTarget(null);
+            await loadData();
+          } catch (err: unknown) {
+            toast.error(err instanceof Error ? err.message : "Failed to delete inventory item.");
+          } finally {
+            setDeleting(false);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { Star, Trash2, Edit3, Check, X, BedDouble, AlertCircle, Loader2 } from "
 import { getMyReviews, updateReview, deleteReview, type ReviewItem } from "@/lib/settings-api";
 import { successToast, errorToast } from "@/components/ui/toast";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Textarea } from "@/components/ui/textarea";
 
 interface UserReviewsModalProps {
@@ -21,6 +22,7 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const editForm = useForm<{ rating: number; comment: string }>({
     defaultValues: { rating: 5, comment: "" },
@@ -85,15 +87,18 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
     }
   };
 
-  const handleDelete = async (reviewId: number) => {
-    if (!window.confirm("Are you sure you want to delete this review? This action will update the room's average rating.")) {
-      return;
-    }
+  const handleDelete = (reviewId: number) => {
+    setConfirmDeleteId(reviewId);
+  };
 
+  const confirmDeleteReview = async () => {
+    if (confirmDeleteId === null) return;
+    const reviewId = confirmDeleteId;
     setDeletingId(reviewId);
     try {
       await deleteReview(reviewId);
       setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      setConfirmDeleteId(null);
       successToast("Review deleted", "Your review has been removed and room rating was recalculated.");
       onReviewsUpdated?.();
     } catch (err: unknown) {
@@ -318,6 +323,14 @@ export function UserReviewsModal({ isOpen, onClose, onReviewsUpdated }: UserRevi
           </button>
         </div>
       </DialogContent>
+      <ConfirmModal
+        isOpen={confirmDeleteId !== null}
+        onClose={() => setConfirmDeleteId(null)}
+        onConfirm={confirmDeleteReview}
+        isLoading={deletingId !== null}
+        title="Delete Guest Review"
+        description="Are you sure you want to delete this review? This will recalculate the room's average rating."
+      />
     </Dialog>
   );
 }

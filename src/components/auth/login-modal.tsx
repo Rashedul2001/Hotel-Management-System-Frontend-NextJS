@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { SocialAuthButtons } from "./social-auth-buttons";
 import { apiFetch } from "@/lib/api";
-import { errorToast, successToast } from "@/components/ui/toast";
+import { errorToast, infoToast, successToast } from "@/components/ui/toast";
 import { useAuth } from "@/providers/AuthContext";
 
 export interface LoginFormValues {
@@ -43,7 +43,6 @@ export function LoginModal({
   const [twoFactorUserId, setTwoFactorUserId] = React.useState("");
   const [maskedEmail, setMaskedEmail] = React.useState("");
   const [twoFactorCode, setTwoFactorCode] = React.useState("");
-  const [demoCode, setDemoCode] = React.useState<string | null>(null);
   const [twoFactorLoading, setTwoFactorLoading] = React.useState(false);
   const [resendingCode, setResendingCode] = React.useState(false);
   const [rememberMeVal, setRememberMeVal] = React.useState(false);
@@ -84,7 +83,6 @@ export function LoginModal({
         setRequiresTwoFactor(true);
         setTwoFactorUserId(data.userId);
         setMaskedEmail(data.maskedEmail || data.email || "");
-        setDemoCode(data.demoCode || null);
         setRememberMeVal(values.RememberMe);
         setTwoFactorCode("");
         successToast("Two-Factor Verification Required", data.message || "Please enter the 6-digit code sent to your email.");
@@ -134,7 +132,6 @@ export function LoginModal({
       reset();
       setRequiresTwoFactor(false);
       setTwoFactorCode("");
-      setDemoCode(null);
     } catch {
       errorToast("Unable to connect to the server.", "Please try again in a moment.");
     } finally {
@@ -154,9 +151,6 @@ export function LoginModal({
         errorToast("Error", data.message || "Failed to resend code.");
         return;
       }
-      if (data.demoCode) {
-        setDemoCode(data.demoCode);
-      }
       successToast("Code Resent", data.message || "A new 6-digit code has been sent to your email.");
     } catch {
       errorToast("Error", "Failed to resend verification code.");
@@ -175,7 +169,6 @@ export function LoginModal({
           setShowPassword(false);
           setRequiresTwoFactor(false);
           setTwoFactorCode("");
-          setDemoCode(null);
         }
       }}
     >
@@ -315,8 +308,12 @@ export function LoginModal({
                     <button
                       type="button"
                       className="text-xs font-medium text-primary transition-colors hover:text-primary/80"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
-                        // Connect this to your forgot-password flow.
+                        infoToast(
+                          "Password Recovery",
+                          "Once signed in, change or reset your password in Profile -> Security. Locked out? Contact Reception via the Contact page for administrator assistance.",
+                        );
                       }}
                     >
                       Forgot password?
@@ -345,7 +342,7 @@ export function LoginModal({
                       type="button"
                       onClick={() => setShowPassword((value) => !value)}
                       className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-r-xl text-muted-foreground transition-colors hover:text-foreground"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label="Toggle password visibility"
                     >
                       {showPassword ? (
                         <FiEyeOff className="size-4" />
@@ -362,19 +359,25 @@ export function LoginModal({
                   )}
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Controller
                     name="RememberMe"
                     control={control}
                     render={({ field }) => (
                       <Checkbox
+                        id="login-remember"
                         checked={field.value}
                         onCheckedChange={field.onChange}
                       />
                     )}
                   />
-                  Keep me signed in
-                </label>
+                  <Label
+                    htmlFor="login-remember"
+                    className="cursor-pointer text-sm font-normal text-muted-foreground"
+                  >
+                    Keep me signed in
+                  </Label>
+                </div>
 
                 <Button
                   type="submit"
@@ -392,6 +395,7 @@ export function LoginModal({
                 New to Velora?{" "}
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={onSwitchToRegister}
                   className="font-semibold text-primary transition-colors hover:text-primary/80"
                 >

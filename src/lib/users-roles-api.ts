@@ -29,8 +29,10 @@ export interface ManagedUser {
 
 export interface ManagedUsersResponse {
   total: number;
+  activeCount?: number;
   page: number;
   limit: number;
+  totalPages?: number;
   items: ManagedUser[];
 }
 

@@ -5,6 +5,7 @@ import { History, RefreshCw } from "lucide-react";
 import { getInventoryMovements, type InventoryMovementDto } from "@/lib/inventory-api";
 import { formatBdDateTime } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 export default function InventoryMovementsPage() {
   const [rows, setRows] = useState<InventoryMovementDto[]>([]);
@@ -14,6 +15,8 @@ export default function InventoryMovementsPage() {
     try {
       setLoading(true);
       setRows(await getInventoryMovements());
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load inventory movements");
     } finally {
       setLoading(false);
     }

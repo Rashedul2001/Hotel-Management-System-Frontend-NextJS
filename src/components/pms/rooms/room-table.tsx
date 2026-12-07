@@ -169,14 +169,14 @@ export function RoomTable({
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="bg-muted/40 border-border border-b text-muted-foreground text-xs uppercase tracking-wider">
-              <th className="px-6 py-4 font-semibold">Room</th>
-              <th className="px-6 py-4 font-semibold">Category</th>
-              <th className="px-6 py-4 font-semibold">Floor</th>
-              <th className="px-6 py-4 font-semibold">Capacity & Beds</th>
-              <th className="px-6 py-4 font-semibold">Price</th>
-              <th className="px-4 py-4 font-semibold text-center">Featured</th>
-              <th className="px-6 py-4 font-semibold">Status</th>
-              <th className="px-6 py-4 font-semibold text-right">Actions</th>
+              <th className="px-3.5 py-3.5 font-semibold">Room</th>
+              <th className="px-3 py-3.5 font-semibold">Category</th>
+              <th className="px-3 py-3.5 font-semibold">Floor</th>
+              <th className="px-3 py-3.5 font-semibold">Capacity & Beds</th>
+              <th className="px-3 py-3.5 font-semibold">Price</th>
+              <th className="px-3 py-3.5 font-semibold text-center">Featured</th>
+              <th className="px-3 py-3.5 font-semibold">Status</th>
+              <th className="px-3.5 py-3.5 font-semibold text-right whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -187,7 +187,7 @@ export function RoomTable({
               return (
                 <tr key={room.id} className="group hover:bg-muted/30 transition">
                   {/* Room name & photo */}
-                  <td className="px-6 py-4">
+                  <td className="px-3.5 py-3.5">
                     <div className="flex items-center gap-3">
                       <div className="relative flex justify-center items-center bg-muted rounded-xl w-12 h-12 overflow-hidden shrink-0 border border-border">
                         {photo ? (
@@ -218,30 +218,30 @@ export function RoomTable({
                   </td>
 
                   {/* Category */}
-                  <td className="px-6 py-4">
+                  <td className="px-3 py-3.5">
                     <span className="bg-muted px-2.5 py-1 rounded-lg font-medium text-foreground text-xs">
                       {room.category}
                     </span>
                   </td>
 
                   {/* Floor */}
-                  <td className="px-6 py-4 text-muted-foreground text-sm">
+                  <td className="px-3 py-3.5 text-muted-foreground text-sm whitespace-nowrap">
                     Floor {room.floor}
                   </td>
 
                   {/* Capacity & Beds */}
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-1.5 text-foreground text-sm">
+                  <td className="px-3 py-3.5">
+                    <div className="flex items-center gap-1.5 text-foreground text-sm whitespace-nowrap">
                       <FaUsers className="text-muted-foreground text-xs" />
                       {room.capacity} guests
                     </div>
-                    <p className="mt-0.5 text-muted-foreground text-xs">
+                    <p className="mt-0.5 text-muted-foreground text-xs whitespace-nowrap">
                       {room.bedCount} × {room.bedType}
                     </p>
                   </td>
 
                   {/* Price */}
-                  <td className="px-6 py-4">
+                  <td className="px-3 py-3.5 whitespace-nowrap">
                     <p className="font-semibold text-foreground text-sm">
                       {formatCurrency(room.price)}
                     </p>
@@ -249,7 +249,7 @@ export function RoomTable({
                   </td>
 
                   {/* Featured Toggle */}
-                  <td className="px-4 py-4 text-center">
+                  <td className="px-3 py-3.5 text-center">
                     <button
                       type="button"
                       disabled={actionLoading}
@@ -266,7 +266,7 @@ export function RoomTable({
                   </td>
 
                   {/* Status Dropdown */}
-                  <td className="px-6 py-4">
+                  <td className="px-3 py-3.5">
                     <div className="relative">
                       <button
                         type="button"
@@ -304,7 +304,7 @@ export function RoomTable({
                   </td>
 
                   {/* Actions */}
-                  <td className="px-6 py-4 text-right">
+                  <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
                       <button
                         type="button"

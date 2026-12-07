@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useForm, Controller } from "react-hook-form";
 import { FiEye, FiEyeOff, FiLock, FiMail, FiUser } from "react-icons/fi";
 
@@ -313,19 +314,23 @@ export function RegisterModal({
 
                 <span className="leading-5">
                   I agree to Velora&apos;s{" "}
-                  <a
-                    href="#"
+                  <Link
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="font-medium text-primary hover:underline"
                   >
                     Terms of Service
-                  </a>{" "}
+                  </Link>{" "}
                   and{" "}
-                  <a
-                    href="#"
+                  <Link
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="font-medium text-primary hover:underline"
                   >
                     Privacy Policy
-                  </a>
+                  </Link>
                   .
                 </span>
               </label>
@@ -355,6 +360,7 @@ export function RegisterModal({
             Already a Velora guest?{" "}
             <button
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={onSwitchToLogin}
               className="font-semibold text-primary transition-colors hover:text-primary/80"
             >

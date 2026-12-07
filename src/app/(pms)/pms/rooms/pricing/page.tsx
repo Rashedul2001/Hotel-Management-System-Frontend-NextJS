@@ -14,6 +14,7 @@ import { errorToast, successToast } from "@/components/ui/toast";
 import { Input } from "@/components/ui/input";
 import { AppSelect } from "@/components/ui/app-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { getRooms, updateRoomPrice } from "@/lib/admin-rooms-api";
 import { formatCurrency } from "@/lib/utils";
 import type { Room } from "@/types/room";
@@ -33,6 +34,7 @@ export default function RoomPricingPage() {
   const [bulkAdjustmentType, setBulkAdjustmentType] = useState<"percent" | "fixed">("percent");
   const [bulkValue, setBulkValue] = useState<number>(10);
   const [bulkApplying, setBulkApplying] = useState(false);
+  const [bulkConfirmCount, setBulkConfirmCount] = useState<number | null>(null);
 
   const loadRooms = async () => {
     try {
@@ -89,14 +91,19 @@ export default function RoomPricingPage() {
     }
   };
 
-  const handleApplyBulk = async () => {
+  const handleApplyBulk = () => {
     const matchingRooms = rooms.filter((r) => r.category.toLowerCase() === bulkCategory.toLowerCase());
     if (matchingRooms.length === 0) {
       errorToast("No Rooms Found", `No rooms found in category "${bulkCategory}".`);
       return;
     }
+    setBulkConfirmCount(matchingRooms.length);
+  };
 
-    if (!window.confirm(`Apply price adjustment to all ${matchingRooms.length} rooms in category "${bulkCategory}"?`)) {
+  const confirmApplyBulk = async () => {
+    const matchingRooms = rooms.filter((r) => r.category.toLowerCase() === bulkCategory.toLowerCase());
+    if (matchingRooms.length === 0) {
+      setBulkConfirmCount(null);
       return;
     }
 
@@ -114,6 +121,7 @@ export default function RoomPricingPage() {
       }
 
       successToast("Bulk Pricing Applied", `Updated rates for ${matchingRooms.length} rooms.`);
+      setBulkConfirmCount(null);
       await loadRooms();
       setEditedPrices({});
     } catch (err: unknown) {
@@ -263,12 +271,12 @@ export default function RoomPricingPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="bg-muted/40 border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
-                <th className="px-6 py-4 font-semibold">Room</th>
-                <th className="px-6 py-4 font-semibold">Category</th>
-                <th className="px-6 py-4 font-semibold">Capacity</th>
-                <th className="px-6 py-4 font-semibold">Current Rate</th>
-                <th className="px-6 py-4 font-semibold">New Nightly Price (BDT)</th>
-                <th className="px-6 py-4 font-semibold text-right">Action</th>
+                <th className="px-3 py-3 font-semibold">Room</th>
+                <th className="px-3 py-3 font-semibold">Category</th>
+                <th className="px-3 py-3 font-semibold">Capacity</th>
+                <th className="px-3 py-3 font-semibold">Current Rate</th>
+                <th className="px-3 py-3 font-semibold">New Rate (BDT)</th>
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -292,29 +300,29 @@ export default function RoomPricingPage() {
 
                   return (
                     <tr key={room.id} className="hover:bg-muted/30 transition">
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-3">
                         <span className="font-semibold text-foreground">Room {room.roomNumber}</span>
-                        <p className="text-xs text-muted-foreground truncate max-w-[200px]">
+                        <p className="text-xs text-muted-foreground truncate max-w-[140px]">
                           {room.name}
                         </p>
                       </td>
 
-                      <td className="px-6 py-4">
-                        <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+                      <td className="px-3 py-3">
+                        <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
                           {room.category}
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 text-xs text-muted-foreground">
+                      <td className="px-3 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         {room.capacity} Guests • {room.bedCount} {room.bedType}
                       </td>
 
-                      <td className="px-6 py-4 font-semibold text-foreground">
+                      <td className="px-3 py-3 font-semibold text-foreground whitespace-nowrap">
                         {formatCurrency(room.price)}
                       </td>
 
-                      <td className="px-6 py-4">
-                        <div className="relative max-w-[150px]">
+                      <td className="px-3 py-3">
+                        <div className="relative min-w-[115px] max-w-[145px]">
                           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground z-10">
                             ৳
                           </span>
@@ -324,7 +332,7 @@ export default function RoomPricingPage() {
                             max={50000}
                             value={draftPrice}
                             onChange={(e) => handlePriceChange(room.id, e.target.value)}
-                            className={`w-full rounded-xl border pl-7 pr-3 py-1.5 h-8 text-xs text-foreground shadow-none ${
+                            className={`w-full rounded-xl border pl-7 pr-2 py-1.5 h-8 text-xs text-foreground shadow-none ${
                               hasChanged
                                 ? "border-amber-500 bg-amber-500/10 font-bold"
                                 : "border-border bg-background"
@@ -333,7 +341,7 @@ export default function RoomPricingPage() {
                         </div>
                       </td>
 
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
                         <button
                           type="button"
                           disabled={!hasChanged || savingId === room.id}
@@ -360,6 +368,17 @@ export default function RoomPricingPage() {
           </table>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={bulkConfirmCount !== null}
+        onClose={() => setBulkConfirmCount(null)}
+        onConfirm={confirmApplyBulk}
+        isLoading={bulkApplying}
+        isDestructive={false}
+        confirmText="Apply Rates"
+        title="Confirm Bulk Price Update"
+        description={`Apply price adjustment to all ${bulkConfirmCount ?? 0} rooms in category "${bulkCategory}"?`}
+      />
     </div>
   );
 }

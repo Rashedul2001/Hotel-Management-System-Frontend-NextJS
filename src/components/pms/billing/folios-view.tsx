@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { AppSelect } from "@/components/ui/app-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { toast } from "sonner";
 
 type ChargeFormValues = {
@@ -93,6 +94,8 @@ export function BillingFoliosView({
   const [detailLoading, setDetailLoading] = useState(false);
 
   const [submittingCharge, setSubmittingCharge] = useState(false);
+  const [chargeToRemove, setChargeToRemove] = useState<{ id: string; description: string } | null>(null);
+  const [removingCharge, setRemovingCharge] = useState(false);
   const [submittingPay, setSubmittingPay] = useState(false);
 
   const chargeForm = useForm<ChargeFormValues>({
@@ -188,14 +191,18 @@ export function BillingFoliosView({
     }
   };
 
-  const handleRemoveCharge = async (chargeId: string) => {
-    if (!detail) return;
+  const handleConfirmRemoveCharge = async () => {
+    if (!detail || !chargeToRemove) return;
     try {
-      await removeFolioCharge(chargeId);
+      setRemovingCharge(true);
+      await removeFolioCharge(chargeToRemove.id);
       toast.success("Manual charge removed.");
+      setChargeToRemove(null);
       await Promise.all([openFolio(detail.bookingId), loadData()]);
     } catch {
       toast.error("Failed to remove charge.");
+    } finally {
+      setRemovingCharge(false);
     }
   };
 
@@ -422,7 +429,7 @@ export function BillingFoliosView({
                             {ch.removable && (
                               <button
                                 type="button"
-                                onClick={() => handleRemoveCharge(ch.id)}
+                                onClick={() => setChargeToRemove({ id: ch.id, description: ch.description })}
                                 className="text-destructive hover:opacity-80"
                                 title="Remove charge"
                               >
@@ -439,13 +446,13 @@ export function BillingFoliosView({
                 {/* Post Incidental / Discount */}
                 <form
                   onSubmit={chargeForm.handleSubmit(handleAddCharge)}
-                  className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2"
+                  className="grid grid-cols-1 sm:grid-cols-6 gap-2.5 pt-2"
                 >
                   <Input
                     required
                     placeholder="Charge / Discount description..."
                     {...chargeForm.register("description", { required: true })}
-                    className="sm:col-span-2 h-8 text-xs"
+                    className="sm:col-span-4 h-9 text-xs"
                   />
                   <Controller
                     control={chargeForm.control}
@@ -455,28 +462,26 @@ export function BillingFoliosView({
                         value={field.value}
                         onValueChange={field.onChange}
                         options={FOLIO_CHARGE_CATEGORY_OPTIONS}
-                        className="h-8 rounded-md px-2 text-xs"
+                        className="sm:col-span-2 h-9 rounded-md px-2.5 text-xs"
                       />
                     )}
                   />
-                  <div className="flex gap-1">
-                    <Input
-                      type="number"
-                      min={1}
-                      placeholder="Qty"
-                      {...chargeForm.register("quantity")}
-                      className="w-14 h-8 text-xs"
-                    />
-                    <Input
-                      type="number"
-                      required
-                      placeholder="Unit ৳"
-                      {...chargeForm.register("unitPrice", { required: true })}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <Button type="submit" size="sm" disabled={submittingCharge} className="h-8 text-xs gap-1">
-                    <Plus className="w-3 h-3" /> Post Charge
+                  <Input
+                    type="number"
+                    min={1}
+                    placeholder="Qty"
+                    {...chargeForm.register("quantity")}
+                    className="sm:col-span-1 h-9 text-xs"
+                  />
+                  <Input
+                    type="number"
+                    required
+                    placeholder="Unit Price (৳)"
+                    {...chargeForm.register("unitPrice", { required: true })}
+                    className="sm:col-span-3 h-9 text-xs"
+                  />
+                  <Button type="submit" size="sm" disabled={submittingCharge} className="sm:col-span-2 h-9 text-xs gap-1.5 whitespace-nowrap">
+                    <Plus className="w-3.5 h-3.5 shrink-0" /> Post Charge
                   </Button>
                 </form>
               </div>
@@ -507,7 +512,7 @@ export function BillingFoliosView({
 
                 <form
                   onSubmit={paymentForm.handleSubmit(handleRecordPayment)}
-                  className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2"
+                  className="grid grid-cols-1 sm:grid-cols-6 gap-2.5 pt-2"
                 >
                   <Controller
                     control={paymentForm.control}
@@ -517,7 +522,7 @@ export function BillingFoliosView({
                         value={field.value}
                         onValueChange={(v) => field.onChange(v as "Payment" | "Deposit" | "Refund")}
                         options={FOLIO_TXN_TYPE_OPTIONS}
-                        className="h-8 rounded-md px-2 text-xs"
+                        className="sm:col-span-2 h-9 rounded-md px-2.5 text-xs"
                       />
                     )}
                   />
@@ -529,7 +534,7 @@ export function BillingFoliosView({
                         value={field.value}
                         onValueChange={field.onChange}
                         options={FOLIO_PAYMENT_METHOD_OPTIONS}
-                        className="h-8 rounded-md px-2 text-xs"
+                        className="sm:col-span-2 h-9 rounded-md px-2.5 text-xs"
                       />
                     )}
                   />
@@ -540,14 +545,14 @@ export function BillingFoliosView({
                     step="any"
                     placeholder="Amount (BDT)"
                     {...paymentForm.register("amount", { required: true })}
-                    className="h-8 text-xs"
+                    className="sm:col-span-2 h-9 text-xs"
                   />
                   <Input
                     placeholder="Remarks / Ref..."
                     {...paymentForm.register("notes")}
-                    className="h-8 text-xs"
+                    className="sm:col-span-4 h-9 text-xs"
                   />
-                  <Button type="submit" size="sm" disabled={submittingPay} className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
+                  <Button type="submit" size="sm" disabled={submittingPay} className="sm:col-span-2 h-9 text-xs bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap">
                     {submittingPay ? "Saving..." : "Record Entry"}
                   </Button>
                 </form>
@@ -567,6 +572,21 @@ export function BillingFoliosView({
           />
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(chargeToRemove)}
+        onClose={() => !removingCharge && setChargeToRemove(null)}
+        onConfirm={handleConfirmRemoveCharge}
+        isLoading={removingCharge}
+        isDestructive
+        confirmText="Remove Charge"
+        title="Remove Manual Folio Charge"
+        description={
+          chargeToRemove
+            ? `Are you sure you want to remove "${chargeToRemove.description}" from this guest folio?`
+            : ""
+        }
+      />
     </div>
   );
 }

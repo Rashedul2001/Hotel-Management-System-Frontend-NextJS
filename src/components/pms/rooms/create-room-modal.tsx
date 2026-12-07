@@ -618,7 +618,7 @@ export default function CreateRoomModal({
                       required: "Price is required.",
                       min: {
                         value: 100,
-                        message: "Price must be at least ৳1.",
+                        message: "Price must be at least ৳100.",
                       },
                       max: {
                         value: 50000,

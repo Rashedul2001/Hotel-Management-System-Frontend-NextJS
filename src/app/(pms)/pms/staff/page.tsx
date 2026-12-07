@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { Suspense, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Users,
   UserPlus,
@@ -59,6 +60,19 @@ const SHIFT_FILTER_OPTIONS = [
   { value: "Flexible", label: "Flexible / On-Call" },
 ];
 
+function StaffDepartmentParamSync({ onDeptParam }: { onDeptParam: (deptId: string) => void }) {
+  const searchParams = useSearchParams();
+  const paramDept = searchParams.get("departmentId") || "";
+
+  useEffect(() => {
+    if (paramDept) {
+      onDeptParam(paramDept);
+    }
+  }, [paramDept, onDeptParam]);
+
+  return null;
+}
+
 export default function StaffDirectoryPage() {
   const { user: currentUser } = useAuth();
   const userRoles = currentUser?.roles ?? [];
@@ -79,6 +93,10 @@ export default function StaffDirectoryPage() {
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
+
+  const handleDeptParam = useCallback((deptId: string) => {
+    setDepartmentId(deptId);
+  }, []);
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
 
   // Delete Confirm
@@ -156,6 +174,9 @@ export default function StaffDirectoryPage() {
 
   return (
     <div className="space-y-6">
+      <Suspense fallback={null}>
+        <StaffDepartmentParamSync onDeptParam={handleDeptParam} />
+      </Suspense>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -312,13 +333,13 @@ export default function StaffDirectoryPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-muted/50 border-b border-border text-xs uppercase text-muted-foreground font-semibold">
               <tr>
-                <th className="px-5 py-3.5">Staff Member</th>
-                <th className="px-4 py-3.5">Department</th>
-                <th className="px-4 py-3.5">Designation</th>
-                <th className="px-4 py-3.5">Shift & Type</th>
-                {canViewSalary && <th className="px-4 py-3.5">Salary</th>}
-                <th className="px-4 py-3.5">Status</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="px-2 py-2.5">Staff Member</th>
+                <th className="px-1.5 py-2.5">Department</th>
+                <th className="px-1.5 py-2.5">Designation</th>
+                <th className="px-1.5 py-2.5">Shift</th>
+                {canViewSalary && <th className="px-1.5 py-2.5">Salary</th>}
+                <th className="px-1.5 py-2.5">Status</th>
+                <th className="px-2 py-2.5 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -339,32 +360,31 @@ export default function StaffDirectoryPage() {
               ) : (
                 staffList.map((member) => (
                   <tr key={member.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-primary/10 text-primary font-semibold flex items-center justify-center text-xs shrink-0">
+                    <td className="px-2 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <div className="hidden xl:flex w-7 h-7 rounded-full bg-primary/10 text-primary font-semibold items-center justify-center text-[11px] shrink-0">
                           {getNameInitials(member.fullName)}
                         </div>
-                        <div>
-                          <div className="font-semibold text-foreground flex items-center gap-2">
-                            <span>{member.fullName}</span>
-                            <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-foreground flex items-center gap-1 text-xs">
+                            <span className="truncate max-w-[95px]">{member.fullName}</span>
+                            <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-muted text-muted-foreground border border-border shrink-0">
                               {member.staffCode}
                             </span>
                           </div>
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            {member.email} • {member.phone}
+                          <div className="text-[10px] text-muted-foreground mt-0.5 truncate max-w-[140px]">
+                            {member.email}
                           </div>
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td className="px-1.5 py-2.5 text-xs">
                       {member.departmentName ? (
-                        <div className="flex items-center gap-1.5 text-foreground">
-                          <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
-                          <span className="font-medium">{member.departmentName}</span>
-                          <span className="text-[11px] text-muted-foreground font-mono">
-                            ({member.departmentCode})
+                        <div className="flex items-center gap-1 text-foreground">
+                          <Building2 className="w-3 h-3 text-muted-foreground shrink-0 hidden xl:block" />
+                          <span className="font-medium truncate max-w-[80px]" title={`${member.departmentName} (${member.departmentCode})`}>
+                            {member.departmentName}
                           </span>
                         </div>
                       ) : (
@@ -372,8 +392,8 @@ export default function StaffDirectoryPage() {
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <span className="font-medium text-foreground">
+                    <td className="px-1.5 py-2.5 text-xs">
+                      <span className="font-medium text-foreground truncate block max-w-[88px]" title={member.designationTitle || "Staff"}>
                         {member.designationTitle || "Staff"}
                       </span>
                       {member.roles && member.roles.length > 0 ? (
@@ -394,18 +414,17 @@ export default function StaffDirectoryPage() {
                       ) : null}
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-1.5 text-xs text-foreground">
-                        <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                    <td className="px-1.5 py-2.5">
+                      <div className="flex items-center gap-1 text-[11px] text-foreground whitespace-nowrap">
                         <span>{member.shift || "General"}</span>
                       </div>
-                      <span className="text-[11px] text-muted-foreground mt-0.5 block">
+                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
                         {member.employmentType}
                       </span>
                     </td>
 
                     {canViewSalary && (
-                      <td className="px-4 py-3.5 font-medium text-foreground">
+                      <td className="px-1.5 py-2.5 text-[11px] font-medium text-foreground whitespace-nowrap">
                         {member.isSalaryRedacted
                           ? "Restricted"
                           : member.salary
@@ -414,9 +433,9 @@ export default function StaffDirectoryPage() {
                       </td>
                     )}
 
-                    <td className="px-4 py-3.5">
+                    <td className="px-1.5 py-2.5">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${getStatusBadge(
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${getStatusBadge(
                           member.status
                         )}`}
                       >
@@ -424,7 +443,7 @@ export default function StaffDirectoryPage() {
                       </span>
                     </td>
 
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="px-2 py-2.5 text-right whitespace-nowrap">
                       {member.isProtectedSuperAdmin && !callerIsSuperAdmin ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 border border-purple-500/20 px-2.5 py-1 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
                           <Lock className="w-3 h-3" /> Protected

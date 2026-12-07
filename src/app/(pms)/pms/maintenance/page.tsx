@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import {
   Wrench,
@@ -31,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AppSelect } from "@/components/ui/app-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { toast } from "sonner";
 import {
   getMaintenanceDashboard,
@@ -78,6 +80,10 @@ function getStatusBadge(status: string) {
 }
 
 export default function PMSMaintenancePage() {
+  const pathname = usePathname();
+  const routeSegment = pathname?.split("/").filter(Boolean).pop() ?? "";
+  const initialStatusFilter = routeSegment === "requests" ? "Open" : "All";
+
   const [data, setData] = useState<MaintenanceDashboardData | null>(null);
   const [orders, setOrders] = useState<MaintenanceWorkOrder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,14 +93,22 @@ export default function PMSMaintenancePage() {
   const [activeTab, setActiveTab] = useState<"orders" | "technicians">("orders");
 
   // Filters
+  const [prevRouteSegment, setPrevRouteSegment] = useState(routeSegment);
   const [severityFilter, setSeverityFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
+
+  if (routeSegment !== prevRouteSegment) {
+    setPrevRouteSegment(routeSegment);
+    setStatusFilter(initialStatusFilter);
+  }
   const [searchQuery, setSearchQuery] = useState("");
 
   // Modals state
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [resolveModalTarget, setResolveModalTarget] = useState<MaintenanceWorkOrder | null>(null);
   const [assignModalTarget, setAssignModalTarget] = useState<MaintenanceWorkOrder | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deletingOrder, setDeletingOrder] = useState(false);
 
   // Supporting lists
   const [allRooms, setAllRooms] = useState<Room[]>([]);
@@ -105,7 +119,6 @@ export default function PMSMaintenancePage() {
       setLoading(true);
       const dashData = await getMaintenanceDashboard();
       setData(dashData);
-      setOrders(dashData.recentOrders || []);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to load maintenance operations data.");
     } finally {
@@ -164,7 +177,7 @@ export default function PMSMaintenancePage() {
   };
 
   const handleAdvanceStatus = async (order: MaintenanceWorkOrder) => {
-    if (order.status === "Open") {
+    if (order.status === "Open" || order.status === "PendingParts") {
       try {
         await updateMaintenanceStatus(order.id, "InProgress");
         toast.success(`Work order '${order.title}' marked In Progress.`);
@@ -178,15 +191,23 @@ export default function PMSMaintenancePage() {
     }
   };
 
-  const handleDelete = async (orderId: string) => {
-    if (!confirm("Are you sure you want to delete this maintenance record?")) return;
+  const handleDelete = (orderId: string) => {
+    setDeleteTargetId(orderId);
+  };
+
+  const confirmDeleteWorkOrder = async () => {
+    if (!deleteTargetId) return;
     try {
-      await deleteMaintenanceWorkOrder(orderId);
+      setDeletingOrder(true);
+      await deleteMaintenanceWorkOrder(deleteTargetId);
       toast.success("Work order deleted.");
+      setDeleteTargetId(null);
       loadDashboardData();
       loadOrdersData();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to delete work order.");
+    } finally {
+      setDeletingOrder(false);
     }
   };
 
@@ -391,13 +412,13 @@ export default function PMSMaintenancePage() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 font-semibold text-muted-foreground uppercase tracking-wider text-[11px]">
-                    <th className="py-3.5 px-4">Title & Issue</th>
-                    <th className="py-3.5 px-4">Location</th>
-                    <th className="py-3.5 px-4">Severity</th>
-                    <th className="py-3.5 px-4">Order Status</th>
-                    <th className="py-3.5 px-4">Assigned Technician</th>
-                    <th className="py-3.5 px-4">Reported</th>
-                    <th className="py-3.5 px-4 text-right">Actions</th>
+                    <th className="py-3 px-3">Title & Issue</th>
+                    <th className="py-3 px-3">Location</th>
+                    <th className="py-3 px-3">Severity</th>
+                    <th className="py-3 px-3">Order Status</th>
+                    <th className="py-3 px-3">Assigned Technician</th>
+                    <th className="py-3 px-3">Reported</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -417,20 +438,20 @@ export default function PMSMaintenancePage() {
                   ) : (
                     filteredOrders.map((o) => (
                       <tr key={o.id} className="hover:bg-muted/30 transition">
-                        <td className="py-3.5 px-4">
-                          <span className="font-bold text-sm text-foreground block">
+                        <td className="py-3 px-3 max-w-[220px]">
+                          <span className="font-bold text-sm text-foreground block truncate" title={o.title}>
                             {o.title}
                           </span>
                           {o.description && (
-                            <span className="text-[11px] text-muted-foreground line-clamp-1 max-w-xs">
+                            <span className="text-[11px] text-muted-foreground line-clamp-1">
                               {o.description}
                             </span>
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-3 whitespace-nowrap">
                           <span className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Building className="size-3.5 text-muted-foreground" />
+                            <Building className="size-3.5 text-muted-foreground shrink-0" />
                             {o.location}
                           </span>
                           {o.roomNumber && (
@@ -440,34 +461,34 @@ export default function PMSMaintenancePage() {
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <span className={`inline-block px-2.5 py-1 rounded-md text-[10px] border ${getSeverityBadge(o.severity)}`}>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className={`inline-block px-2 py-0.5 rounded-md text-[10px] border ${getSeverityBadge(o.severity)}`}>
                             {o.severity}
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <span className={`inline-block px-2.5 py-1 rounded-md text-[11px] font-bold border uppercase tracking-wider ${getStatusBadge(o.status)}`}>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold border uppercase tracking-wider ${getStatusBadge(o.status)}`}>
                             {o.status}
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-1.5">
+                        <td className="py-3 px-3">
+                          <div className="flex flex-wrap items-center gap-1">
                             <span className="font-semibold text-foreground">
                               {o.assignedTechnician || "Unassigned"}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleOpenAssignModal(o)}
-                              className="text-[10px] text-primary hover:underline ml-1 cursor-pointer"
+                              className="text-[10px] text-primary hover:underline cursor-pointer"
                             >
                               Reassign
                             </button>
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono text-muted-foreground">
+                        <td className="py-3 px-3 font-mono text-muted-foreground whitespace-nowrap">
                           {new Date(o.reportedAt).toLocaleDateString([], {
                             month: "short",
                             day: "numeric",
@@ -476,7 +497,7 @@ export default function PMSMaintenancePage() {
                           })}
                         </td>
 
-                        <td className="py-3.5 px-4 text-right">
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             {o.status === "Open" && (
                               <Button
@@ -636,6 +657,15 @@ export default function PMSMaintenancePage() {
           }}
         />
       )}
+
+      <ConfirmModal
+        isOpen={deleteTargetId !== null}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={confirmDeleteWorkOrder}
+        isLoading={deletingOrder}
+        title="Delete Maintenance Record"
+        description="Are you sure you want to permanently remove this maintenance work order?"
+      />
     </div>
   );
 }

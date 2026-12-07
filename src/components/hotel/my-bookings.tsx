@@ -192,7 +192,15 @@ export default function MyBookings() {
           bookingForSomeoneElse: b.isBookingForSomeoneElse,
           total: b.totalPrice,
           status: (b.status || "pending").toLowerCase() as BookingStatus,
-          paymentStatus: (b.paidAt ? "paid" : "pending") as PaymentStatus,
+          paymentStatus: (
+            b.status?.toLowerCase() === "cancelled" && b.paidAt
+              ? "refunded"
+              : b.paymentStatus === "Paid" || b.paidAt
+                ? "paid"
+                : b.paymentMethod === "Pay at Hotel"
+                  ? "pay-at-hotel"
+                  : "pending"
+          ) as PaymentStatus,
           createdAt: b.createdAt,
         }));
         setBookings(mapped);

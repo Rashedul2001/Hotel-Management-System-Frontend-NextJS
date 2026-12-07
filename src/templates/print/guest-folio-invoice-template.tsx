@@ -3,6 +3,7 @@
 import React, { forwardRef } from "react";
 import type { FolioDetail } from "@/lib/billing-api";
 import type { HotelInfoResponse } from "@/lib/settings-api";
+import { formatBdDateTime } from "@/lib/date-utils";
 import { PrintBrandHeader } from "./brand-header";
 import { TemplateSlot } from "./template-slot";
 
@@ -42,7 +43,7 @@ export const GuestFolioInvoiceTemplate = forwardRef<HTMLDivElement, GuestFolioIn
               <p>
                 Date:{" "}
                 <TemplateSlot showPlaceholder={showPlaceholders} token="printedDate">
-                  {showPlaceholders ? "" : new Date().toLocaleDateString()}
+                  {showPlaceholders ? "" : formatBdDateTime(new Date(), "dd MMM yyyy")}
                 </TemplateSlot>
               </p>
             </div>

@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AppSelect } from "@/components/ui/app-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { toast } from "sonner";
 
 type LedgerFormValues = {
@@ -54,6 +55,8 @@ export function FinanceLedgerView({ showHeader = true }: { showHeader?: boolean 
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<FinanceTransactionItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const ledgerForm = useForm<LedgerFormValues>({
     defaultValues: {
@@ -200,7 +203,7 @@ export function FinanceLedgerView({ showHeader = true }: { showHeader?: boolean 
                   <td className="py-3.5 px-4 text-muted-foreground">{new Date(tx.transactionDate).toLocaleDateString()}</td>
                   <td className="py-3.5 px-4 text-right">
                     {tx.referenceType === "Manual" && (
-                      <Button size="sm" variant="ghost" onClick={() => deleteFinanceTransaction(tx.id).then(loadTxns)} className="h-8 w-8 p-0 text-destructive">
+                      <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(tx)} className="h-8 w-8 p-0 text-destructive" title="Delete transaction entry">
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     )}
@@ -281,6 +284,29 @@ export function FinanceLedgerView({ showHeader = true }: { showHeader?: boolean 
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        isLoading={deleting}
+        title="Delete Ledger Entry"
+        description="Are you sure you want to remove this manual finance ledger transaction?"
+        itemName={deleteTarget?.title}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          try {
+            setDeleting(true);
+            await deleteFinanceTransaction(deleteTarget.id);
+            toast.success("Finance ledger entry deleted.");
+            setDeleteTarget(null);
+            await loadTxns();
+          } catch (err: unknown) {
+            toast.error(err instanceof Error ? err.message : "Failed to delete ledger entry.");
+          } finally {
+            setDeleting(false);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -50,6 +50,18 @@ export function AvailabilityModal({
 }: AvailabilityModalProps) {
   const [draftCheckIn, setDraftCheckIn] = useState<Date | undefined>(checkInDate);
   const [draftCheckOut, setDraftCheckOut] = useState<Date | undefined>(checkOutDate);
+  const [syncedProps, setSyncedProps] = useState({ isOpen, checkInDate, checkOutDate });
+
+  if (
+    isOpen !== syncedProps.isOpen ||
+    (isOpen && (checkInDate !== syncedProps.checkInDate || checkOutDate !== syncedProps.checkOutDate))
+  ) {
+    setSyncedProps({ isOpen, checkInDate, checkOutDate });
+    if (isOpen) {
+      setDraftCheckIn(checkInDate);
+      setDraftCheckOut(checkOutDate);
+    }
+  }
 
   const handleDateChange = (inDate: Date | undefined, outDate: Date | undefined) => {
     setDraftCheckIn(inDate);
@@ -205,7 +217,7 @@ export function AvailabilityModal({
                       <div className="absolute bottom-2.5 right-2.5">
                         <span className="flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">
                           <Star className="size-3 fill-amber-400 text-amber-400" />
-                          {alt.averageRating ? alt.averageRating.toFixed(1) : "5.0"}
+                          {(alt.totalReviews || 0) > 0 && alt.averageRating > 0 ? alt.averageRating.toFixed(1) : "New"}
                         </span>
                       </div>
                     </div>

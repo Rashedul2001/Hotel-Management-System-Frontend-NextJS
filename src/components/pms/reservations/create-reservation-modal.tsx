@@ -30,6 +30,7 @@ import { createStaffReservation, type StaffCreateBookingInput } from "@/lib/rese
 import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { formatLocalIsoDate } from "@/lib/date-utils";
 import { toast } from "sonner";
 
 interface CreateReservationModalProps {
@@ -37,6 +38,9 @@ interface CreateReservationModalProps {
   onClose: () => void;
   onSuccess: () => void;
   defaultStatus?: "Confirmed" | "CheckedIn";
+  defaultRoomId?: string;
+  defaultCheckInDate?: string;
+  defaultCheckOutDate?: string;
 }
 
 interface ReservationFormValues {
@@ -59,9 +63,10 @@ interface ReservationFormValues {
 
 function getInitialDates() {
   const now = new Date();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return {
-    today: now.toISOString().split("T")[0],
-    tomorrow: new Date(now.getTime() + 86400000).toISOString().split("T")[0],
+    today: formatLocalIsoDate(now),
+    tomorrow: formatLocalIsoDate(tomorrow),
   };
 }
 
@@ -70,6 +75,9 @@ export function CreateReservationModal({
   onClose,
   onSuccess,
   defaultStatus = "Confirmed",
+  defaultRoomId,
+  defaultCheckInDate,
+  defaultCheckOutDate,
 }: CreateReservationModalProps) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(false);
@@ -122,7 +130,8 @@ export function CreateReservationModal({
       const res = await getRooms({ pageSize: 100 });
       setRooms(res.rooms || []);
       if (res.rooms?.length) {
-        const firstAvailable = res.rooms.find((r) => r.status.toLowerCase() === "available") || res.rooms[0];
+        const preferred = defaultRoomId ? res.rooms.find((r) => r.id === defaultRoomId) : undefined;
+        const firstAvailable = preferred || res.rooms.find((r) => r.status.toLowerCase() === "available") || res.rooms[0];
         setValue("roomId", firstAvailable.id);
       }
     } catch (err) {
@@ -130,15 +139,15 @@ export function CreateReservationModal({
     } finally {
       setLoadingRooms(false);
     }
-  }, [setValue]);
+  }, [setValue, defaultRoomId]);
 
   useEffect(() => {
     if (!isOpen) return;
     const dates = getInitialDates();
     reset({
-      roomId: "",
-      checkInDate: dates.today,
-      checkOutDate: dates.tomorrow,
+      roomId: defaultRoomId || "",
+      checkInDate: defaultCheckInDate || dates.today,
+      checkOutDate: defaultCheckOutDate || dates.tomorrow,
       guestsCount: 1,
       guestName: "",
       guestNidNumber: "",
@@ -154,7 +163,7 @@ export function CreateReservationModal({
     });
     const t = window.setTimeout(() => void loadRooms(), 0);
     return () => window.clearTimeout(t);
-  }, [isOpen, defaultStatus, loadRooms, reset]);
+  }, [isOpen, defaultStatus, defaultRoomId, defaultCheckInDate, defaultCheckOutDate, loadRooms, reset]);
 
   const selectedRoom = rooms.find((r) => r.id === roomId);
 

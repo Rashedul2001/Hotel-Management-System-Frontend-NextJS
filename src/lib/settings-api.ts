@@ -171,6 +171,47 @@ export async function updateHotelInfo(data: Partial<HotelInfoResponse>): Promise
 // OFFERS API
 // ---------------------------------------------------------------------------
 
+export function doesOfferApplyToRoom(
+  offer: Pick<OfferItem, "isActive" | "roomId" | "category" | "validUntil">,
+  roomId?: string | null,
+  roomCategory?: string | null
+): boolean {
+  if (!offer.isActive) return false;
+  if (offer.validUntil) {
+    const validTs = new Date(offer.validUntil).getTime();
+    if (!Number.isNaN(validTs) && validTs < Date.now()) return false;
+  }
+  if (offer.roomId) {
+    return Boolean(roomId && offer.roomId === roomId);
+  }
+  if (offer.category) {
+    return Boolean(
+      roomCategory &&
+        offer.category.toLowerCase() === roomCategory.toLowerCase()
+    );
+  }
+  return true;
+}
+
+export async function resolveApplicableOffer(
+  roomId: string,
+  roomCategory: string,
+  preferredOfferId?: string | number | null
+): Promise<OfferItem | null> {
+  if (preferredOfferId) {
+    try {
+      const offer = await getOfferById(Number(preferredOfferId));
+      if (doesOfferApplyToRoom(offer, roomId, roomCategory)) {
+        return offer;
+      }
+    } catch {
+      // Fall back to active offers below
+    }
+  }
+  const offers = await getActiveOffers().catch(() => []);
+  return offers.find((o) => doesOfferApplyToRoom(o, roomId, roomCategory)) ?? null;
+}
+
 export async function getActiveOffers(): Promise<OfferItem[]> {
   const res = await apiFetch("/api/offers", {
     method: "GET",

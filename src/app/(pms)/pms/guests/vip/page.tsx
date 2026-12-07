@@ -62,6 +62,8 @@ const TIER_SELECT_OPTIONS = [
   { value: "VIP", label: "Executive / Invited VIP" },
 ];
 
+const TIER_ORDER = ["Guest", "Silver", "Gold", "Platinum", "VIP"];
+
 export default function VipGuestsPage() {
   const { user: currentUser } = useAuth();
   const isAdmin = isAdminRole(currentUser?.roles ?? []);
@@ -238,6 +240,11 @@ export default function VipGuestsPage() {
   };
 
   const goodwillCap = program?.frontDeskGoodwillCap ?? 500;
+  const availableTierOptions = useMemo(() => {
+    if (isAdmin || !adjustGuest) return TIER_SELECT_OPTIONS;
+    const curRank = TIER_ORDER.indexOf(adjustGuest.loyaltyTier || "Guest");
+    return TIER_SELECT_OPTIONS.filter((opt) => TIER_ORDER.indexOf(opt.value) >= Math.max(0, curRank));
+  }, [isAdmin, adjustGuest]);
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
@@ -470,56 +477,67 @@ export default function VipGuestsPage() {
                     <label className="font-semibold block mb-1">Base Earn (pts / ৳1,000)</label>
                     <Input
                       type="number"
+                      min={1}
                       disabled={!isAdmin}
                       value={draftProgram.basePointsPer1000Bdt}
-                      onChange={(e) =>
-                        setDraftProgram({ ...draftProgram, basePointsPer1000Bdt: Number(e.target.value) || 1 })
-                      }
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        setDraftProgram({ ...draftProgram, basePointsPer1000Bdt: Number.isFinite(n) ? Math.max(0, n) : 0 });
+                      }}
                     />
                   </div>
                   <div>
                     <label className="font-semibold block mb-1">Redeem Value (BDT / pt)</label>
                     <Input
                       type="number"
+                      min={0}
                       step="0.5"
                       disabled={!isAdmin}
                       value={draftProgram.bdtPerPointRedeem}
-                      onChange={(e) =>
-                        setDraftProgram({ ...draftProgram, bdtPerPointRedeem: Number(e.target.value) || 1 })
-                      }
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        setDraftProgram({ ...draftProgram, bdtPerPointRedeem: Number.isFinite(n) ? Math.max(0, n) : 0 });
+                      }}
                     />
                   </div>
                   <div>
                     <label className="font-semibold block mb-1">Max Redeem Cap (%)</label>
                     <Input
                       type="number"
+                      min={0}
+                      max={100}
                       disabled={!isAdmin}
                       value={draftProgram.maxRedeemPercentage}
-                      onChange={(e) =>
-                        setDraftProgram({ ...draftProgram, maxRedeemPercentage: Number(e.target.value) || 50 })
-                      }
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        setDraftProgram({ ...draftProgram, maxRedeemPercentage: Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0 });
+                      }}
                     />
                   </div>
                   <div>
                     <label className="font-semibold block mb-1">Min Redeemable Points</label>
                     <Input
                       type="number"
+                      min={0}
                       disabled={!isAdmin}
                       value={draftProgram.minRedeemPoints}
-                      onChange={(e) =>
-                        setDraftProgram({ ...draftProgram, minRedeemPoints: Number(e.target.value) || 100 })
-                      }
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        setDraftProgram({ ...draftProgram, minRedeemPoints: Number.isFinite(n) ? Math.max(0, n) : 0 });
+                      }}
                     />
                   </div>
                   <div>
                     <label className="font-semibold block mb-1">Front Desk Cap (pts)</label>
                     <Input
                       type="number"
+                      min={0}
                       disabled={!isAdmin}
                       value={draftProgram.frontDeskGoodwillCap}
-                      onChange={(e) =>
-                        setDraftProgram({ ...draftProgram, frontDeskGoodwillCap: Number(e.target.value) || 0 })
-                      }
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        setDraftProgram({ ...draftProgram, frontDeskGoodwillCap: Number.isFinite(n) ? Math.max(0, n) : 0 });
+                      }}
                     />
                   </div>
                 </div>
@@ -554,12 +572,14 @@ export default function VipGuestsPage() {
                         <label className="text-muted-foreground block mb-1">Earn Multiplier</label>
                         <Input
                           type="number"
-                          step="0.1"
+                          min={0}
                           disabled={!isAdmin}
                           value={tier.earnMultiplier}
+                          step="0.1"
                           onChange={(e) => {
                             const updated = [...draftProgram.tiers];
-                            updated[idx] = { ...tier, earnMultiplier: Number(e.target.value) || 1 };
+                            const n = Number(e.target.value);
+                            updated[idx] = { ...tier, earnMultiplier: Number.isFinite(n) ? Math.max(0, n) : 0 };
                             setDraftProgram({ ...draftProgram, tiers: updated });
                           }}
                         />
@@ -628,7 +648,7 @@ export default function VipGuestsPage() {
               <AppSelect
                 value={nextTier}
                 onValueChange={setNextTier}
-                options={TIER_SELECT_OPTIONS}
+                options={availableTierOptions}
                 className="h-9 rounded-md px-3 text-xs"
               />
             </div>
@@ -660,7 +680,10 @@ export default function VipGuestsPage() {
             </div>
 
             <div>
-              <label className="font-semibold block mb-1">Adjustment Reason (logged in ledger)</label>
+              <label className="font-semibold block mb-1">
+                Adjustment Reason{" "}
+                <span className="font-normal text-muted-foreground">(required when adjusting points)</span>
+              </label>
               <Input
                 placeholder="e.g. Room setup delay recovery / Executive invitation"
                 value={reason}

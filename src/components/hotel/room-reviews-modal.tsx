@@ -73,7 +73,8 @@ export function RoomReviewsModal({
     };
   }, [open, roomId]);
 
-  const displayRating = averageRating ? averageRating.toFixed(1) : "5.0";
+  const hasReviews = totalReviews > 0 && averageRating > 0;
+  const displayRating = hasReviews ? averageRating.toFixed(1) : "New";
 
   return (
     <Dialog
@@ -120,7 +121,8 @@ export function RoomReviewsModal({
             </div>
             <div>
               <div className="flex items-center gap-1.5 font-bold text-lg text-foreground">
-                {displayRating} <span className="text-xs text-muted-foreground font-normal">/ 5.0</span>
+                {displayRating}{" "}
+                {hasReviews && <span className="text-xs text-muted-foreground font-normal">/ 5.0</span>}
               </div>
               <p className="text-xs text-muted-foreground">
                 {totalReviews} verified review{totalReviews !== 1 ? "s" : ""}

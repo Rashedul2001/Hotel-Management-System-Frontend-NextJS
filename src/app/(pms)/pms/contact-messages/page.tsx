@@ -66,6 +66,7 @@ export default function PMSContactMessagesPage() {
   const totalCount = messages.length;
   const pendingCount = messages.filter((m) => m.status === "Pending").length;
   const repliedCount = messages.filter((m) => m.status === "Replied").length;
+  const archivedCount = messages.filter((m) => m.status === "Archived").length;
 
   const filteredMessages = useMemo(() => {
     return messages.filter((item) => {
@@ -196,6 +197,11 @@ export default function PMSContactMessagesPage() {
             Replied to Guests
           </p>
           <p className="text-2xl font-extrabold text-emerald-500 mt-1">{repliedCount}</p>
+          {archivedCount > 0 && (
+            <p className="text-[10px] text-muted-foreground mt-0.5">
+              +{archivedCount} archived
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
@@ -216,6 +222,7 @@ export default function PMSContactMessagesPage() {
               { id: "all", label: "All Inquiries" },
               { id: "pending", label: `Pending (${pendingCount})` },
               { id: "replied", label: `Replied (${repliedCount})` },
+              { id: "archived", label: `Archived (${archivedCount})` },
             ].map((tab) => (
               <TabsTrigger
                 key={tab.id}
@@ -294,7 +301,11 @@ export default function PMSContactMessagesPage() {
                             : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                         }`}
                       >
-                        {isPending ? "Pending Response" : "Replied"}
+                        {msg.status === "Archived"
+                          ? "Archived"
+                          : isPending
+                          ? "Pending Response"
+                          : "Replied"}
                       </span>
 
                       <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground uppercase">

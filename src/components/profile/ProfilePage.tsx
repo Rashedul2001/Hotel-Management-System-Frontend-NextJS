@@ -50,9 +50,10 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { format, parseISO } from "date-fns";
-import { formatBdDateTime, formatDisplayDate } from "@/lib/date-utils";
+import { format, parseISO, startOfDay } from "date-fns";
+import { formatBdDateTime, formatDisplayDate, parseDateString } from "@/lib/date-utils";
 import { DatePicker } from "@/components/ui/date-picker";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AppSelect } from "@/components/ui/app-select";
@@ -146,6 +147,30 @@ function bookingStatusClass(status: GuestBooking["status"]) {
   }
 }
 
+function classifyBookingDates(
+  checkIn: string | undefined,
+  checkOut: string | undefined,
+  status: string,
+  today: Date,
+) {
+  const ci = parseDateString(checkIn);
+  const co = parseDateString(checkOut);
+  const isInHouse =
+    Boolean(ci && co && ci <= today && co >= today) &&
+    (status === "Confirmed" || status === "Checked In");
+  const isUpcoming =
+    Boolean(ci && ci > today) &&
+    status !== "Cancelled" &&
+    status !== "Completed" &&
+    status !== "NoShow";
+  const isPast =
+    Boolean(co && co < today) ||
+    status === "Completed" ||
+    status === "Cancelled" ||
+    status === "NoShow";
+  return { isInHouse, isUpcoming, isPast };
+}
+
 export default function ProfilePage({
   profile: initialProfile,
   onProfileSave,
@@ -164,6 +189,11 @@ export default function ProfilePage({
   const { user, refreshUser } = useAuth();
   const { favoriteIds } = useFavorites();
   const [profile, setProfile] = useState(initialProfile);
+  const [syncedInitialProfile, setSyncedInitialProfile] = useState(initialProfile);
+  if (initialProfile !== syncedInitialProfile) {
+    setSyncedInitialProfile(initialProfile);
+    setProfile(initialProfile);
+  }
   const isEmailVerified = Boolean(
     profile.emailVerified || profile.connectedAccounts?.google,
   );
@@ -212,8 +242,11 @@ export default function ProfilePage({
       return;
     }
 
-    // Instantly display preview before network request
     const objectUrl = URL.createObjectURL(file);
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+    }
+    objectUrlRef.current = objectUrl;
     setPreviewAvatar(objectUrl);
     setUploadingPhoto(true);
 
@@ -232,6 +265,7 @@ export default function ProfilePage({
         if (!response.ok) {
           setPreviewAvatar(null);
           URL.revokeObjectURL(objectUrl);
+          if (objectUrlRef.current === objectUrl) objectUrlRef.current = null;
           errorToast(
             data.message ?? "Profile picture upload failed.",
             "Please try again",
@@ -243,6 +277,9 @@ export default function ProfilePage({
           ...prev,
           profileImageUrl: data.profilePictureUrl,
         }));
+        setPreviewAvatar(null);
+        URL.revokeObjectURL(objectUrl);
+        if (objectUrlRef.current === objectUrl) objectUrlRef.current = null;
         await refreshUser();
 
         successToast(
@@ -252,6 +289,7 @@ export default function ProfilePage({
       } catch {
         setPreviewAvatar(null);
         URL.revokeObjectURL(objectUrl);
+        if (objectUrlRef.current === objectUrl) objectUrlRef.current = null;
         errorToast(
           "The profile photo could not be updated.",
           "Please try again sometimes later",
@@ -273,6 +311,16 @@ export default function ProfilePage({
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const objectUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const completion = useMemo(() => getProfileCompletion(profile), [profile]);
   const upcomingBookings = useMemo(
@@ -307,6 +355,27 @@ export default function ProfilePage({
     },
   });
 
+  useEffect(() => {
+    reset({
+      name: initialProfile.name,
+      preferredName: initialProfile.preferredName ?? "",
+      phoneNumber: initialProfile.phoneNumber ?? "",
+      nationalId: initialProfile.nationalId ?? "",
+      passportNumber: initialProfile.passportNumber ?? "",
+      dateOfBirth: initialProfile.dateOfBirth ?? "",
+      address: initialProfile.address ?? "",
+      city: initialProfile.city ?? "",
+      country: initialProfile.country ?? "",
+      postalCode: initialProfile.postalCode ?? "",
+      about: initialProfile.about ?? "",
+      preferredRoomType: initialProfile.preferredRoomType ?? "",
+      preferredBedType: initialProfile.preferredBedType ?? "",
+      preferredFloor: initialProfile.preferredFloor ?? "No preference",
+      smokingPreference: initialProfile.smokingPreference ?? "Non-smoking",
+      accessibilityNeeds: initialProfile.accessibilityNeeds ?? "",
+    });
+  }, [initialProfile, reset]);
+
   const watchedDob = watch("dateOfBirth");
   const parsedDob = useMemo(() => {
     if (!watchedDob) return undefined;
@@ -317,25 +386,13 @@ export default function ProfilePage({
   const [reservationTab, setReservationTab] = useState<
     "all" | "in-house" | "upcoming" | "past"
   >("all");
-  const todayStr = useMemo(() => format(new Date(), "yyyy-MM-dd"), []);
+  const todayDate = useMemo(() => startOfDay(new Date()), []);
 
   const categorizedBookings = useMemo(() => {
     const all = profile.bookings || [];
-    const inHouse = all.filter(
-      (b) =>
-        b.checkIn <= todayStr &&
-        b.checkOut >= todayStr &&
-        (b.status === "Confirmed" || b.status === "Checked In"),
-    );
-    const upcoming = all.filter(
-      (b) => b.checkIn > todayStr && b.status !== "Cancelled",
-    );
-    const past = all.filter(
-      (b) =>
-        b.checkOut < todayStr ||
-        b.status === "Completed" ||
-        b.status === "Cancelled",
-    );
+    const inHouse = all.filter((b) => classifyBookingDates(b.checkIn, b.checkOut, b.status, todayDate).isInHouse);
+    const upcoming = all.filter((b) => classifyBookingDates(b.checkIn, b.checkOut, b.status, todayDate).isUpcoming);
+    const past = all.filter((b) => classifyBookingDates(b.checkIn, b.checkOut, b.status, todayDate).isPast);
 
     let displayList = all;
     if (reservationTab === "in-house") displayList = inHouse;
@@ -343,7 +400,7 @@ export default function ProfilePage({
     else if (reservationTab === "past") displayList = past;
 
     return { all, inHouse, upcoming, past, displayList };
-  }, [profile.bookings, todayStr, reservationTab]);
+  }, [profile.bookings, todayDate, reservationTab]);
 
   // Spendings State & Actions
   interface UserSpendingOrder {
@@ -529,7 +586,7 @@ export default function ProfilePage({
       setProfile(updated);
       setIsEditing(false);
     } catch {
-      errorToast("Couldn't Update Profile","Please try again")
+      // Handled by caller toast
     } finally {
       setSaving(false);
     }
@@ -1389,14 +1446,12 @@ export default function ProfilePage({
               {categorizedBookings.displayList.length > 0 ? (
                 <div className="profile-booking-list mt-3">
                   {categorizedBookings.displayList.map((booking) => {
-                    const isInHouse =
-                      booking.checkIn <= todayStr &&
-                      booking.checkOut >= todayStr &&
-                      (booking.status === "Confirmed" ||
-                        booking.status === "Checked In");
-                    const isUpcoming =
-                      booking.checkIn > todayStr &&
-                      booking.status !== "Cancelled";
+                    const { isInHouse, isUpcoming } = classifyBookingDates(
+                      booking.checkIn,
+                      booking.checkOut,
+                      booking.status,
+                      todayDate,
+                    );
 
                     return (
                       <div key={booking.id} className="profile-booking-row">
@@ -2300,16 +2355,21 @@ function ConnectedAccount({
   onDisconnect?: (provider: string) => Promise<void> | void;
 }) {
   const [loading, setLoading] = useState(false);
+  const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
 
-  async function handleAction() {
+  async function confirmDisconnect() {
+    try {
+      setLoading(true);
+      await onDisconnect?.(provider);
+      setConfirmDisconnectOpen(false);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleAction() {
     if (connected) {
-      if (!confirm(`Are you sure you want to disconnect ${name}?`)) return;
-      try {
-        setLoading(true);
-        await onDisconnect?.(provider);
-      } finally {
-        setLoading(false);
-      }
+      setConfirmDisconnectOpen(true);
     } else {
       onConnect?.(provider);
     }
@@ -2334,6 +2394,15 @@ function ConnectedAccount({
       >
         {loading ? "..." : connected ? "Disconnect" : "Connect"}
       </button>
+      <ConfirmModal
+        isOpen={confirmDisconnectOpen}
+        onClose={() => setConfirmDisconnectOpen(false)}
+        onConfirm={confirmDisconnect}
+        isLoading={loading}
+        title={`Disconnect ${name}`}
+        description={`Are you sure you want to disconnect ${name} from your Velora account?`}
+        confirmText="Disconnect"
+      />
     </div>
   );
 }
@@ -2434,11 +2503,16 @@ function PasswordModal({
       <form
         className="profile-modal-form"
         onSubmit={handleSubmit(async (values) => {
-          await onSubmit(
-            hasPassword ? values.currentPassword : "",
-            values.newPassword,
-          );
-          reset();
+          try {
+            await onSubmit(
+              hasPassword ? values.currentPassword : "",
+              values.newPassword,
+            );
+            reset();
+            onClose();
+          } catch {
+            // Caller already reports failure via errorToast
+          }
         })}
       >
         {!hasPassword && (
@@ -2743,7 +2817,6 @@ function ResetPasswordModal({
   const [showPassword, setShowPassword] = useState(false);
   const [sending, setSending] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [demoCode, setDemoCode] = useState<string | null>(null);
 
   const resetForm = useForm({
     defaultValues: {
@@ -2763,7 +2836,6 @@ function ResetPasswordModal({
         newPassword: "",
         confirmPassword: "",
       });
-      setDemoCode(null);
     }
   }, [open, resetForm]);
 
@@ -2781,9 +2853,6 @@ function ResetPasswordModal({
         "Reset Code Sent",
         data.message || `Reset code sent to ${email}`,
       );
-      if (data.demoCode) {
-        setDemoCode(data.demoCode);
-      }
       setStep("confirm");
     } catch (err: unknown) {
       const msg =
@@ -2884,15 +2953,6 @@ function ResetPasswordModal({
             Enter the reset code sent to <strong>{email}</strong> and your new
             password.
           </p>
-
-          {demoCode && (
-            <div className="p-3 rounded-lg bg-teal-500/10 border border-teal-500/20 text-xs text-teal-800 dark:text-teal-300">
-              Demo reset code:{" "}
-              <strong className="tracking-widest font-mono text-sm ml-1">
-                {demoCode}
-              </strong>
-            </div>
-          )}
 
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold text-foreground">

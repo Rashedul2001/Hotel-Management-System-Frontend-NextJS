@@ -65,10 +65,22 @@ export function ReassignRoomModal({
         setLoadingRooms(true);
         const res = await getRooms({ pageSize: 100 });
         if (!active) return;
-        const otherRooms = (res.rooms || []).filter((r) => r.id !== reservation?.roomId);
+        const currentCategory = (reservation?.roomCategory || "").toLowerCase();
+        const otherRooms = (res.rooms || [])
+          .filter((r) => r.id !== reservation?.roomId)
+          .sort((a, b) => {
+            const aAvail = a.status === "Available" ? 0 : 1;
+            const bAvail = b.status === "Available" ? 0 : 1;
+            if (aAvail !== bAvail) return aAvail - bAvail;
+            const aSameCat = a.category.toLowerCase() === currentCategory ? 0 : 1;
+            const bSameCat = b.category.toLowerCase() === currentCategory ? 0 : 1;
+            if (aSameCat !== bSameCat) return aSameCat - bSameCat;
+            return Number(a.roomNumber) - Number(b.roomNumber);
+          });
         setRooms(otherRooms);
-        if (otherRooms.length > 0) {
-          setValue("targetRoomId", otherRooms[0].id);
+        const firstAvailable = otherRooms.find((r) => r.status === "Available");
+        if (firstAvailable) {
+          setValue("targetRoomId", firstAvailable.id);
         }
       } catch (err) {
         console.warn("Failed to load rooms:", err);
@@ -81,7 +93,7 @@ export function ReassignRoomModal({
     return () => {
       active = false;
     };
-  }, [isOpen, reservation?.roomId, reset, setValue]);
+  }, [isOpen, reservation?.roomId, reservation?.roomCategory, reset, setValue]);
 
   const targetRoom = rooms.find((r) => r.id === targetRoomId);
 

@@ -41,6 +41,7 @@ import {
   type OfferItem,
 } from "@/lib/settings-api";
 import { apiFetch } from "@/lib/api";
+import { formatLocalIsoDate } from "@/lib/date-utils";
 import type { Room } from "@/types/room";
 
 type OfferFormValues = {
@@ -142,7 +143,7 @@ export default function RatePlansAndOffersPage() {
       targetType: "category",
       selectedCategory: categories[0] || "Deluxe",
       selectedRoomId: rooms[0]?.id || "",
-      validUntilDate: future.toISOString().split("T")[0],
+      validUntilDate: formatLocalIsoDate(future),
       manualImageUrl: "",
       isActive: true,
     });
@@ -154,11 +155,11 @@ export default function RatePlansAndOffersPage() {
     const resolvedTargetType: "category" | "room" = offer.roomId ? "room" : "category";
     let dateStr = "";
     if (offer.validUntil) {
-      dateStr = new Date(offer.validUntil).toISOString().split("T")[0];
+      dateStr = formatLocalIsoDate(new Date(offer.validUntil));
     } else {
       const future = new Date();
       future.setDate(future.getDate() + 30);
-      dateStr = future.toISOString().split("T")[0];
+      dateStr = formatLocalIsoDate(future);
     }
     setSelectedFile(null);
     if (previewUrl && previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
@@ -191,6 +192,9 @@ export default function RatePlansAndOffersPage() {
     }
 
     setSelectedFile(file);
+    if (previewUrl && previewUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(previewUrl);
+    }
     const objectUrl = URL.createObjectURL(file);
     setPreviewUrl(objectUrl);
   };
@@ -304,7 +308,7 @@ export default function RatePlansAndOffersPage() {
             Promotional Offers & Price Reductions
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Configure room or category rate discounts with defined expiration durations. Expired offers are automatically purged from the booking portal.
+            Configure room or category rate discounts with defined expiration durations. Expired or inactive offers are automatically excluded from the guest booking portal.
           </p>
         </div>
 
@@ -312,7 +316,7 @@ export default function RatePlansAndOffersPage() {
           <button
             type="button"
             onClick={loadOffers}
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <RotateCcw className="size-3.5" />
             Refresh
@@ -320,7 +324,7 @@ export default function RatePlansAndOffersPage() {
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90 transition cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90 transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="size-4" />
             Create Offer
@@ -340,7 +344,7 @@ export default function RatePlansAndOffersPage() {
         <div className="rounded-2xl border border-border bg-card p-4">
           <span className="text-xs font-medium text-muted-foreground">Category Tier Offers</span>
           <p className="mt-1 text-2xl font-bold text-foreground">
-            {offers.filter((o) => !!o.category).length}
+            {offers.filter((o) => !o.roomId && !!o.category).length}
           </p>
           <p className="text-[11px] text-muted-foreground mt-0.5">Applicable to room tiers</p>
         </div>
@@ -523,7 +527,18 @@ export default function RatePlansAndOffersPage() {
       )}
 
       {/* Create / Edit Offer Modal */}
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            if (previewUrl && previewUrl.startsWith("blob:")) {
+              URL.revokeObjectURL(previewUrl);
+              setPreviewUrl(null);
+            }
+          }
+          setIsModalOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-lg rounded-3xl p-6 gap-5 max-h-[90vh] overflow-y-auto">
           <DialogHeader className="border-b border-border pb-4 text-left">
             <DialogTitle className="text-lg font-bold text-foreground">

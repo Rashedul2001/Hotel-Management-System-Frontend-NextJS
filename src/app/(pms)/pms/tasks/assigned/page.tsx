@@ -32,6 +32,7 @@ import { AppSelect } from "@/components/ui/app-select";
 import { IsoDateTimePicker } from "@/components/ui/date-picker";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { toast } from "sonner";
 
 type AssignTaskFormValues = {
@@ -72,6 +73,8 @@ export default function AssignedTasksPage() {
 
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deletingTask, setDeletingTask] = useState(false);
 
   const form = useForm<AssignTaskFormValues>({
     defaultValues: {
@@ -155,14 +158,23 @@ export default function AssignedTasksPage() {
     }
   };
 
-  const handleDeleteTask = async (id: string) => {
+  const handleDeleteTask = (id: string) => {
+    setDeleteTargetId(id);
+  };
+
+  const confirmDeleteTask = async () => {
+    if (!deleteTargetId) return;
     try {
-      await deleteStaffTask(id);
+      setDeletingTask(true);
+      await deleteStaffTask(deleteTargetId);
       toast.success("Task removed.");
       window.dispatchEvent(new Event("velora:notifications-updated"));
+      setDeleteTargetId(null);
       await loadData();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to remove task");
+    } finally {
+      setDeletingTask(false);
     }
   };
 
@@ -447,6 +459,15 @@ export default function AssignedTasksPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmModal
+        isOpen={deleteTargetId !== null}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={confirmDeleteTask}
+        isLoading={deletingTask}
+        title="Delete Staff Task"
+        description="Are you sure you want to permanently remove this assigned staff task?"
+      />
     </div>
   );
 }

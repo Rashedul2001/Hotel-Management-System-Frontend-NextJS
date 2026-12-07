@@ -24,6 +24,7 @@ import {
 } from "@/lib/staff-api";
 import { PMS_STAFF_ROLE_OPTIONS, ROLES } from "@/lib/roles";
 import { useAuth } from "@/providers/AuthContext";
+import { formatLocalIsoDate } from "@/lib/date-utils";
 import { toast } from "sonner";
 
 interface StaffFormModalProps {
@@ -147,7 +148,7 @@ export function StaffFormModal({
       bankRoutingOrBranch: "",
       nationalId: "",
       taxId: "",
-      hireDate: new Date().toISOString().split("T")[0],
+      hireDate: formatLocalIsoDate(),
       emergencyContact: "",
       emergencyPhone: "",
       address: "",
@@ -188,7 +189,7 @@ export function StaffFormModal({
         bankRoutingOrBranch: staff.bankRoutingOrBranch || "",
         nationalId: staff.nationalId || "",
         taxId: staff.taxId || "",
-        hireDate: staff.hireDate ? staff.hireDate.split("T")[0] : new Date().toISOString().split("T")[0],
+        hireDate: staff.hireDate ? staff.hireDate.split("T")[0] : formatLocalIsoDate(),
         emergencyContact: staff.emergencyContact || "",
         emergencyPhone: staff.emergencyPhone || "",
         address: staff.address || "",
@@ -225,7 +226,7 @@ export function StaffFormModal({
         bankRoutingOrBranch: "",
         nationalId: "",
         taxId: "",
-        hireDate: new Date().toISOString().split("T")[0],
+        hireDate: formatLocalIsoDate(),
         emergencyContact: "",
         emergencyPhone: "",
         address: "",

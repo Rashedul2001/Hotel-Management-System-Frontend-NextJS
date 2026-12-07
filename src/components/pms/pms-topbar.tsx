@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/providers/AuthContext";
+import { getDefaultPmsHomeRoute, isAdminRole } from "@/lib/role-utils";
 import { useSidebar } from "./sidebar-context";
 import { PMS_NAVIGATION } from "@/config/pms-navigation";
 import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
@@ -101,33 +102,54 @@ export function PMSTopbar() {
     };
   }, [pathname]);
 
-  // Compute breadcrumbs from current route
+  // Compute breadcrumbs from current route using longest-prefix matching
   const getBreadcrumbs = () => {
     if (!pathname || pathname === "/pms" || pathname === "/pms/dashboard") {
       return [{ title: "Overview" }, { title: "Dashboard" }];
     }
 
+    const extraRoutes: Array<{ href: string; trail: { title: string }[] }> = [
+      { href: "/pms/rooms/rate-plans", trail: [{ title: "Operations" }, { title: "Rooms & Rates" }, { title: "Rate Plans & Offers" }] },
+      { href: "/pms/front-desk/walk-in", trail: [{ title: "Operations" }, { title: "Front Desk & Reservations" }, { title: "Walk-In Check-In" }] },
+      { href: "/pms/front-desk/room-assignments", trail: [{ title: "Operations" }, { title: "Front Desk & Reservations" }, { title: "Room Assignments" }] },
+      { href: "/pms/maintenance/requests", trail: [{ title: "Operations" }, { title: "Maintenance" }, { title: "Open Repair Requests" }] },
+      { href: "/pms/housekeeping/tasks", trail: [{ title: "Operations" }, { title: "Housekeeping" }, { title: "Cleaning Task Queue" }] },
+    ];
+
+    const candidates: Array<{ href: string; exact: boolean; trail: { title: string }[] }> = extraRoutes.map(
+      (r) => ({ href: r.href, exact: pathname === r.href, trail: r.trail })
+    );
+
     for (const group of PMS_NAVIGATION) {
       for (const item of group.items) {
-        if (item.href === pathname) {
-          return [{ title: group.heading }, { title: item.title }];
+        if (item.href) {
+          candidates.push({
+            href: item.href,
+            exact: pathname === item.href,
+            trail: [{ title: group.heading }, { title: item.title }],
+          });
         }
         if (item.children) {
           for (const child of item.children) {
-            if (
-              child.href === pathname ||
-              pathname.startsWith(`${child.href}/`)
-            ) {
-              return [
-                { title: group.heading },
-                { title: item.title },
-                { title: child.title },
-              ];
+            if (child.href) {
+              candidates.push({
+                href: child.href,
+                exact: pathname === child.href,
+                trail: [{ title: group.heading }, { title: item.title }, { title: child.title }],
+              });
             }
           }
         }
       }
     }
+
+    const exactHit = candidates.find((c) => c.exact);
+    if (exactHit) return exactHit.trail;
+
+    const prefixHit = candidates
+      .filter((c) => pathname.startsWith(`${c.href}/`))
+      .sort((a, b) => b.href.length - a.href.length)[0];
+    if (prefixHit) return prefixHit.trail;
 
     // Fallback breadcrumb
     const segments = pathname.replace(/^\/(pms|admin)\/?/, "").split("/");
@@ -175,7 +197,11 @@ export function PMSTopbar() {
           className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground"
         >
           <Link
-            href="/pms/dashboard"
+            href={getDefaultPmsHomeRoute(
+              user?.roles ?? [],
+              user?.department,
+              user?.departmentScope
+            )}
             className="font-medium hover:text-foreground transition-colors"
           >
             PMS
@@ -248,13 +274,16 @@ export function PMSTopbar() {
                       key={item.id}
                       onClick={async () => {
                         if (!isItemRead) {
-                          await markNotificationAsRead(item.intId || item.id);
-                          setUnreadCount((c) => Math.max(0, c - 1));
-                          setNotifications((prev) =>
-                            prev.map((n) =>
-                              n.id === item.id ? { ...n, read: true, isRead: true } : n
-                            )
-                          );
+                          const ok = await markNotificationAsRead(item.intId || item.id);
+                          if (ok) {
+                            setUnreadCount((c) => Math.max(0, c - 1));
+                            setNotifications((prev) =>
+                              prev.map((n) =>
+                                n.id === item.id ? { ...n, read: true, isRead: true } : n
+                              )
+                            );
+                            window.dispatchEvent(new Event("velora:notifications-updated"));
+                          }
                         }
                         if (item.link) {
                           router.push(item.link);
@@ -356,13 +385,15 @@ export function PMSTopbar() {
               <Home className="size-4 text-muted-foreground" />
               <span>Homepage</span>
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => router.push("/pms/settings")}
-              className="flex items-center gap-2 cursor-pointer"
-            >
-              <Settings className="size-4 text-muted-foreground" />
-              <span>System Settings</span>
-            </DropdownMenuItem>
+            {isAdminRole(user?.roles ?? []) && (
+              <DropdownMenuItem
+                onClick={() => router.push("/pms/settings")}
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <Settings className="size-4 text-muted-foreground" />
+                <span>System Settings</span>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"

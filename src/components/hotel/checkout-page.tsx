@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import {
   ArrowLeft,
@@ -28,7 +28,7 @@ import { errorToast, infoToast, successToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
 import type { Room } from "@/types/room";
-import { getOfferById, getActiveOffers, type OfferItem } from "@/lib/settings-api";
+import { resolveApplicableOffer, type OfferItem } from "@/lib/settings-api";
 import { getCheckoutLoyaltyQuote, type LoyaltyCheckoutQuote } from "@/lib/loyalty-api";
 import { useAuth } from "@/providers/AuthContext";
 import { useAuthModal } from "@/providers/auth-modal-context";
@@ -200,42 +200,45 @@ export default function CheckoutPage({
     };
   }, [roomId]);
 
-  // Fetch user profile and autofill when booking for self
+  const hasPrefilledRef = useRef<string | null>(null);
+
+  // Fetch user profile and autofill once per user session when booking for self
   useEffect(() => {
+    if (!isAuthenticated || bookingForSomeoneElse) return;
+    const key = user?.id || "authenticated";
+    if (hasPrefilledRef.current === key) return;
+
     let isMounted = true;
     async function loadProfile() {
-      if (!isAuthenticated || bookingForSomeoneElse) return;
-
       try {
         const res = await apiFetch("/api/profile");
-        if (res.ok) {
+        if (res.ok && isMounted) {
           const profile = await res.json();
-          if (isMounted) {
-            const fullName = (profile.name || user?.fullName || "").trim();
+          hasPrefilledRef.current = key;
+          const fullName = (profile.name || user?.fullName || "").trim();
 
-            if (!guestFullName && fullName) setBookingValue("fullName", fullName);
-            if (!guestNidNumber && profile.nationalId) setBookingValue("nidNumber", profile.nationalId);
-            const fallbackEmail = profile.email || user?.email || "";
-            if (!guestEmail && fallbackEmail) setBookingValue("email", fallbackEmail);
-            if (!guestPhone && profile.phoneNumber) setBookingValue("phone", profile.phoneNumber);
+          if (!guestFullName && fullName) setBookingValue("fullName", fullName);
+          if (!guestNidNumber && profile.nationalId) setBookingValue("nidNumber", profile.nationalId);
+          const fallbackEmail = profile.email || user?.email || "";
+          if (!guestEmail && fallbackEmail) setBookingValue("email", fallbackEmail);
+          if (!guestPhone && profile.phoneNumber) setBookingValue("phone", profile.phoneNumber);
 
-            const stayPrefs: string[] = [];
-            if (profile.preferredBedType) {
-              stayPrefs.push(`Preferred bed: ${profile.preferredBedType}`);
-            }
-            if (profile.preferredFloor && profile.preferredFloor !== "No preference") {
-              stayPrefs.push(`${profile.preferredFloor} floor`);
-            }
-            if (profile.smokingPreference && profile.smokingPreference !== "No preference") {
-              stayPrefs.push(profile.smokingPreference);
-            }
-            if (profile.accessibilityNeeds?.trim()) {
-              stayPrefs.push(`Accessibility: ${profile.accessibilityNeeds.trim()}`);
-            }
-            if (stayPrefs.length > 0 && !specialRequestsVal) {
-              const prefSummary = `Stay preferences — ${stayPrefs.join(", ")}`;
-              setBookingValue("specialRequests", prefSummary);
-            }
+          const stayPrefs: string[] = [];
+          if (profile.preferredBedType) {
+            stayPrefs.push(`Preferred bed: ${profile.preferredBedType}`);
+          }
+          if (profile.preferredFloor && profile.preferredFloor !== "No preference") {
+            stayPrefs.push(`${profile.preferredFloor} floor`);
+          }
+          if (profile.smokingPreference && profile.smokingPreference !== "No preference") {
+            stayPrefs.push(profile.smokingPreference);
+          }
+          if (profile.accessibilityNeeds?.trim()) {
+            stayPrefs.push(`Accessibility: ${profile.accessibilityNeeds.trim()}`);
+          }
+          if (stayPrefs.length > 0 && !specialRequestsVal) {
+            const prefSummary = `Stay preferences — ${stayPrefs.join(", ")}`;
+            setBookingValue("specialRequests", prefSummary);
           }
         }
       } catch (err) {
@@ -247,21 +250,14 @@ export default function CheckoutPage({
     return () => {
       isMounted = false;
     };
-  }, [
-    isAuthenticated,
-    bookingForSomeoneElse,
-    user,
-    guestFullName,
-    guestNidNumber,
-    guestEmail,
-    guestPhone,
-    specialRequestsVal,
-    setBookingValue,
-  ]);
+  }, [isAuthenticated, bookingForSomeoneElse, user?.id]);
 
   // Handle toggling between self and other person
   const handleBookingForSomeoneElseChange = (checked: boolean) => {
     setBookingValue("bookingForSomeoneElse", checked);
+    if (!checked) {
+      hasPrefilledRef.current = null;
+    }
     if (checked) {
       setBookingValue("fullName", "");
       setBookingValue("nidNumber", "");
@@ -281,46 +277,10 @@ export default function CheckoutPage({
 
   useEffect(() => {
     if (!room) return;
-    const targetRoomId = room.id;
-    const targetCategory = (room.category || "").toLowerCase();
     let isMounted = true;
-
-    async function verifyOffer() {
-      if (offerId) {
-        try {
-          const offer = await getOfferById(Number(offerId));
-          const applies =
-            offer.isActive &&
-            ((offer.roomId && offer.roomId === targetRoomId) ||
-              (offer.category &&
-                offer.category.toLowerCase() === targetCategory));
-          if (applies && isMounted) {
-            setAppliedOffer(offer);
-            return;
-          }
-        } catch {
-          // Fallback to active offers
-        }
-      }
-
-      getActiveOffers()
-        .then((offers) => {
-          if (!isMounted) return;
-          const matching = offers.find(
-            (o) =>
-              o.isActive &&
-              ((o.roomId && o.roomId === targetRoomId) ||
-                (o.category &&
-                  o.category.toLowerCase() === targetCategory))
-          );
-          if (matching) {
-            setAppliedOffer(matching);
-          }
-        })
-        .catch(() => {});
-    }
-
-    verifyOffer();
+    resolveApplicableOffer(room.id, room.category || "", offerId).then((offer) => {
+      if (isMounted) setAppliedOffer(offer);
+    });
     return () => {
       isMounted = false;
     };

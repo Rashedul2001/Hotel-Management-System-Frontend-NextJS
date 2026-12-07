@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
   type Reservation,
   checkInReservation,
@@ -52,6 +53,7 @@ export function ReservationDetailsModal({
   onOpenReassign,
 }: ReservationDetailsModalProps) {
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [hotelInfo, setHotelInfo] = useState<HotelInfoResponse>(DEFAULT_HOTEL_INFO);
   const cardPrintRef = useRef<HTMLDivElement>(null);
 
@@ -143,14 +145,16 @@ export function ReservationDetailsModal({
     }
   };
 
-  const handleCancel = async () => {
-    if (!confirm(`Are you sure you want to cancel reservation ${reservation.confirmationNumber} for ${reservation.guestName}?`)) {
-      return;
-    }
+  const handleCancel = () => {
+    setCancelConfirmOpen(true);
+  };
+
+  const confirmCancelReservation = async () => {
     try {
       setLoadingAction("cancel");
       await cancelReservation(reservation.id);
       toast.success(`Reservation ${reservation.confirmationNumber} cancelled.`);
+      setCancelConfirmOpen(false);
       onRefresh();
       onClose();
     } catch (err: unknown) {
@@ -165,6 +169,7 @@ export function ReservationDetailsModal({
   };
 
   return (
+    <>
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
         showCloseButton={false}
@@ -500,5 +505,16 @@ export function ReservationDetailsModal({
         </div>
       </DialogContent>
     </Dialog>
+
+    <ConfirmModal
+      isOpen={cancelConfirmOpen}
+      onClose={() => setCancelConfirmOpen(false)}
+      onConfirm={confirmCancelReservation}
+      isLoading={loadingAction === "cancel"}
+      confirmText="Cancel Reservation"
+      title="Cancel Reservation"
+      description={`Are you sure you want to cancel reservation ${reservation.confirmationNumber} for ${reservation.guestName}?`}
+    />
+    </>
   );
 }

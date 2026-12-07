@@ -143,7 +143,7 @@ export const faqs = [
   {
     question: "What time is check-in and check-out?",
     answer:
-      "Check-in begins at 3:00 PM and check-out is at 12:00 PM. Early check-in and late check-out may be available depending on occupancy.",
+      "Check-in begins at 2:00 PM and check-out is at 12:00 PM. Early check-in and late check-out may be available depending on occupancy.",
   },
   {
     question: "Can I cancel my reservation?",

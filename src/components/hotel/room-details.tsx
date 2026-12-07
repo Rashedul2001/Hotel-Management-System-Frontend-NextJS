@@ -8,7 +8,7 @@ import { useFavorites } from "@/providers/favorites-context";
 import { useState, useMemo, useEffect } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { getOfferById, getActiveOffers, type OfferItem } from "@/lib/settings-api";
+import { resolveApplicableOffer, type OfferItem } from "@/lib/settings-api";
 import {
   Select,
   SelectContent,
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import {
   formatDateToDDMMYYYY,
+  formatLocalIsoDate,
   parseDateString,
   validateStayDates,
 } from "@/lib/date-utils";
@@ -71,42 +72,9 @@ export default function RoomDetails({
 
   useEffect(() => {
     let isMounted = true;
-    async function verifyOffer() {
-      if (offerIdParam) {
-        try {
-          const offer = await getOfferById(Number(offerIdParam));
-          const applies =
-            offer.isActive &&
-            ((offer.roomId && offer.roomId === room.id) ||
-              (offer.category &&
-                offer.category.toLowerCase() === room.category.toLowerCase()));
-          if (applies && isMounted) {
-            setAppliedOffer(offer);
-            return;
-          }
-        } catch {
-          // Fallback to active offers
-        }
-      }
-
-      getActiveOffers()
-        .then((offers) => {
-          if (!isMounted) return;
-          const matching = offers.find(
-            (o) =>
-              o.isActive &&
-              ((o.roomId && o.roomId === room.id) ||
-                (o.category &&
-                  o.category.toLowerCase() === room.category.toLowerCase()))
-          );
-          if (matching) {
-            setAppliedOffer(matching);
-          }
-        })
-        .catch(() => {});
-    }
-
-    verifyOffer();
+    resolveApplicableOffer(room.id, room.category, offerIdParam).then((offer) => {
+      if (isMounted) setAppliedOffer(offer);
+    });
     return () => {
       isMounted = false;
     };
@@ -212,8 +180,8 @@ export default function RoomDetails({
 
     setIsCheckingAvailability(true);
     try {
-      const inIso = checkInDate.toISOString().split("T")[0];
-      const outIso = checkOutDate.toISOString().split("T")[0];
+      const inIso = formatLocalIsoDate(checkInDate);
+      const outIso = formatLocalIsoDate(checkOutDate);
       const res = await apiFetch(`/api/rooms/${room.id}/availability?checkInDate=${inIso}&checkOutDate=${outIso}`);
       if (res.ok) {
         const data = await res.json();
@@ -261,7 +229,10 @@ export default function RoomDetails({
 
       await navigator.clipboard.writeText(url);
       successToast("Copied", "Room link copied to clipboard!");
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       errorToast("Share Error", "Could not copy or share link.");
     }
   };
@@ -378,7 +349,11 @@ export default function RoomDetails({
               <div className="flex items-center gap-2.5 text-sm">
                 <div className="flex items-center gap-1">
                   <Star className="size-4 fill-amber-500 text-amber-500" />
-                  <strong>{room.averageRating ? room.averageRating.toFixed(1) : "5.0"}</strong>
+                  <strong>
+                    {(room.totalReviews || 0) > 0 && room.averageRating > 0
+                      ? room.averageRating.toFixed(1)
+                      : "New"}
+                  </strong>
                   <span className="text-muted-foreground">
                     ({room.totalReviews || 0} reviews)
                   </span>

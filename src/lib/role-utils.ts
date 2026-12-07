@@ -76,8 +76,15 @@ export function matchesDepartmentScopes(
   if (isAdminRole(userRoles)) return true;
   if (!requiredScopes || requiredScopes.length === 0) return true;
 
-  // Department Managers match by role even if department text wasn't explicitly set
-  if (isManagerRole(userRoles)) return true;
+  // Department Managers strictly own their functional scopes (not cross-department scopes)
+  const managerScopes: string[] = [];
+  if (userRoles.includes(ROLES.FRONT_DESK_MANAGER)) managerScopes.push("frontdesk");
+  if (userRoles.includes(ROLES.HOTEL_SERVICE_MANAGER)) managerScopes.push("housekeeping", "maintenance", "hotelservice");
+  if (userRoles.includes(ROLES.RESTAURANT_MANAGER)) managerScopes.push("restaurant");
+  if (userRoles.includes(ROLES.FINANCE_MANAGER)) managerScopes.push("finance");
+  if (managerScopes.length > 0) {
+    return requiredScopes.some((scope) => managerScopes.includes(scope.toLowerCase()));
+  }
 
   // Operational Staff must belong to one of the matching department scopes
   const dept = normalizeScopeText(userDepartment, userDepartmentScope);
@@ -89,13 +96,13 @@ export function matchesDepartmentScopes(
       return dept === "frontdesk" || dept.includes("front") || dept.includes("concierge") || dept.includes("reception");
     }
     if (s === "housekeeping") {
-      return dept === "housekeeping" || dept === "hotelservice" || dept.includes("housekeeping") || dept.includes("hotel service") || dept.includes("hotelservice");
+      return dept === "housekeeping" || dept.includes("housekeeping");
     }
     if (s === "maintenance") {
-      return dept === "maintenance" || dept === "hotelservice" || dept.includes("maintenance") || dept.includes("engineering") || dept.includes("hotel service") || dept.includes("hotelservice");
+      return dept === "maintenance" || dept.includes("maintenance") || dept.includes("engineering");
     }
     if (s === "hotelservice") {
-      return dept === "hotelservice" || dept === "housekeeping" || dept === "maintenance" || dept.includes("hotel service") || dept.includes("hotelservice") || dept.includes("housekeeping") || dept.includes("maintenance") || dept.includes("engineering");
+      return dept === "hotelservice" || dept.includes("hotel service") || dept.includes("hotelservice");
     }
     if (s === "restaurant") {
       return dept === "restaurant" || dept.includes("restaurant") || dept.includes("food") || dept.includes("kitchen") || dept.includes("beverage") || dept.includes("f&b");

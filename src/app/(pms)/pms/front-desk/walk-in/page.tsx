@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { AppSelect } from "@/components/ui/app-select";
 import { IsoDatePicker } from "@/components/ui/date-picker";
 import { getRooms, type Room } from "@/lib/admin-rooms-api";
@@ -21,6 +22,7 @@ import { createStaffReservation, type StaffCreateBookingInput } from "@/lib/rese
 import { getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 import { DEFAULT_HOTEL_INFO } from "@/lib/public-hotel-api";
 import { formatBDT } from "@/lib/dashboard-api";
+import { formatLocalIsoDate } from "@/lib/date-utils";
 import { toast } from "sonner";
 
 interface WalkInFormValues {
@@ -34,13 +36,15 @@ interface WalkInFormValues {
   specialRequests: string;
   paymentMethod: string;
   paymentStatus: "Paid" | "Pending";
+  createGuestAccount: boolean;
 }
 
 function getInitialWalkInDates() {
   const now = new Date();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return {
-    today: now.toISOString().split("T")[0],
-    tomorrow: new Date(now.getTime() + 86400000).toISOString().split("T")[0],
+    today: formatLocalIsoDate(now),
+    tomorrow: formatLocalIsoDate(tomorrow),
   };
 }
 
@@ -70,6 +74,7 @@ export default function WalkInPage() {
       specialRequests: "",
       paymentMethod: "Cash",
       paymentStatus: "Paid",
+      createGuestAccount: true,
     },
   });
 
@@ -158,6 +163,7 @@ export default function WalkInPage() {
         paymentMethod: values.paymentMethod,
         paymentStatus: values.paymentStatus,
         status: "CheckedIn",
+        createGuestAccount: values.createGuestAccount,
       };
 
       await createStaffReservation(payload);
@@ -243,6 +249,22 @@ export default function WalkInPage() {
                 {...register("specialRequests")}
                 className="rounded-xl h-10 text-xs md:text-xs"
               />
+            </div>
+
+            <div className="sm:col-span-2 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs text-foreground cursor-pointer">
+                <Controller
+                  name="createGuestAccount"
+                  control={control}
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                    />
+                  )}
+                />
+                <span>Auto-enroll guest in Velora Rewards &amp; Portal (when email provided)</span>
+              </label>
             </div>
           </div>
         </div>

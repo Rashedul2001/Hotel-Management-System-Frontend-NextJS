@@ -563,7 +563,7 @@ export const FALLBACK_DASHBOARD_DATA: DashboardOverviewResponse = {
       severity: "info",
       department: "Inventory",
       actionLabel: "Approve Purchases",
-      actionHref: "/pms/inventory/low-stock",
+      actionHref: "/pms/inventory",
     },
   ],
 };

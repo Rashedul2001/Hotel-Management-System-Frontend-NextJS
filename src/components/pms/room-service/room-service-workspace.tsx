@@ -661,30 +661,29 @@ export function RoomServiceWorkspace({
 
           <div className="rounded-2xl bg-card border border-border shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-muted/50 border-b border-border text-xs uppercase text-muted-foreground font-semibold">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-muted/50 border-b border-border text-[11px] uppercase text-muted-foreground font-semibold">
                   <tr>
-                    <th className="px-5 py-3.5">Order #</th>
-                    <th className="px-4 py-3.5">Destination</th>
-                    <th className="px-4 py-3.5">Category</th>
-                    <th className="px-4 py-3.5">Items Summary</th>
-                    <th className="px-4 py-3.5">Amount & Payment</th>
-                    <th className="px-4 py-3.5">Status</th>
-                    <th className="px-4 py-3.5">Order Time</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
+                    <th className="px-2 py-2.5">Order</th>
+                    <th className="px-2 py-2.5">Room / Guest</th>
+                    <th className="px-2 py-2.5">Items</th>
+                    <th className="px-2 py-2.5">Amount</th>
+                    <th className="px-2 py-2.5">Status</th>
+                    <th className="px-2 py-2.5">Time</th>
+                    <th className="px-2 py-2.5 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {ordersLoading ? (
                     <tr>
-                      <td colSpan={8} className="px-5 py-12 text-center text-muted-foreground">
+                      <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
                         <RefreshCw className="size-6 animate-spin mx-auto mb-2 text-primary" />
                         Loading room service orders...
                       </td>
                     </tr>
                   ) : filteredOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-5 py-12 text-center text-muted-foreground">
+                      <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
                         <ShoppingBag className="size-10 mx-auto mb-2 opacity-30" />
                         No orders match this filter.
                       </td>
@@ -692,47 +691,45 @@ export function RoomServiceWorkspace({
                   ) : (
                     filteredOrders.map((order) => (
                       <tr key={order.id} className="hover:bg-muted/30 transition">
-                        <td className="px-5 py-3.5 font-bold font-mono text-foreground">
-                          {order.orderNumber}
+                        <td className="px-2 py-2.5 font-bold font-mono text-[11px] text-foreground">
+                          <span className="block whitespace-nowrap">{order.orderNumber}</span>
+                          <span className="inline-block mt-0.5 text-[10px] font-sans font-semibold px-1 py-0.5 rounded bg-muted text-muted-foreground">
+                            {order.orderCategory || "InRoomDining"}
+                          </span>
                         </td>
-                        <td className="px-4 py-3.5 font-semibold text-foreground">
-                          <div className="flex items-center gap-1.5">
-                            <Building className="size-3.5 text-primary" />
+                        <td className="px-2 py-2.5 font-semibold text-foreground">
+                          <div className="flex items-center gap-1 whitespace-nowrap">
+                            <Building className="size-3 text-primary shrink-0" />
                             {order.destination}
                           </div>
                           {order.guestName && (
-                            <span className="text-[11px] text-muted-foreground block mt-0.5">
+                            <span className="text-[11px] text-muted-foreground block mt-0.5 truncate max-w-[95px]">
                               {order.guestName}
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5">
-                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
-                            {order.orderCategory || "InRoomDining"}
-                          </span>
+                        <td className="px-2 py-2.5 max-w-[125px] text-[11px] text-muted-foreground">
+                          <p className="line-clamp-2">{order.itemsSummary}</p>
                         </td>
-                        <td className="px-4 py-3.5 max-w-xs text-xs text-muted-foreground">
-                          {order.itemsSummary}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <strong className="text-foreground text-sm">
+                        <td className="px-2 py-2.5">
+                          <strong className="text-foreground text-xs whitespace-nowrap">
                             ৳{order.totalAmount.toLocaleString()}
                           </strong>
-                          <span className="block text-[10px] font-medium text-muted-foreground">
+                          <span className="block text-[10px] font-medium text-muted-foreground leading-tight max-w-[85px] truncate">
                             {order.paymentStatus === "Paid" ? (
                               <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                                Paid via {order.paymentMethod || "Cash/Card"}
+                                Paid ({order.paymentMethod || "Cash"})
                               </span>
                             ) : order.paymentStatus === "RoomCharge" ? (
-                              "Room Folio (Pay at Checkout)"
+                              "Room Folio"
                             ) : (
-                              "Pay at Door (" + (order.paymentMethod || "Cash") + ")"
+                              order.paymentMethod || "Cash"
                             )}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-2 py-2.5 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${
                               order.status === "Delivered"
                                 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                                 : order.status === "InPreparation"
@@ -745,36 +742,36 @@ export function RoomServiceWorkspace({
                             {order.status}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-muted-foreground">
+                        <td className="px-2 py-2.5 text-[10px] text-muted-foreground max-w-[78px] leading-tight">
                           {formatBdTime(order.orderTime)}
                         </td>
-                        <td className="px-5 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="px-2 py-2.5 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
                             {order.status === "Pending" && (
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 text-xs text-amber-600 hover:text-amber-700"
+                                className="h-7 px-2 text-[11px] text-amber-600 hover:text-amber-700"
                                 onClick={() => handleUpdateStatus(order.id, "InPreparation")}
                               >
-                                Start Prep
+                                Prep
                               </Button>
                             )}
                             {order.status === "InPreparation" && (
                               <Button
                                 size="sm"
                                 variant="default"
-                                className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                                className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"
                                 onClick={() => handleUpdateStatus(order.id, "Delivered")}
                               >
-                                Mark Delivered
+                                Deliver
                               </Button>
                             )}
                             {order.status !== "Delivered" && order.status !== "Cancelled" && (
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 text-xs text-rose-500 hover:text-rose-600"
+                                className="h-7 px-1.5 text-[11px] text-rose-500 hover:text-rose-600"
                                 onClick={() => handleUpdateStatus(order.id, "Cancelled")}
                               >
                                 Cancel
@@ -980,7 +977,13 @@ export function RoomServiceWorkspace({
       )}
 
       {/* FOOD MODAL (CREATE / EDIT) */}
-      <Dialog open={foodModalOpen} onOpenChange={setFoodModalOpen}>
+      <Dialog
+        open={foodModalOpen}
+        onOpenChange={(open) => {
+          if (!open && submittingFood) return;
+          setFoodModalOpen(open);
+        }}
+      >
         <DialogContent className="w-full max-w-lg sm:max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl max-h-[90vh] overflow-y-auto gap-0">
           <DialogHeader className="border-b border-border pb-3 mb-4 pr-8">
             <DialogTitle className="font-bold text-foreground text-base flex items-center gap-2">
@@ -1165,7 +1168,13 @@ export function RoomServiceWorkspace({
       </Dialog>
 
       {/* ORDER CREATE / EDIT MODAL (PMS) */}
-      <Dialog open={orderModalOpen} onOpenChange={setOrderModalOpen}>
+      <Dialog
+        open={orderModalOpen}
+        onOpenChange={(open) => {
+          if (!open && submittingOrder) return;
+          setOrderModalOpen(open);
+        }}
+      >
         <DialogContent className="w-full max-w-lg sm:max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl max-h-[90vh] overflow-y-auto gap-0">
           <DialogHeader className="border-b border-border pb-3 mb-4 pr-8">
             <DialogTitle className="font-bold text-foreground text-base flex items-center gap-2">
@@ -1197,7 +1206,14 @@ export function RoomServiceWorkspace({
                   render={({ field }) => (
                     <AppSelect
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={(val) => {
+                        field.onChange(val);
+                        if (val === "RoomCharge") {
+                          orderForm.setValue("paymentStatus", "RoomCharge");
+                        } else if (orderForm.getValues("paymentStatus") === "RoomCharge") {
+                          orderForm.setValue("paymentStatus", "PendingPayment");
+                        }
+                      }}
                       options={[
                         { value: "InRoomDining", label: "InRoomDining" },
                         { value: "Restaurant", label: "Restaurant" },
@@ -1243,7 +1259,14 @@ export function RoomServiceWorkspace({
                   render={({ field }) => (
                     <AppSelect
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={(val) => {
+                        field.onChange(val);
+                        if (val === "RoomCharge") {
+                          orderForm.setValue("paymentStatus", "RoomCharge");
+                        } else if (orderForm.getValues("paymentStatus") === "RoomCharge") {
+                          orderForm.setValue("paymentStatus", "PendingPayment");
+                        }
+                      }}
                       options={[
                         { value: "RoomCharge", label: "Room Charge (Pay at Checkout)" },
                         { value: "Cash", label: "Cash at Delivery" },
@@ -1266,7 +1289,14 @@ export function RoomServiceWorkspace({
                   render={({ field }) => (
                     <AppSelect
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={(val) => {
+                        field.onChange(val);
+                        if (val === "RoomCharge") {
+                          orderForm.setValue("paymentStatus", "RoomCharge");
+                        } else if (orderForm.getValues("paymentStatus") === "RoomCharge") {
+                          orderForm.setValue("paymentStatus", "PendingPayment");
+                        }
+                      }}
                       options={[
                         { value: "Pending", label: "Pending Kitchen" },
                         { value: "InPreparation", label: "In Preparation" },
@@ -1287,7 +1317,14 @@ export function RoomServiceWorkspace({
                   render={({ field }) => (
                     <AppSelect
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={(val) => {
+                        field.onChange(val);
+                        if (val === "RoomCharge") {
+                          orderForm.setValue("paymentStatus", "RoomCharge");
+                        } else if (orderForm.getValues("paymentStatus") === "RoomCharge") {
+                          orderForm.setValue("paymentStatus", "PendingPayment");
+                        }
+                      }}
                       options={[
                         { value: "RoomCharge", label: "RoomCharge (Folio)" },
                         { value: "PendingPayment", label: "PendingPayment (Pay at Door)" },

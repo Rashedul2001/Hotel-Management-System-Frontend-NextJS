@@ -111,7 +111,7 @@ export function FeaturedRooms() {
           <div className="mt-14 grid gap-7 lg:grid-cols-3">
             {featuredRooms.map((room, index) => {
               const mainImage = room.images?.[0]?.imageUrl || DEFAULT_ROOM_IMAGE;
-              const ratingDisplay = room.averageRating ? room.averageRating.toFixed(1) : "5.0";
+              const ratingDisplay = (room.totalReviews || 0) > 0 && room.averageRating > 0 ? room.averageRating.toFixed(1) : "New";
               const isLoved = isFavorite(room.id);
 
               return (

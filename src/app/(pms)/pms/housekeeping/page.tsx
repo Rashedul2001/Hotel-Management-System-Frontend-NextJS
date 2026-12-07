@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import {
   Sparkles,
@@ -87,13 +88,38 @@ function getPriorityBadge(priority: string) {
 }
 
 export default function PMSHousekeepingPage() {
+  const pathname = usePathname();
+  const routeSegment = pathname?.split("/").filter(Boolean).pop() ?? "";
+  const initialTab: "matrix" | "tasks" | "inspections" | "attendants" =
+    routeSegment === "tasks"
+      ? "tasks"
+      : routeSegment === "inspections"
+        ? "inspections"
+        : "matrix";
+  const initialMatrixFilter =
+    routeSegment === "clean"
+      ? "Available"
+      : routeSegment === "dirty"
+        ? "Cleaning"
+        : routeSegment === "out-of-service"
+          ? "OutOfService"
+          : "All";
+
   const [data, setData] = useState<HousekeepingDashboardData | null>(null);
   const [tasks, setTasks] = useState<HousekeepingTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [tasksLoading, setTasksLoading] = useState(false);
 
   // Tabs: matrix | tasks | inspections | attendants
-  const [activeTab, setActiveTab] = useState<"matrix" | "tasks" | "inspections" | "attendants">("matrix");
+  const [prevRouteSegment, setPrevRouteSegment] = useState(routeSegment);
+  const [activeTab, setActiveTab] = useState<"matrix" | "tasks" | "inspections" | "attendants">(initialTab);
+  const [matrixStatusFilter, setMatrixStatusFilter] = useState<string>(initialMatrixFilter);
+
+  if (routeSegment !== prevRouteSegment) {
+    setPrevRouteSegment(routeSegment);
+    setActiveTab(initialTab);
+    setMatrixStatusFilter(initialMatrixFilter);
+  }
 
   // Filters for tasks tab
   const [taskStatusFilter, setTaskStatusFilter] = useState("All");
@@ -317,7 +343,7 @@ export default function PMSHousekeepingPage() {
         value={activeTab}
         onValueChange={(v) => setActiveTab(v as "matrix" | "tasks" | "inspections" | "attendants")}
       >
-        <TabsList className="h-auto bg-transparent p-0 flex items-center gap-2 border-b border-border pb-3 w-full justify-start rounded-none flex-wrap">
+        <TabsList className="group-data-horizontal/tabs:h-auto bg-transparent p-0 flex items-center gap-2 border-b border-border pb-3 w-full justify-start rounded-none flex-wrap">
           <TabsTrigger
             value="matrix"
             className="h-auto flex-none px-4 py-2 rounded-xl text-xs font-bold gap-2 bg-muted text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-sm dark:data-active:bg-primary dark:data-active:text-primary-foreground"
@@ -401,8 +427,16 @@ export default function PMSHousekeepingPage() {
 
                 {/* Rooms Grid for this floor */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                  {floorItem.rooms.map((room) => {
-                    const task = room.activeTask;
+                  {floorItem.rooms
+                    .filter((room) => {
+                      if (matrixStatusFilter === "All") return true;
+                      if (matrixStatusFilter === "OutOfService") {
+                        return room.status === "Maintenance" || room.status === "Blocked";
+                      }
+                      return room.status === matrixStatusFilter;
+                    })
+                    .map((room) => {
+                      const task = room.activeTask;
 
                     return (
                       <div
