@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import Link from "next/link";
+import { useForm, Controller } from "react-hook-form";
 import { FiEye, FiEyeOff, FiLock, FiMail, FiUser } from "react-icons/fi";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -44,6 +46,7 @@ export function RegisterModal({
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     watch,
@@ -293,30 +296,41 @@ export function RegisterModal({
 
             <div className="rounded-xl border border-border bg-secondary/50 p-3.5">
               <label className="flex cursor-pointer items-start gap-3 text-sm text-muted-foreground">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-4 shrink-0 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-invalid={!!errors.AcceptTerms}
-                  {...register("AcceptTerms", {
+                <Controller
+                  name="AcceptTerms"
+                  control={control}
+                  rules={{
                     required: "You must accept the terms to continue.",
-                  })}
+                  }}
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      aria-invalid={!!errors.AcceptTerms}
+                      className="mt-0.5 shrink-0"
+                    />
+                  )}
                 />
 
                 <span className="leading-5">
                   I agree to Velora&apos;s{" "}
-                  <a
-                    href="#"
+                  <Link
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="font-medium text-primary hover:underline"
                   >
                     Terms of Service
-                  </a>{" "}
+                  </Link>{" "}
                   and{" "}
-                  <a
-                    href="#"
+                  <Link
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="font-medium text-primary hover:underline"
                   >
                     Privacy Policy
-                  </a>
+                  </Link>
                   .
                 </span>
               </label>
@@ -346,6 +360,7 @@ export function RegisterModal({
             Already a Velora guest?{" "}
             <button
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={onSwitchToLogin}
               className="font-semibold text-primary transition-colors hover:text-primary/80"
             >

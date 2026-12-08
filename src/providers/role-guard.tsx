@@ -3,14 +3,21 @@
 import Link from "next/link";
 import { useAuth } from "@/providers/AuthContext";
 import { useAuthModal } from "@/providers/auth-modal-context";
+import { getDefaultPmsHomeRoute, matchesDepartmentScopes } from "@/lib/role-utils";
+import { PMS_ALL_ROLES } from "@/lib/roles";
 
 interface RoleGuardProps {
   children: React.ReactNode;
   allowedRoles: readonly string[];
+  allowedDepartmentScopes?: readonly string[];
 }
 
-export function RoleGuard({ children, allowedRoles }: RoleGuardProps) {
-  const { isLoading, isAuthenticated, hasAnyRole } = useAuth();
+export function RoleGuard({
+  children,
+  allowedRoles,
+  allowedDepartmentScopes,
+}: RoleGuardProps) {
+  const { user, isLoading, isAuthenticated, hasAnyRole } = useAuth();
   const { openLogin, view } = useAuthModal();
 
   if (isLoading) {
@@ -21,7 +28,16 @@ export function RoleGuard({ children, allowedRoles }: RoleGuardProps) {
     );
   }
 
-  const canAccess = isAuthenticated && hasAnyRole([...allowedRoles]);
+  const roles = user?.roles ?? [];
+  const hasRoleAccess = isAuthenticated && hasAnyRole([...allowedRoles]);
+  const hasDeptAccess = matchesDepartmentScopes(
+    roles,
+    user?.department,
+    allowedDepartmentScopes,
+    user?.departmentScope
+  );
+
+  const canAccess = hasRoleAccess && hasDeptAccess;
 
   if (!canAccess) {
     const isSignedIn = isAuthenticated;
@@ -32,15 +48,27 @@ export function RoleGuard({ children, allowedRoles }: RoleGuardProps) {
           <h1 id="access-title" className="text-2xl font-semibold">
             {isSignedIn ? "Access denied" : "Sign in required"}
           </h1>
-          <p>
+          <p className="text-sm text-muted-foreground">
             {isSignedIn
-              ? "Your account does not have permission to view this page."
-              : "Sign in with an administrator account to continue."}
+              ? "Your account or department does not have permission to view this section."
+              : "Sign in with an authorized account to continue."}
           </p>
           {isSignedIn ? (
-            <Link className="inline-flex rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground" href="/">
-              Return to Velora
-            </Link>
+            roles.some((r) => (PMS_ALL_ROLES as readonly string[]).includes(r)) ? (
+              <Link
+                className="inline-flex rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground"
+                href={getDefaultPmsHomeRoute(roles, user?.department, user?.departmentScope)}
+              >
+                Go to My Workspace
+              </Link>
+            ) : (
+              <Link
+                className="inline-flex rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground"
+                href="/"
+              >
+                Back to Home
+              </Link>
+            )
           ) : (
             <button
               type="button"

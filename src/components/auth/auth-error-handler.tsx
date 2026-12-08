@@ -24,7 +24,12 @@ export function AuthErrorHandler() {
   React.useEffect(() => {
     const authError = searchParams.get("authError");
 
-    if (!authError || handledRef.current) {
+    if (!authError) {
+      handledRef.current = false;
+      return;
+    }
+
+    if (handledRef.current) {
       return;
     }
 

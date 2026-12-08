@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import { Inter, Roboto_Mono } from "next/font/google";
+import "../../styles/admin-global.css";
+import { RoleGuard } from "@/providers/role-guard";
+import { PMSLayout } from "@/components/pms/pms-layout";
+import { PMS_ALL_ROLES } from "@/lib/roles";
+import { cn } from "@/lib/utils";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const robotoMono = Roboto_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "Hotel Velora - PMS",
+  description: "Enterprise Property Management System for Hotel Velora.",
+  icons: {
+    icon: "/favicon.png",
+  },
+};
+
+export default function InternalPMSLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      data-theme="admin"
+      className={cn(
+        "min-h-screen antialiased bg-background text-foreground",
+        inter.variable,
+        robotoMono.variable
+      )}
+    >
+      <RoleGuard allowedRoles={[...PMS_ALL_ROLES]}>
+        <PMSLayout>{children}</PMSLayout>
+      </RoleGuard>
+    </div>
+  );
+}

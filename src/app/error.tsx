@@ -1,8 +1,24 @@
 "use client"; // Error boundaries must be Client Components
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { logClientError } from "@/lib/client-logger";
 
-export default function GlobalError() {
+export default function RouteError({
+    error,
+    reset,
+}: {
+    error?: Error & { digest?: string };
+    reset?: () => void;
+}) {
+    useEffect(() => {
+        if (!error) return;
+        logClientError(error.message || "Unhandled Next.js route error", {
+            stack: error.stack || (error.digest ? `Digest: ${error.digest}` : undefined),
+            component: "NextErrorBoundary",
+            severity: "Critical",
+        });
+    }, [error]);
 
     return (
         <div className="flex flex-col justify-center items-center bg-white dark:bg-zinc-950 px-4 min-h-screen text-zinc-900 dark:text-zinc-50 transition-colors duration-200">
@@ -37,8 +53,9 @@ export default function GlobalError() {
 
                 <div className="flex sm:flex-row flex-col justify-center items-center gap-3 pt-4">
                     <button
-                        onClick={() => window.location.reload()}
-                        className="bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 px-5 py-2.5 rounded-md focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 dark:focus:ring-offset-zinc-950 w-full sm:w-auto font-medium text-white dark:text-zinc-900 transition-colors"
+                        type="button"
+                        onClick={() => (reset ? reset() : window.location.reload())}
+                        className="bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 px-5 py-2.5 rounded-md focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 dark:focus:ring-offset-zinc-950 w-full sm:w-auto font-medium text-white dark:text-zinc-900 transition-colors cursor-pointer"
                     >
                         Try Again
                     </button>

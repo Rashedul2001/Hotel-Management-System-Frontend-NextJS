@@ -33,7 +33,7 @@ function SelectTrigger({
   children,
   ...props
 }: SelectPrimitive.Trigger.Props & {
-  size?: "sm" | "default"
+  size?: "sm" | "default" | "unset"
 }) {
   return (
     <SelectPrimitive.Trigger
@@ -77,7 +77,7 @@ function SelectContent({
         align={align}
         alignOffset={alignOffset}
         alignItemWithTrigger={alignItemWithTrigger}
-        className="isolate z-[110]"
+        className="isolate z-50"
       >
         <SelectPrimitive.Popup
           data-slot="select-content"

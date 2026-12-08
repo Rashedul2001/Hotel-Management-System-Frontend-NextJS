@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import type { Room, RoomAmenity, RoomStatus } from "@/types/room";
+export type { Room, RoomAmenity, RoomStatus };
 
 export type RoomPayload = {
   roomNumber: number;
@@ -7,7 +8,7 @@ export type RoomPayload = {
   category: string;
   floor: number;
   status: RoomStatus;
-  isAvailable?: boolean;
+  isFeatured?: boolean;
   price: number;
   capacity: number;
   bedCount: number;
@@ -19,8 +20,8 @@ export type RoomPayload = {
 };
 
 export type AdminRoomsQuery = {
-  pageNumber: number;
-  pageSize: number;
+  pageNumber?: number;
+  pageSize?: number;
   searchTerm?: string;
   status?: RoomStatus;
   category?: string;
@@ -28,7 +29,18 @@ export type AdminRoomsQuery = {
 
 export type AdminRoomsResponse = {
   totalRooms: number;
+  pageNumber: number;
+  pageSize: number;
+  totalPages: number;
   rooms: Room[];
+  summaryCounts?: {
+    total: number;
+    available: number;
+    occupied: number;
+    cleaning: number;
+    maintenance: number;
+    blocked: number;
+  };
 };
 
 export type RoomAmenityPayload = Pick<RoomAmenity, "id" | "name">;
@@ -120,13 +132,29 @@ function extractRooms(payload: unknown): AdminRoomsResponse {
 
   const record = payload as Record<string, unknown>;
   const rooms = record.rooms;
-  const totalRooms = record.totalRooms;
+  const totalRooms = typeof record.totalRooms === "number" ? record.totalRooms : 0;
+  const pageNumber = typeof record.pageNumber === "number" ? record.pageNumber : 1;
+  const pageSize = typeof record.pageSize === "number" ? record.pageSize : 10;
+  const totalPages =
+    typeof record.totalPages === "number"
+      ? record.totalPages
+      : totalRooms > 0
+        ? Math.ceil(totalRooms / pageSize)
+        : 1;
+  const summaryCounts = record.summaryCounts as AdminRoomsResponse["summaryCounts"];
 
-  if (!Array.isArray(rooms) || typeof totalRooms !== "number") {
+  if (!Array.isArray(rooms)) {
     throw new Error("The rooms API returned an invalid response.");
   }
 
-  return { rooms: rooms as Room[], totalRooms };
+  return {
+    rooms: rooms as Room[],
+    totalRooms,
+    pageNumber,
+    pageSize,
+    totalPages,
+    summaryCounts,
+  };
 }
 
 function extractRoom(payload: unknown): Room {
@@ -237,13 +265,10 @@ function createRoomFormData(payload: RoomPayload, images: File[] = []): FormData
   formData.append("floor", String(Number.isFinite(floorVal) ? floorVal : 1));
 
   formData.append("status", payload.status || "Available");
-  formData.append(
-    "isAvailable",
-    String(payload.isAvailable ?? (payload.status === "Available")),
-  );
+  formData.append("isFeatured", String(Boolean(payload.isFeatured)));
 
-  const priceVal = Number(payload.price);
-  formData.append("price", String(Number.isFinite(priceVal) && priceVal > 0 ? priceVal : 0.01));
+  const priceVal = Math.round(Number(payload.price));
+  formData.append("price", String(Number.isFinite(priceVal) && priceVal > 0 ? priceVal : 1000));
 
   const capacityVal = Math.floor(Number(payload.capacity));
   formData.append("capacity", String(Number.isFinite(capacityVal) && capacityVal >= 1 ? capacityVal : 1));
@@ -288,13 +313,18 @@ function createRoomFormData(payload: RoomPayload, images: File[] = []): FormData
 }
 
 export async function getRooms(
-  query: AdminRoomsQuery,
+  query: AdminRoomsQuery = {},
 ): Promise<AdminRoomsResponse> {
   const searchParams = new URLSearchParams({
-    pageNumber: String(query.pageNumber),
-    pageSize: String(query.pageSize),
+    includeAll: "true",
   });
 
+  if (typeof query.pageNumber === "number" && query.pageNumber > 0) {
+    searchParams.set("pageNumber", String(query.pageNumber));
+  }
+  if (typeof query.pageSize === "number" && query.pageSize > 0) {
+    searchParams.set("pageSize", String(query.pageSize));
+  }
   if (query.searchTerm) searchParams.set("SearchTerm", query.searchTerm);
   if (query.status) searchParams.set("Status", query.status);
   if (query.category) searchParams.set("Category", query.category);
@@ -355,5 +385,39 @@ export async function updateRoomStatus(
 
   return extractRoom(
     await readResponse<unknown>(response, "Unable to update room status."),
+  );
+}
+
+export async function fetchRoomSummaryCounts(): Promise<AdminRoomsResponse["summaryCounts"]> {
+  const response = await apiFetch("/api/rooms/summary-counts");
+  if (!response.ok) return undefined;
+  return response.json();
+}
+
+export async function toggleRoomFeatured(
+  id: string,
+  isFeatured?: boolean,
+): Promise<Room> {
+  const response = await apiFetch(`/api/rooms/${id}/featured`, {
+    method: "PATCH",
+    body: JSON.stringify({ isFeatured }),
+  });
+
+  return extractRoom(
+    await readResponse<unknown>(response, "Unable to update featured status."),
+  );
+}
+
+export async function updateRoomPrice(
+  id: string,
+  price: number,
+): Promise<Room> {
+  const response = await apiFetch(`/api/rooms/${id}/price`, {
+    method: "PATCH",
+    body: JSON.stringify({ price }),
+  });
+
+  return extractRoom(
+    await readResponse<unknown>(response, "Unable to update room price."),
   );
 }

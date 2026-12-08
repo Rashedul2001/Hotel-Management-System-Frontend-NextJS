@@ -1,10 +1,108 @@
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Room } from "@/types/room";
+import { formatCurrency } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
+import { useFavorites } from "@/providers/favorites-context";
+import { errorToast } from "@/components/ui/toast";
+import { apiFetch } from "@/lib/api";
+import { formatDateToDDMMYYYY, formatLocalIsoDate, parseDateString } from "@/lib/date-utils";
+import { AvailabilityModal } from "@/components/hotel/availability-modal";
 import { FcTodoList } from "react-icons/fc";
 import { FiArrowRight, FiGrid, FiHeart, FiUsers } from "react-icons/fi";
 
-const RoomCard = ({ room, view }: { room: Room, view: "list" | "grid" }) => {
+type RoomCardProps = {
+    room: Room;
+    view: "list" | "grid";
+    checkInDate?: string;
+    checkOutDate?: string;
+    guests?: number;
+    preferenceMatch?: boolean;
+};
+
+const RoomCard = ({ room, view, checkInDate, checkOutDate, guests, preferenceMatch }: RoomCardProps) => {
+    const router = useRouter();
+    const { isFavorite, toggleFavorite } = useFavorites();
+    const isLoved = isFavorite(room.id);
+
+    const [isAvailabilityOpen, setIsAvailabilityOpen] = useState(false);
+    const [altRooms, setAltRooms] = useState<Room[]>([]);
+    const [isChecking, setIsChecking] = useState(false);
+
+    const parsedInDate = checkInDate ? parseDateString(checkInDate) : undefined;
+    const parsedOutDate = checkOutDate ? parseDateString(checkOutDate) : undefined;
+    const [modalInDate, setModalInDate] = useState<Date | undefined>(parsedInDate);
+    const [modalOutDate, setModalOutDate] = useState<Date | undefined>(parsedOutDate);
+
+    const isBookable =
+        room.status !== "Maintenance" &&
+        room.status !== "Blocked";
+
+    const queryParams = new URLSearchParams();
+    if (checkInDate) queryParams.set("checkIn", checkInDate);
+    if (checkOutDate) queryParams.set("checkOut", checkOutDate);
+    if (guests) queryParams.set("guests", String(guests));
+    const queryStr = queryParams.toString() ? `?${queryParams.toString()}` : "";
+
+    const buildCheckoutUrl = (inD?: Date, outD?: Date) => {
+        const inParam = inD ? formatDateToDDMMYYYY(inD) : checkInDate;
+        const outParam = outD ? formatDateToDDMMYYYY(outD) : checkOutDate;
+        return `/checkout?room=${room.id}${inParam ? `&checkIn=${encodeURIComponent(inParam)}` : ""}${outParam ? `&checkOut=${encodeURIComponent(outParam)}` : ""}${guests ? `&guests=${encodeURIComponent(String(guests))}` : ""}`;
+    };
+    const mainImageUrl = room.images?.at(0)?.imageUrl || "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=85";
+
+    const checkDatesAndProceed = async (inD: Date | undefined, outD: Date | undefined) => {
+        if (!inD || !outD) {
+            errorToast(
+                "Stay Dates Required",
+                "Please select your check-in and check-out dates before proceeding to checkout."
+            );
+            return;
+        }
+
+        setIsChecking(true);
+        try {
+            const inIso = formatLocalIsoDate(inD);
+            const outIso = formatLocalIsoDate(outD);
+
+            const res = await apiFetch(`/api/rooms/${room.id}/availability?checkInDate=${inIso}&checkOutDate=${outIso}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.isAvailable === false) {
+                    setAltRooms(data.alternativeRooms || []);
+                    setModalInDate(inD);
+                    setModalOutDate(outD);
+                    setIsAvailabilityOpen(true);
+                    return;
+                }
+            }
+        } catch (err) {
+            console.warn("[RoomCard] Availability check warning:", err);
+        } finally {
+            setIsChecking(false);
+        }
+
+        setIsAvailabilityOpen(false);
+        router.push(buildCheckoutUrl(inD, outD));
+    };
+
+    const handleBookNow = async (e: React.MouseEvent) => {
+        e.preventDefault();
+
+        if (!checkInDate || !checkOutDate) {
+            errorToast(
+                "Stay Dates Required",
+                "Please select your check-in and check-out dates before proceeding to checkout."
+            );
+            router.push(`/rooms/${room.id}`);
+            return;
+        }
+
+        const inDate = parseDateString(checkInDate);
+        const outDate = parseDateString(checkOutDate);
+        await checkDatesAndProceed(inDate, outDate);
+    };
 
     return (
 
@@ -31,7 +129,7 @@ const RoomCard = ({ room, view }: { room: Room, view: "list" | "grid" }) => {
           `}
             >
                 <Image
-                    src={room.images.at(0)?.imageUrl || ""}
+                    src={mainImageUrl}
                     alt={`${room.name} at Velora Hotels`}
                     fill
                     className="object-cover group-hover:scale-105 transition-transform duration-700"
@@ -44,18 +142,36 @@ const RoomCard = ({ room, view }: { room: Room, view: "list" | "grid" }) => {
 
                 <div className="absolute inset-0 bg-linear-to-t from-black/45 via-transparent to-transparent" />
 
-                {room.isFeatured && (
+                {!isBookable ? (
+                    <div className="top-4 left-4 absolute bg-destructive/90 text-destructive-foreground backdrop-blur px-3 py-1.5 rounded-full font-semibold text-[10px] uppercase tracking-wider">
+                        {room.status === "Maintenance" ? "Maintenance" : "Unavailable"}
+                    </div>
+                ) : preferenceMatch ? (
+                    <div className="top-4 left-4 absolute bg-emerald-600/90 text-white backdrop-blur px-3 py-1.5 rounded-full font-semibold text-[10px] uppercase tracking-wider shadow-xs">
+                        Matches Your Stay Preferences
+                    </div>
+                ) : room.isFeatured ? (
                     <div className="top-4 left-4 absolute bg-background/90 backdrop-blur px-3 py-1.5 rounded-full font-semibold text-[10px] text-foreground uppercase tracking-wider">
                         Featured
                     </div>
-                )}
+                ) : null}
 
                 <button
                     type="button"
-                    aria-label={`Save ${room.name}`}
-                    className="top-4 right-4 absolute flex justify-center items-center bg-black/20 hover:bg-background backdrop-blur-md rounded-full w-9 h-9 text-white hover:text-primary transition"
+                    onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        toggleFavorite(room.id, room.name);
+                    }}
+                    aria-label={isLoved ? `Remove ${room.name} from favorites` : `Save ${room.name} to favorites`}
+                    title={isLoved ? "Remove from favorite rooms" : "Save to favorite rooms"}
+                    className={`top-4 right-4 absolute flex justify-center items-center backdrop-blur-md rounded-full w-9 h-9 transition ${
+                        isLoved
+                            ? "bg-rose-500 text-white shadow-md hover:bg-rose-600 scale-105"
+                            : "bg-black/30 hover:bg-background text-white hover:text-rose-500"
+                    }`}
                 >
-                    <FiHeart className="w-4 h-4" />
+                    <FiHeart className={`w-4 h-4 transition-transform ${isLoved ? "fill-current scale-110" : ""}`} />
                 </button>
             </div>
 
@@ -76,7 +192,7 @@ const RoomCard = ({ room, view }: { room: Room, view: "list" | "grid" }) => {
 
                     <div className="text-right shrink-0">
                         <p className="font-semibold text-xl">
-                            ${room.price}
+                            {formatCurrency(room.price)}
                         </p>
 
                         <p className="text-muted-foreground text-xs">
@@ -86,17 +202,30 @@ const RoomCard = ({ room, view }: { room: Room, view: "list" | "grid" }) => {
                 </div>
 
                 {/* Rating */}
-                <div className="flex items-center gap-2 mt-3 text-sm">
-                    <span className="font-semibold">
-                        {room.averageRating}
-                    </span>
+                <div className="flex items-center gap-2 mt-3 text-xs sm:text-sm">
+                    <div className="flex items-center text-amber-500">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                            <span
+                                key={s}
+                                className={
+                                    (room.totalReviews || 0) > 0 && s <= Math.round(room.averageRating || 0)
+                                        ? "text-amber-500"
+                                        : "text-muted-foreground/30"
+                                }
+                            >
+                                ★
+                            </span>
+                        ))}
+                    </div>
 
-                    <span className="text-amber-500">
-                        ★★★★★
+                    <span className="font-semibold text-foreground">
+                        {(room.totalReviews || 0) > 0 && room.averageRating > 0
+                            ? room.averageRating.toFixed(1)
+                            : "New"}
                     </span>
 
                     <span className="text-muted-foreground">
-                        ({room.totalReviews} reviews)
+                        ({room.totalReviews || 0} reviews)
                     </span>
                 </div>
 
@@ -114,7 +243,7 @@ const RoomCard = ({ room, view }: { room: Room, view: "list" | "grid" }) => {
 
                     <span className="flex items-center gap-1.5">
                         <FiGrid className="w-4 h-4 text-primary" />
-                        {room.size}
+                        {room.size} sq m
                     </span>
 
                     <span className="flex items-center gap-1.5">
@@ -143,22 +272,49 @@ const RoomCard = ({ room, view }: { room: Room, view: "list" | "grid" }) => {
                 <div className="flex gap-3 mt-6">
 
                     <Link
-                        href={`/rooms/${room.id}`}
+                        href={`/rooms/${room.id}${queryStr}`}
                         className="flex flex-1 justify-center items-center px-4 py-3 border border-border hover:border-primary rounded-xl font-semibold hover:text-primary text-sm transition"
                     >
                         View Details
                     </Link>
 
-                    <Link
-                        href={`/rooms/${room.id}/book`}
-                        className="flex flex-1 justify-center items-center gap-2 bg-primary hover:bg-primary/90 px-4 py-3 rounded-xl font-semibold text-primary-foreground text-sm transition"
-                    >
-                        Book Now
-                        <FiArrowRight className="w-4 h-4" />
-                    </Link>
+                    {isBookable ? (
+                        <button
+                            type="button"
+                            onClick={handleBookNow}
+                            disabled={isChecking}
+                            className="flex flex-1 justify-center items-center gap-2 bg-primary hover:bg-primary/90 px-4 py-3 rounded-xl font-semibold text-primary-foreground text-sm transition disabled:opacity-50"
+                        >
+                            {isChecking ? "Checking..." : "Book Now"}
+                            <FiArrowRight className="w-4 h-4" />
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            disabled
+                            className="flex flex-1 justify-center items-center gap-2 bg-muted px-4 py-3 rounded-xl font-medium text-muted-foreground text-sm cursor-not-allowed opacity-60"
+                        >
+                            Unavailable
+                        </button>
+                    )}
 
                 </div>
             </div>
+
+            <AvailabilityModal
+                isOpen={isAvailabilityOpen}
+                onClose={() => setIsAvailabilityOpen(false)}
+                originalRoom={room}
+                alternativeRooms={altRooms}
+                checkInDate={modalInDate ?? parsedInDate}
+                checkOutDate={modalOutDate ?? parsedOutDate}
+                onDatesChange={(dIn, dOut) => {
+                    setModalInDate(dIn);
+                    setModalOutDate(dOut);
+                }}
+                onRecheck={() => checkDatesAndProceed(modalInDate ?? parsedInDate, modalOutDate ?? parsedOutDate)}
+                isChecking={isChecking}
+            />
         </article>
     );
 };

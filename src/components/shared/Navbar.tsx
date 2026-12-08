@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
 
 import { useAuthModal } from "../../providers/auth-modal-context";
 import { useAuth } from "@/providers/AuthContext";
-import { ROLES } from "@/lib/roles";
+import { PMS_ALL_ROLES } from "@/lib/roles";
+import { getDefaultPmsHomeRoute } from "@/lib/role-utils";
 
 import {
   FiSun,
@@ -39,6 +40,9 @@ import {
 
 import NotificationModal from "./NotificationModal";
 import { Skeleton } from "../ui/skeleton";
+import { Bed, UtensilsCrossed } from "lucide-react";
+import { getUnreadNotificationCount } from "@/lib/notifications-api";
+import { checkActiveInHouseStay } from "@/lib/public-hotel-api";
 
 /* -------------------------------------------------------------------------- */
 /* Navigation                                                                 */
@@ -76,11 +80,79 @@ export function Navbar() {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [unreadNotifCount, setUnreadNotifCount] = useState<number>(0);
 
   const { resolvedTheme, setTheme } = useTheme();
   const { openLogin } = useAuthModal();
   const { user, isAuthenticated, logout, isLoading, hasAnyRole } = useAuth();
-  const canAccessDashboard = hasAnyRole([ROLES.ADMIN, ROLES.SUPER_ADMIN]);
+  const canAccessDashboard = hasAnyRole([...PMS_ALL_ROLES]);
+  const pmsHomeRoute = getDefaultPmsHomeRoute(user?.roles ?? [], user?.department, user?.departmentScope);
+
+  const [activeStay, setActiveStay] = useState<{ isInHotel: boolean; roomNumber?: string } | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const refreshActiveStay = () => {
+      if (!isAuthenticated) {
+        if (isMounted) setActiveStay(null);
+        return;
+      }
+      void checkActiveInHouseStay().then((data) => {
+        if (isMounted) setActiveStay(data);
+      });
+    };
+
+    refreshActiveStay();
+    window.addEventListener("velora:notification", refreshActiveStay);
+    window.addEventListener("velora:notifications-updated", refreshActiveStay);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener("velora:notification", refreshActiveStay);
+      window.removeEventListener("velora:notifications-updated", refreshActiveStay);
+    };
+  }, [isAuthenticated, pathname]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    let isMounted = true;
+    const refreshCount = () => {
+      getUnreadNotificationCount("guest")
+        .then((count) => {
+          if (isMounted) setUnreadNotifCount(count);
+        })
+        .catch(() => {});
+    };
+
+    refreshCount();
+    const interval = setInterval(refreshCount, 30000);
+    const onLiveNotification = () => refreshCount();
+
+    window.addEventListener("velora:notification", onLiveNotification);
+    window.addEventListener("velora:notifications-updated", onLiveNotification);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      window.removeEventListener("velora:notification", onLiveNotification);
+      window.removeEventListener("velora:notifications-updated", onLiveNotification);
+    };
+  }, [isAuthenticated]);
+
+  const displayedUnreadCount = isAuthenticated ? unreadNotifCount : 0;
+
+  const navItems = useMemo(() => {
+    const items = [...NAV_ITEMS];
+    if (activeStay?.isInHotel) {
+      items.push({
+        label: "In-Room Dining",
+        href: "/dining/in-room",
+        icon: UtensilsCrossed,
+      });
+    }
+    return items;
+  }, [activeStay]);
 
   const toggleTheme = () => {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
@@ -164,8 +236,9 @@ export function Navbar() {
               className="hidden lg:flex items-center gap-1"
               aria-label="Main navigation"
             >
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const active = isActive(item.href);
+                const isFood = item.href === "/dining/in-room";
 
                 return (
                   <Link
@@ -177,11 +250,16 @@ export function Navbar() {
                       active
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      isFood && !active && "text-emerald-600 dark:text-emerald-400 font-semibold"
                     )}
                   >
                     <item.icon className="w-4 h-4" />
 
                     <span>{item.label}</span>
+
+                    {isFood && (
+                      <span className="size-2 rounded-full bg-emerald-500 animate-pulse ml-0.5" title="In-House Dining Active" />
+                    )}
 
                     {active && (
                       <span className="bottom-0 left-1/2 absolute bg-primary rounded-full w-5 h-0.5 -translate-x-1/2" />
@@ -221,7 +299,11 @@ export function Navbar() {
                   >
                     <FiBell className="w-4.5 h-4.5" />
 
-                    <span className="top-2 right-2.5 absolute bg-primary rounded-full ring-2 ring-background w-2 h-2" />
+                    {displayedUnreadCount > 0 && (
+                      <span className="top-1 right-1 absolute flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-background">
+                        {displayedUnreadCount > 9 ? "9+" : displayedUnreadCount}
+                      </span>
+                    )}
                   </button>
                 )
               )}
@@ -279,12 +361,23 @@ export function Navbar() {
                         <FiUser className="w-4 h-4" />
                         My Profile
                       </DropdownMenuItem>
+                      <DropdownMenuItem
+                        render={
+                          <Link
+                            href="/bookings"
+                            className="flex items-center gap-2 w-full cursor-pointer"
+                          />
+                        }
+                      >
+                        <FiCalendar className="w-4 h-4" />
+                        My Bookings
+                      </DropdownMenuItem>
 
                       {canAccessDashboard && (
                         <DropdownMenuItem
                           render={
                             <Link
-                              href="/admin/dashboard"
+                              href={pmsHomeRoute}
                               className="flex items-center gap-2 w-full cursor-pointer"
                             />
                           }
@@ -301,13 +394,20 @@ export function Navbar() {
                           />
                         }
                       >
-                        <FiCalendar className="w-4 h-4" />
+                        <Bed className="w-4 h-4" />
                         Book a Room
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
-                    <DropdownMenuItem onClick={() => setNotifOpen(true)} className={"cursor-pointer md:hidden"}>
-                      <FiBell className="w-4 h-4" />
-                      Notification
+                    <DropdownMenuItem onClick={() => setNotifOpen(true)} className={"cursor-pointer md:hidden flex items-center justify-between"}>
+                      <span className="flex items-center gap-2">
+                        <FiBell className="w-4 h-4" />
+                        Notifications
+                      </span>
+                      {displayedUnreadCount > 0 && (
+                        <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {displayedUnreadCount}
+                        </span>
+                      )}
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
@@ -372,8 +472,9 @@ export function Navbar() {
           <div className="mx-auto px-4 sm:px-6 py-5 w-full max-w-7xl max-h-[calc(100dvh-4.5rem)] overflow-y-auto">
             {/* Mobile links */}
             <nav className="space-y-1" aria-label="Mobile navigation">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const active = isActive(item.href);
+                const isFood = item.href === "/dining/in-room";
 
                 return (
                   <Link
@@ -391,6 +492,11 @@ export function Navbar() {
                     <span className="flex items-center gap-3">
                       <item.icon className="w-5 h-5" />
                       {item.label}
+                      {isFood && (
+                        <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
+                          Active In-House
+                        </span>
+                      )}
                     </span>
 
                     {active && (
@@ -455,7 +561,7 @@ export function Navbar() {
 
                   {canAccessDashboard && (
                     <Link
-                      href="/admin/dashboard"
+                      href={pmsHomeRoute}
                       onClick={closeMobileMenu}
                       className="flex items-center gap-3 hover:bg-muted px-4 py-3 rounded-xl font-medium text-sm"
                     >

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { HeroSection } from "@/components/landing-page/hero-section";
+import { fetchServerHeroImageUrl } from "@/lib/server-hero";
 import { FeaturedRooms } from "@/components/landing-page/featured-room";
 import { ExperiencesSection } from "@/components/landing-page/experience-section";
 import { OffersSection } from "@/components/landing-page/offer-section";
@@ -30,10 +31,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const initialHeroImageUrl = await fetchServerHeroImageUrl();
+
   return (
     <main className="overflow-hidden">
-      <HeroSection />
+      <HeroSection initialHeroImageUrl={initialHeroImageUrl} />
 
       <FeaturedRooms />
 
