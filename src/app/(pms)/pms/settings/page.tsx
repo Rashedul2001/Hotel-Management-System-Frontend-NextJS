@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Save,
   FileCode2,
+  BookOpenCheck,
 } from "lucide-react";
 import { errorToast, successToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
@@ -244,6 +245,13 @@ export default function SystemConfigurationPage() {
               })}
             </TabsList>
           </Tabs>
+          <Link
+            href="/pms/settings/knowledge-base"
+            className="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition"
+          >
+            <BookOpenCheck className="size-3.5 text-primary" />
+            FAQ & Policies
+          </Link>
           <Link
             href="/pms/settings/templates"
             className="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition"

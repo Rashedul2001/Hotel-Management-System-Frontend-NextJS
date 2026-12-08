@@ -21,6 +21,7 @@ import {
   type PublicAmenity,
   type PublicRoomType,
 } from "@/lib/public-hotel-api";
+import { getPublicKnowledgeEntries, type KnowledgeEntry } from "@/lib/knowledge-api";
 import { getActiveOffers, getHotelInfo, type HotelInfoResponse } from "@/lib/settings-api";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -43,6 +44,7 @@ export default function FaqPage() {
   const [roomTypes, setRoomTypes] = useState<PublicRoomType[]>([]);
   const [amenities, setAmenities] = useState<PublicAmenity[]>([]);
   const [offersCount, setOffersCount] = useState(0);
+  const [liveFaqs, setLiveFaqs] = useState<KnowledgeEntry[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -50,11 +52,12 @@ export default function FaqPage() {
     let active = true;
 
     async function load() {
-      const [info, types, amenityList, offers] = await Promise.all([
+      const [info, types, amenityList, offers, knowledgeFaqs] = await Promise.all([
         safeLoad(() => getHotelInfo(), DEFAULT_HOTEL_INFO),
         safeLoad(() => getPublicRoomTypes(), []),
         safeLoad(() => getPublicAmenities(), []),
         safeLoad(() => getActiveOffers(), []),
+        safeLoad(() => getPublicKnowledgeEntries("Faq"), []),
       ]);
 
       if (!active) return;
@@ -62,6 +65,7 @@ export default function FaqPage() {
       setRoomTypes(types);
       setAmenities(amenityList);
       setOffersCount(offers.length);
+      setLiveFaqs(knowledgeFaqs);
     }
 
     void load();
@@ -71,6 +75,14 @@ export default function FaqPage() {
   }, []);
 
   const faqs: FaqItem[] = useMemo(() => {
+    if (liveFaqs.length > 0) {
+      return liveFaqs.map((entry) => ({
+        category: entry.category,
+        question: entry.title,
+        answer: entry.content,
+      }));
+    }
+
     const checkInFormatted = formatTime12Hour(hotelInfo.checkInTime);
     const checkOutFormatted = formatTime12Hour(hotelInfo.checkOutTime);
     const lowestPrice =
@@ -150,7 +162,12 @@ export default function FaqPage() {
           : "Rooms feature high-speed Wi-Fi, climate control, smart entertainment, private bath essentials, and 24/7 housekeeping support.",
       },
     ];
-  }, [hotelInfo, roomTypes, amenities, offersCount]);
+  }, [liveFaqs, hotelInfo, roomTypes, amenities, offersCount]);
+
+  const categories = useMemo(() => {
+    const dynamicCats = Array.from(new Set(faqs.map((f) => f.category)));
+    return dynamicCats.length > 0 ? ["All", ...dynamicCats] : FAQ_CATEGORIES;
+  }, [faqs]);
 
   const filteredFaqs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -179,7 +196,7 @@ export default function FaqPage() {
         {/* Filter & Search Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <div className="flex flex-wrap gap-2">
-            {FAQ_CATEGORIES.map((category) => (
+            {categories.map((category) => (
               <button
                 key={category}
                 type="button"

@@ -429,6 +429,7 @@ export const PMS_NAVIGATION: NavGroup[] = [
           { id: "set-hero", title: "Hero Section Management", href: "/pms/settings/hero" },
           { id: "set-hotel", title: "Hotel Information", href: "/pms/settings/hotel-info" },
           { id: "set-contacts", title: "Departments, Contacts & Social", href: "/pms/settings/contacts" },
+          { id: "set-knowledge", title: "FAQ, Policies & Terms", href: "/pms/settings/knowledge-base" },
           { id: "set-templates", title: "See Templates", href: "/pms/settings/templates" },
         ],
       },

@@ -10,6 +10,7 @@ import { FavoritesProvider } from "@/providers/favorites-context";
 import { Toaster } from "sonner";
 import { ClientErrorReporter } from "@/components/shared/client-error-reporter";
 import { RealtimeNotifications } from "@/components/shared/realtime-notifications";
+import { HotelChatbotWidget } from "@/components/chatbot/hotel-chatbot-widget";
 
 export const metadata: Metadata = {
   title: "Velora Hotels & Suites",
@@ -47,6 +48,7 @@ export default function RootLayout({
                 <RealtimeNotifications />
                 <AuthModalProvider>
                   {children}
+                  <HotelChatbotWidget />
 
                   {/* custom sonner toast style and color */}
                   <Toaster
